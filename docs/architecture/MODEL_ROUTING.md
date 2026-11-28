@@ -180,6 +180,13 @@ model, `require_parameters: true`, a precision floor, and `sort: price` unless
 the person set a sort or a host order with `/model`. A vendor client sends
 none of it (`newVendorClient`, `vendor.go`).
 
+The precision floor is fp8 and better, and hosts that publish no precision.
+A model with no host at the floor is refused by OpenRouter with a 404. The
+client then reads the model's host listing. If no host is at the floor, it
+sends the request once more without the floor and remembers that for an hour
+(`learnBelowFloorOnly`, `byok_hosts.go`). A model with one host at the floor
+keeps it, and so does a model whose listing does not answer.
+
 ## The decision model
 
 Decisions are typed questions answered with a probability per option

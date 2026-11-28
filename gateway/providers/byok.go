@@ -173,6 +173,8 @@ func byokProviderPolicy(ctx context.Context, model string) map[string]any {
 		// made — and 1 of 1 passed on an fp8 host (2026-09-30). Hosts that
 		// publish no precision stay in: leaving them out halved DeepSeek's
 		// hosts and quadrupled its cheapest price, with nothing against them.
+		// A model with no host at the floor is sent once more without it,
+		// after the refusal and the host listing (byok_hosts.go, #422).
 		"quantizations": byokQuantizations,
 	}
 	if IsFreeModel(model) {

@@ -168,6 +168,89 @@ func noteServedHost(key, model, providerName string) {
 	}
 }
 
+// A MODEL WITH NO HOST AT THE FLOOR IS SERVED AS ITS HOSTS OFFER IT (#422).
+// Every host of Inkling 2 Mini is 4-bit (Darkbloom nvfp4, PrimeIntellect fp4,
+// …): with the precision floor OpenRouter answered "No endpoints found for
+// the request with quantization" and the model could not be run at all (live
+// 2026-11-28). A model that has one host at the floor keeps it.
+//
+// Asked only after that refusal, so a model that answers costs no listing.
+// The answer is kept floorlessFor; a listing that fails or is empty keeps
+// the floor.
+
+const floorlessFor = time.Hour
+
+var floorless = struct {
+	sync.Mutex
+	at map[string]time.Time // model → when its listing showed no host at the floor
+}{at: map[string]time.Time{}}
+
+// meetsFloor reports whether a host's precision is on the allow list
+// (byokQuantizations): fp8 and better, and a host that does not say.
+func meetsFloor(quantization string) bool {
+	q := strings.ToLower(strings.TrimSpace(quantization))
+	if q == "" {
+		q = "unknown"
+	}
+	for _, ok := range byokQuantizations {
+		if q == ok {
+			return true
+		}
+	}
+	return false
+}
+
+// servedBelowFloorOnly reports whether model's listing showed, within
+// floorlessFor, no host at the floor.
+func servedBelowFloorOnly(model string) bool {
+	floorless.Lock()
+	defer floorless.Unlock()
+	at, ok := floorless.at[model]
+	return ok && time.Since(at) < floorlessFor
+}
+
+// learnBelowFloorOnly asks the host listing whether model has no host at the
+// floor, and remembers a yes.
+func learnBelowFloorOnly(key, model string) bool {
+	eps, err := fetchEndpoints(key, model)
+	if err != nil || len(eps) == 0 {
+		return false
+	}
+	for _, e := range eps {
+		if meetsFloor(e.Quantization) {
+			return false
+		}
+	}
+	floorless.Lock()
+	floorless.at[model] = time.Now()
+	floorless.Unlock()
+	logs.New("Remote").Warn("every host serves this model below fp8; sending it without the precision floor", "model", model, "hosts", len(eps))
+	return true
+}
+
+// floorRefused reports whether a refusal is OpenRouter finding no host
+// under the precision floor this policy carries.
+func floorRefused(status int, body []byte, policy map[string]any) bool {
+	if _, has := policy["quantizations"]; !has || status != http.StatusNotFound {
+		return false
+	}
+	return strings.Contains(string(body), "quantization")
+}
+
+// withoutFloor is policy without the precision floor.
+func withoutFloor(policy map[string]any) map[string]any {
+	if _, has := policy["quantizations"]; !has {
+		return policy
+	}
+	out := make(map[string]any, len(policy))
+	for k, v := range policy {
+		if k != "quantizations" {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 // withStickyHost is the request's provider policy with the model's host
 // asked first — unless the policy already names an order.
 func withStickyHost(policy map[string]any, model string) map[string]any {
