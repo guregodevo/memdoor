@@ -400,11 +400,18 @@ func NewServer(port int, apiKey string, verbose bool) (*Server, error) {
 	// Create queue manager with proper executor (only once, in stable state)
 	// Pattern: Create object in stable state from the start
 	server.queueManager = queue.NewQueueManager(server.executeAgentJob, verbose)
+	laneLimits, err := server.queueManager.ApplyLaneLimits(os.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	queueLog := logs.New("Queue")
+	for lane, n := range laneLimits {
+		queueLog.Info("Lane limit set", slog.String("lane", string(lane)), slog.Int("max_concurrent", n))
+	}
 
 	// Create run tracker with queue manager reference for A2A routing
 	server.runTracker = NewRunTracker(verbose, server.queueManager)
 
-	queueLog := logs.New("Queue")
 	queueLog.Debug("QueueManager initialized (not started yet)")
 
 	// Connect agent event emitter to broadcaster for streaming events

@@ -322,28 +322,22 @@ func (qm *QueueManager) processGlobalLane(lane *GlobalLane) {
 		case <-qm.stopChan:
 			return
 		case <-ticker.C:
-			// Check if we can accept more concurrent jobs
-			if !lane.CanAccept() {
-				continue
+			// Every free slot is filled on a tick. One a tick capped a lane
+			// at 10 starts a second, so 100 jobs took 10 s to be in flight.
+			for lane.CanAccept() {
+				sessionLane := lane.Dequeue()
+				if sessionLane == nil {
+					break
+				}
+				lane.IncrementActive()
+				qm.wg.Add(1)
+				go func(sl *SessionLane, gl *GlobalLane) {
+					defer qm.wg.Done()
+					defer gl.DecrementActive()
+
+					qm.processSessionLane(sl, gl)
+				}(sessionLane, lane)
 			}
-
-			// Dequeue next session lane
-			sessionLane := lane.Dequeue()
-			if sessionLane == nil {
-				continue
-			}
-
-			// Increment active count
-			lane.IncrementActive()
-
-			// Process session lane in background
-			qm.wg.Add(1)
-			go func(sl *SessionLane, gl *GlobalLane) {
-				defer qm.wg.Done()
-				defer gl.DecrementActive()
-
-				qm.processSessionLane(sl, gl)
-			}(sessionLane, lane)
 		}
 	}
 }
