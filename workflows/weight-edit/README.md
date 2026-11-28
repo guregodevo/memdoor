@@ -7,7 +7,7 @@ memdoor workflow run weight-edit --wait     # .memdoor/runs/weight-edit-<run>/re
 ```
 
 ```
-settings ─ checkpoint ─┬─ read-failures ──────────────────────────────────────────────────────────────┬─ report
+settings ─ checkpoint ─┬─ failures ─ read-failures ───────────────────────────────────────────────────┬─ report
                        └─ control ─ edit ─ re-eval ─ judge-rule ─ judge ─┬─ withdraw ──────────────────────┤
                                                                          └─ heldout-edit ─ heldout-base ─ heldout-control ─ final ─ keep ─┘
 ```
@@ -18,7 +18,8 @@ Every step is YAML. The measuring is `janis eval`, `janis eval compare` and `jan
 |---|---|---|
 | `settings` | template | Every setting as one JSON text; the other steps read it |
 | `checkpoint` | command | `janis weights revert`, then `janis eval` on `dev` → `dev-base.json` |
-| `read-failures` | llm | Reads `dev-base.json`: how many wrong answers ran out of tokens, how many finished wrong, what the tails show. It goes in the report and chooses nothing |
+| `failures` | command | `janis eval failures` on `dev-base.json`: how many wrong answers ran out of tokens, how many finished wrong, and ten of each spread over the set |
+| `read-failures` | llm | Reads `failures`: what the tails show each kind doing. It goes in the report and chooses nothing |
 | `control` | command | `janis eval` on `dev` with `--repetition-penalty <control_penalty>`, the checkpoint still served → `dev-control.json` |
 | `edit` | command | `janis weights shift --match <match> --by <by>`, then `janis weights save` → `edit.safetensors` |
 | `re-eval` | command | `janis eval` on `dev`, same seeds → `dev-edit.json` |
@@ -53,7 +54,7 @@ Args, all in `steps/settings.yaml` (edit `~/.memdoor/workflows/weight-edit/steps
 | `dev-base.json`, `dev-control.json`, `dev-edit.json`, `heldout-*.json`, `edit.safetensors`, `judge.json`, `report.md` | `.memdoor/runs/weight-edit-<run>/` |
 | The edit, on a held-out PASS | loaded on the server; the checkpoint otherwise |
 
-Needs janis with `eval` and `weights`, a model of the Qwen3.5 family, and a model on your key for `read-failures`. Weight edits run on janis's MLX engine, on Apple silicon.
+Needs janis with `eval`, `eval failures` and `weights` (janis#74), a model of the Qwen3.5 family, and a model on your key for `read-failures`. Weight edits run on janis's MLX engine, on Apple silicon.
 
 | Run, 2026-11-28, Qwen3.5-4B-MLX-4bit, 24 dev and 24 held-out bakery-profit problems, 2,048 tokens, `JANIS_PARALLEL=4`, `dt_bias` +0.5 | Checkpoint | Control | Edit | Edit against checkpoint | Edit against control | judge | Server at the end | $ |
 |---|---|---|---|---|---|---|---|---|

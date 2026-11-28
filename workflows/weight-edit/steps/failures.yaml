@@ -1,0 +1,11 @@
+type: command
+# The checkpoint's wrong answers, for read-failures: how many ran out of
+# tokens, how many finished wrong, and ten of each kind spread over the whole
+# dev set. The score file itself is too long for a model to read.
+requires:
+  - table_pattern: settings
+  - table_pattern: checkpoint
+command: |
+  '{{ output "settings" | json "janis" }}' eval failures --each 10 --chars 600 .memdoor/runs/weight-edit-{{.partition}}/dev-base.json
+timeout: 1m
+max_retries: 0
