@@ -5,6 +5,7 @@ requires:
   - table_pattern: settings
   - table_pattern: checkpoint
   - table_pattern: read-failures
+  - table_pattern: ceiling
   - table_pattern: judge-rule
   - table_pattern: judge
   - table_pattern: withdraw
@@ -25,7 +26,13 @@ text: |
 
   {{ output "read-failures" }}
 
-  ## Dev: the edit against the checkpoint and the control
+  {{ if output "ceiling" | trim }}## The checkpoint with more tokens (dev)
+
+  The checkpoint asked once at a cap of {{ output "settings" | json "ceiling_tokens" }} tokens, same seeds. The first row is this run's cap. The second is the most an edit that only shortens replies can score.
+
+  {{ output "ceiling" }}
+
+  {{ end }}## Dev: the edit against the checkpoint and the control
 
   {{ output "judge-rule" }}
 
