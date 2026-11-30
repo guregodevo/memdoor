@@ -636,6 +636,19 @@ list answers), so the whole local setup is `janis pull && janis serve` then
 `memdoor connect local`. Nothing listening is said in words with what to
 start.
 
+**The model tested is pinned.** `memdoor connect local` on a terminal and
+`/connect local` in the window both ask for it (`select`,
+`gateway/providers_connect.go` `selectConnected`). janis lists the model it
+serves first, so that is the one tested and pinned.
+
+| Where | Pinned |
+|---|---|
+| New conversations | The kept pin, `~/.memdoor/model.json` |
+| The window that ran `/connect local` | That conversation too |
+
+A pin from before is replaced: a runtime reinstalled with another model
+answers on that model. `/model auto` removes the pin.
+
 ## A key already on the machine (2026-10-31)
 
 The maintainer: "they dont know the key", "when they connect we should scan keys … easy

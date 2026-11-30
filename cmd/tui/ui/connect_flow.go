@@ -84,6 +84,7 @@ type ConnectRequest struct {
 	Model   string `json:"model"`
 	Probe   bool   `json:"probe"`
 	Keyless bool   `json:"keyless"` // a local runtime: no token to ask for or send
+	Select  bool   `json:"select"`  // a local runtime: keep the tested model as the person's pin
 }
 
 type ConnectResult struct {
@@ -93,6 +94,7 @@ type ConnectResult struct {
 	Models    int      `json:"models"`
 	Sample    []string `json:"sample"`
 	Tested    string   `json:"tested"`
+	Selected  string   `json:"selected"` // the pin kept for the person: provider:model
 	Answer    string   `json:"answer"`
 	Error     string   `json:"error"`
 	Advice    string   `json:"advice"`
@@ -516,9 +518,36 @@ func (m *Model) connectSend() tea.Cmd {
 	if id == "" {
 		id = f.kind.ID
 	}
-	req := ConnectRequest{ID: id, Name: f.kind.Name, API: f.kind.API, Base: f.base, Key: f.key, Model: f.model, Keyless: f.kind.Keyless}
+	req := ConnectRequest{ID: id, Name: f.kind.Name, API: f.kind.API, Base: f.base, Key: f.key, Model: f.model, Keyless: f.kind.Keyless, Select: f.kind.Keyless}
 	op := m.connectOps.Connect
 	return func() tea.Msg { res, err := op(req); return connectResultMsg{req: req, res: res, err: err} }
+}
+
+// sampleLine names the models a provider lists. A local runtime's are the
+// ones installed on the machine, so they are called its models and the ones
+// not shown are counted; a provider's first five are an example.
+func sampleLine(r ConnectResult, local bool) string {
+	names := strings.Join(r.Sample, ", ")
+	if !local {
+		return "e.g. " + names
+	}
+	if more := r.Models - len(r.Sample); more > 0 {
+		return fmt.Sprintf("models: %s and %d more (/model-search lists them)", names, more)
+	}
+	return "models: " + names
+}
+
+// connectPinsHere pins this conversation on the model a local runtime was
+// connected with. The gateway kept it for new conversations (Selected); the
+// open one stayed on the model from before, so the runtime just connected
+// answered nothing until /model was typed.
+func (m *Model) connectPinsHere(msg connectResultMsg) tea.Cmd {
+	pin := msg.res.Selected
+	if msg.err != nil || !msg.res.OK || pin == "" || m.route == nil {
+		return nil
+	}
+	op := m.route
+	return func() tea.Msg { s, e := op(pin); return routeResultMsg{summary: s, err: e} }
 }
 
 // connectDone is the result in the conversation: the ✓ line, or the
@@ -560,7 +589,10 @@ func (m *Model) connectDone(msg connectResultMsg) {
 			s += "\n  found at " + r.Base
 		}
 		if len(r.Sample) > 0 {
-			s += "\n  e.g. " + strings.Join(r.Sample, ", ")
+			s += "\n  " + sampleLine(r, msg.req.Keyless)
+		}
+		if r.Selected != "" {
+			s += "\n  pinned: this conversation and new ones run on " + r.Selected + ". /model auto removes the pin."
 		}
 		s += "\n  /model <id> pins one of its models for this conversation; /model-search <name> finds them."
 		if r.Decisions {
