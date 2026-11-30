@@ -912,6 +912,51 @@ func TestApplyPatchRefusesSyntaxRegression(t *testing.T) {
 	}
 }
 
+// A file the model cut short ("to be continued...") is refused with a way
+// forward. The parse refusal said "REWRITE the whole file with *** Add File",
+// which was the call that had been cut: a 30B on janis sent the same 26 lines
+// three times and the turn ended (2026-11-30).
+func TestApplyPatchSaysAnAddedFileWasCutShort(t *testing.T) {
+	cut := "*** Begin Patch\n*** Add File: tetris.go\n+package main\n+\n+var (\n+    Shapes = [][][4][2]int{\n+        { // I shape\n+            {[2]int{0,  to be continued...\n*** End Patch"
+	for name, orig := range map[string]string{"a new file": "", "over a file that parses": "package main\n\nfunc main() {}\n"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if orig != "" {
+				os.WriteFile(filepath.Join(dir, "tetris.go"), []byte(orig), 0o644)
+			}
+			_, err := runPatch(t, dir, cut, "tetris.go")
+			if err == nil {
+				t.Fatal("a file cut short should be refused")
+			}
+			for _, want := range []string{"stops at line 6", "to be continued...", "Update File: tetris.go"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error should say %q, got: %v", want, err)
+				}
+			}
+			if strings.Contains(err.Error(), "REWRITE the whole file") {
+				t.Errorf("error sends the model back to the call that was cut: %v", err)
+			}
+			if b, _ := os.ReadFile(filepath.Join(dir, "tetris.go")); string(b) != orig {
+				t.Errorf("file must be unchanged after refusal:\n%s", b)
+			}
+		})
+	}
+}
+
+// A whole file with a syntax error is not called cut short: every brace it
+// opens is closed, or the error is above its last line.
+func TestGoCutShortLeavesAWholeFileAlone(t *testing.T) {
+	for _, src := range []string{
+		"package main\n\nfunc main() {\n\tprintln(1)\n}\n",
+		"package main\n\nfunc main() {\n\tif { nope((\n}\n\nfunc other() {\n}\n",
+		"package main\n\nfunc main() {\n}\n}\n",
+	} {
+		if line, _, ok := goCutShort("a.go", src); ok {
+			t.Errorf("called cut short at line %d:\n%s", line, src)
+		}
+	}
+}
+
 // An ALREADY-broken Go file accepts patches (repair attempts must not be blocked),
 // and an Add File rewrite with clean content recovers it.
 func TestApplyPatchAllowsRepairOfBrokenFile(t *testing.T) {
