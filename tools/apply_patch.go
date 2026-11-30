@@ -280,6 +280,25 @@ func goParseErr(name, src string) error {
 	return err
 }
 
+// goCutShort reports a Go source that ends before it is whole: its first
+// syntax error is on its last line and a brace opened above is still open.
+// It returns that line's number and text.
+func goCutShort(name, src string) (int, string, bool) {
+	list, ok := goParseErr(name, src).(scanner.ErrorList)
+	if !ok || len(list) == 0 {
+		return 0, "", false
+	}
+	lines := strings.Split(strings.TrimRight(src, " \t\r\n"), "\n")
+	if list[0].Pos.Line < len(lines) {
+		return 0, "", false
+	}
+	body := strings.Join(lines, "\n")
+	if strings.Count(body, "{") <= strings.Count(body, "}") {
+		return 0, "", false
+	}
+	return len(lines), strings.TrimSpace(lines[len(lines)-1]), true
+}
+
 // guardSyntaxRegression refuses a write that would turn a currently-PARSEABLE .go file
 // into an unparseable one — the corruption that strands a small model (it cannot express the
 // "-"-only deletion hunks needed to repair structure, so a broken file stays broken).
@@ -398,6 +417,15 @@ func ApplyPatch(input json.RawMessage) (_ string, err error) {
 		if _, statErr := os.Stat(target); statErr == nil && conf.TurnReads != nil &&
 			!slices.Contains(conf.TurnReads, filepath.Base(target)) {
 			return "", fmt.Errorf("apply_patch add %s: this OVERWRITES an existing file you have not read this turn — rewriting from memory loses details. read_file %s first, then rewrite from its ACTUAL content", h.path, h.path)
+		}
+		// A file that stops inside a declaration was cut short by the model
+		// ("to be continued..."). The parse refusals below answer "rewrite
+		// the whole file", which is the call that was cut: live 2026-11-30 a
+		// 30B sent the same 26 lines three times and the turn ended.
+		if strings.HasSuffix(target, ".go") {
+			if line, text, ok := goCutShort(target, h.contents); ok {
+				return "", fmt.Errorf("apply_patch add %s: the content stops at line %d, inside a declaration — line reads: %q. The file was NOT written. One call holds the whole file: nothing continues it in a later call. Send a shorter file that is complete (the types, and each function with a short body), then add the rest with *** Update File: %s, one function a patch", h.path, line, text, h.path)
+			}
 		}
 		// Overwriting an existing GOOD file with unparseable content is refused
 		// like any other syntax regression; a brand-new file always writes.

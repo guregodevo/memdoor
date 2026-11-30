@@ -204,14 +204,10 @@ func (m Model) renderMessage(msg Message) string {
 			case msg.ToolError != "":
 				errorStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(colErr))
 				dimStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(colDim))
-				output.WriteString(errorStyle.Render(fmt.Sprintf("  Error: %s", msg.ToolError)))
+				output.WriteString(errorStyle.Render(toolErrorLines(msg.ToolError, m.width)))
 				if msg.ToolInput != "" {
 					output.WriteString("\n")
-					input := msg.ToolInput
-					if len(input) > 150 {
-						input = input[:147] + "..."
-					}
-					output.WriteString(dimStyle.Render(fmt.Sprintf("     Input: %s", input)))
+					output.WriteString(dimStyle.Render(toolErrorInput(msg.ToolInput, m.width)))
 				}
 			case viewBody != "":
 				// The view already said what happened — a diff, a checklist, a
@@ -355,6 +351,38 @@ func pickDisplayKey(inputMap map[string]interface{}) string {
 		return keys[0]
 	}
 	return ""
+}
+
+const (
+	toolErrorLead   = "  Error: "
+	toolErrorIndent = "    "
+	toolInputLead   = "     Input: "
+)
+
+// toolErrorLines lays a tool's error out inside the window: each of its
+// lines wrapped to the width, the ones after the first indented under it. A
+// refusal from apply_patch is several lines and its last runs past 300
+// columns; written as it came, the terminal wrapped it and the frame below
+// was drawn over it.
+func toolErrorLines(err string, width int) string {
+	if width <= 0 {
+		width = 80
+	}
+	room := max(width-len(toolErrorIndent), 20)
+	lines := strings.Split(ansi.Wrap(toolErrorLead+strings.TrimSpace(err), room, ""), "\n")
+	for i := 1; i < len(lines); i++ {
+		lines[i] = toolErrorIndent + strings.TrimLeft(lines[i], " ")
+	}
+	return strings.Join(lines, "\n")
+}
+
+// toolErrorInput is the failed call's input on one line of the window.
+func toolErrorInput(input string, width int) string {
+	if width <= 0 {
+		width = 80
+	}
+	room := max(min(width, 150)-len(toolInputLead), 20)
+	return toolInputLead + ansi.Truncate(input, room, "...")
 }
 
 // wrapText wraps text to fit within the specified width
