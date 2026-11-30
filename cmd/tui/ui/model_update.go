@@ -288,7 +288,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// message sent right after "✓ connected" went back to the picker.
 			m.viewport.SetContent(m.renderMessages())
 			m.gotoBottom()
-			return m, m.readStatusCmd(false)
+			return m, tea.Batch(m.readStatusCmd(false), m.connectPinsHere(r))
 		}
 		m.viewport.SetContent(m.renderMessages())
 		m.gotoBottom()

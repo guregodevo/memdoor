@@ -312,3 +312,65 @@ func TestConnectKindListKeepsItsColumns(t *testing.T) {
 		}
 	}
 }
+
+// /connect local pins the model it was tested with, as `memdoor connect
+// local` does, and names the runtime's models. The window sent no select, so
+// the gateway kept no pin and the conversation stayed on the model from
+// before (2026-11-30).
+func TestConnectALocalRuntimePinsItsModelAndListsThem(t *testing.T) {
+	var got ConnectRequest
+	var pinned string
+	m := &Model{width: 100, input: textarea.New()}
+	m.route = func(arg string) (string, error) { pinned = arg; return "pinned " + arg, nil }
+	m.connectOps = ConnectOps{Connect: func(req ConnectRequest) (ConnectResult, error) {
+		got = req
+		return ConnectResult{OK: true, ID: req.ID, API: "chat", Models: 7, Tested: "Qwen3-8B-4bit", Answer: "ok", Saved: true,
+			Sample: []string{"Qwen3-8B-4bit", "Qwen3.5-4B-MLX-4bit"}, Selected: "local:Qwen3-8B-4bit"}, nil
+	}}
+	m.connectCommand([]string{"local"})
+	m.connectKey(press(tea.KeyEnter))
+	_, cmd := m.connectKey(press(tea.KeyEnter))
+	res := cmd().(connectResultMsg)
+	if !got.Select {
+		t.Fatalf("the request asks for the pin: %+v", got)
+	}
+	m.connectDone(res)
+	said := m.messages[len(m.messages)-1].Content
+	for _, want := range []string{
+		"models: Qwen3-8B-4bit, Qwen3.5-4B-MLX-4bit and 5 more",
+		"pinned: this conversation and new ones run on local:Qwen3-8B-4bit",
+		"/model auto removes the pin",
+	} {
+		if !strings.Contains(said, want) {
+			t.Errorf("the ✓ note should say %q:\n%s", want, said)
+		}
+	}
+	pin := m.connectPinsHere(res)
+	if pin == nil {
+		t.Fatal("the open conversation is pinned too")
+	}
+	if r := pin().(routeResultMsg); pinned != "local:Qwen3-8B-4bit" || r.err != nil {
+		t.Fatalf("pinned %q, %v", pinned, r.err)
+	}
+}
+
+// A provider with a key says nothing about which model the person wants: no
+// select is sent, nothing is pinned, and its first models stay an example.
+func TestConnectAKeyedProviderPinsNothing(t *testing.T) {
+	m := &Model{width: 100, input: textarea.New()}
+	m.route = func(string) (string, error) { t.Fatal("nothing is pinned"); return "", nil }
+	req := ConnectRequest{ID: "corp", API: "chat"}
+	res := connectResultMsg{req: req, res: ConnectResult{OK: true, ID: "corp", API: "chat", Models: 40, Tested: "a", Answer: "ok", Saved: true, Sample: []string{"a", "b"}}}
+	m.connect = &connectFlow{kind: ConnectKinds[0]}
+	if ConnectKinds[0].Keyless {
+		t.Fatal("the first kind takes a key")
+	}
+	m.connectDone(res)
+	said := m.messages[len(m.messages)-1].Content
+	if !strings.Contains(said, "e.g. a, b") || strings.Contains(said, "pinned") {
+		t.Errorf("a keyed provider's note changed:\n%s", said)
+	}
+	if m.connectPinsHere(res) != nil {
+		t.Error("no pin without a selected model")
+	}
+}
