@@ -1,0 +1,15 @@
+type: command
+# With ceiling_tokens set: the checkpoint on the dev problems at that larger
+# cap, same seeds, then the share finished and right at max_tokens and at
+# ceiling_tokens. A reply that finished in T tokens finishes under any cap of
+# at least T, so the second row is the most an edit that only shortens
+# replies can score. Runs before control and edit, while the server serves
+# the checkpoint.
+when: '{{ if output "settings" | json "ceiling_tokens" }}true{{ else }}false{{ end }}'
+requires:
+  - table_pattern: settings
+  - table_pattern: checkpoint
+command: |
+  '{{ output "settings" | json "janis" }}' eval --url '{{ output "settings" | json "url" }}' --problems '{{ output "settings" | json "dev" }}' --seed '{{ output "settings" | json "dev_seed" }}' --max-tokens '{{ output "settings" | json "ceiling_tokens" }}' --parallel '{{ output "settings" | json "parallel" }}' --out .memdoor/runs/weight-edit-{{.partition}}/dev-ceiling.json >/dev/null && '{{ output "settings" | json "janis" }}' eval curve --budgets '{{ output "settings" | json "max_tokens" }},{{ output "settings" | json "ceiling_tokens" }}' .memdoor/runs/weight-edit-{{.partition}}/dev-ceiling.json
+timeout: 600m
+max_retries: 0

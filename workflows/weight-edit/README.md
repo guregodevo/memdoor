@@ -8,7 +8,7 @@ memdoor workflow run weight-edit --wait     # .memdoor/runs/weight-edit-<run>/re
 
 ```
 settings ─ checkpoint ─┬─ failures ─ read-failures ───────────────────────────────────────────────────┬─ report
-                       └─ control ─ edit ─ re-eval ─ judge-rule ─ judge ─┬─ withdraw ──────────────────────┤
+                       └─ ceiling ─ control ─ edit ─ re-eval ─ judge-rule ─ judge ─┬─ withdraw ──────────────────────┤
                                                                          └─ heldout-edit ─ heldout-base ─ heldout-control ─ final ─ keep ─┘
 ```
 
@@ -20,6 +20,7 @@ Every step is YAML. The measuring is `janis eval`, `janis eval compare` and `jan
 | `checkpoint` | command | `janis weights revert`, then `janis eval` on `dev` → `dev-base.json` |
 | `failures` | command | `janis eval failures` on `dev-base.json`: how many wrong answers ran out of tokens, how many finished wrong, and ten of each spread over the set |
 | `read-failures` | llm | Reads `failures`: what the tails show each kind doing. It goes in the report and chooses nothing |
+| `ceiling` | command | With `ceiling_tokens` set: `janis eval` on `dev` at that larger cap → `dev-ceiling.json`, then `janis eval curve`: the share finished and right at `max_tokens` and at `ceiling_tokens`. Skipped by default |
 | `control` | command | `janis eval` on `dev` with `--repetition-penalty <control_penalty>`, the checkpoint still served → `dev-control.json` |
 | `edit` | command | `janis weights shift --match <match> --by <by>`, then `janis weights save` → `edit.safetensors` |
 | `re-eval` | command | `janis eval` on `dev`, same seeds → `dev-edit.json` |
@@ -35,6 +36,8 @@ Every step is YAML. The measuring is `janis eval`, `janis eval compare` and `jan
 
 The dev problems decide whether the held-out ones are run, so they are a tuning set. Only `final` measures the edit. A PASS against each of two scores at alpha is an intersection-union test: it stays at level alpha with no correction. The penalty is janis's `repetition_penalty`; janis has no `presence_penalty`, and a server run with `JANIS_REPEAT_PENALTY` set ignores the request's. The run makes one edit: a second edit is a second run.
 
+Set `ceiling_tokens` to measure what there is to gain before the edit is tried. A reply that finished in T tokens finishes under any cap of at least T, so the checkpoint's score at a larger cap is the most an edit that only shortens replies can reach at `max_tokens`. On Qwen3.5-4B (280 bakery-profit problems, 2026-11-29) it is 42.5% at 2,048 tokens and 79.6% at 16,384, and every wrong answer finished under 2,048: the long replies that finish are right.
+
 Args, all in `steps/settings.yaml` (edit `~/.memdoor/workflows/weight-edit/steps/settings.yaml`, or copy the folder to the project's `.memdoor/workflows/`):
 
 | arg | default | |
@@ -48,13 +51,14 @@ Args, all in `steps/settings.yaml` (edit `~/.memdoor/workflows/weight-edit/steps
 | `match`, `by` | `linear_attn\.dt_bias$`, `0.5` | the edit |
 | `control_penalty` | `1.1` | the control's `repetition_penalty` (janis: a token seen in the last 64 generated has its logit divided by it) |
 | `alpha` | `0.05` | PASS needs p below it, against the checkpoint and against the control |
+| `ceiling_tokens` | empty | a cap above `max_tokens` to score the checkpoint at before the edit; empty skips the `ceiling` step |
 
 | Leaves | Where |
 |---|---|
-| `dev-base.json`, `dev-control.json`, `dev-edit.json`, `heldout-*.json`, `edit.safetensors`, `judge.json`, `report.md` | `.memdoor/runs/weight-edit-<run>/` |
+| `dev-base.json`, `dev-ceiling.json` (with `ceiling_tokens`), `dev-control.json`, `dev-edit.json`, `heldout-*.json`, `edit.safetensors`, `judge.json`, `report.md` | `.memdoor/runs/weight-edit-<run>/` |
 | The edit, on a held-out PASS | loaded on the server; the checkpoint otherwise |
 
-Needs janis with `eval`, `eval failures` and `weights` (janis#74), a model of the Qwen3.5 family, and a model on your key for `read-failures`. Weight edits run on janis's MLX engine, on Apple silicon.
+Needs janis with `eval`, `eval failures` and `weights` (janis#74), and `eval curve` for the `ceiling` step (janis#99), a model of the Qwen3.5 family, and a model on your key for `read-failures`. Weight edits run on janis's MLX engine, on Apple silicon.
 
 | Run, 2026-11-28, Qwen3.5-4B-MLX-4bit, 24 dev and 24 held-out bakery-profit problems, 2,048 tokens, `JANIS_PARALLEL=4`, `dt_bias` +0.5 | Checkpoint | Control | Edit | Edit against checkpoint | Edit against control | judge | Server at the end | $ |
 |---|---|---|---|---|---|---|---|---|

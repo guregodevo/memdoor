@@ -17,10 +17,12 @@ args:
   by: "0.5"                          # the value the edit adds to each of their elements
   control_penalty: "1.1"             # the control: the checkpoint with this repetition_penalty
   alpha: "0.05"                      # PASS needs p below it, one-sided, against each
+  ceiling_tokens: ""                 # a larger cap to score the checkpoint at first; empty: the ceiling step is skipped
 text: |
   {"janis": {{ printf "%q" .janis }}, "url": {{ printf "%q" .url }},
    "dev": {{ printf "%q" .dev }}, "dev_seed": {{ printf "%q" .dev_seed }},
    "heldout": {{ printf "%q" .heldout }}, "heldout_seed": {{ printf "%q" .heldout_seed }},
    "max_tokens": {{ printf "%q" .max_tokens }}, "parallel": {{ printf "%q" .parallel }},
    "match": {{ printf "%q" .match }}, "by": {{ printf "%q" .by }},
-   "control_penalty": {{ printf "%q" .control_penalty }}, "alpha": {{ printf "%q" .alpha }}}
+   "control_penalty": {{ printf "%q" .control_penalty }}, "alpha": {{ printf "%q" .alpha }},
+   "ceiling_tokens": {{ printf "%q" .ceiling_tokens }}}
