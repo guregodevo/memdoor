@@ -135,8 +135,8 @@ grep -r "duplicate_code" .    # Search before coding
 # MEMDOOR_REMOTE_URL=http://localhost:18789 tests it against a local gateway.
 
 # Models & sessions (post 2026-08-16)
-# API ONLY (2026-10-03): no local model in Memdoor. The local runtime is janis
-# (github.com/guregodevo/janis, an Ollama for MLX); the clipper and the local-model
+# API ONLY (2026-10-03): no local model in Memdoor. The local runtime is memdoorllm
+# (github.com/guregodevo/memdoorllm, an Ollama for MLX); the clipper and the local-model
 # integration live in github.com/guregodevo/clipper (../clipper), kept for a plugin.
 ./memdoor sessions rewind --channel X --turns 1   # undo derailed turns (vs clear = wipe)
 ./memdoor sessions export     # local sessions -> JSONL (eval/dataset feedstock)
