@@ -24,7 +24,7 @@ type ConnectKind struct {
 	ID, Name, API, Base, Hint string
 	AsksModel                 bool   // a gateway or custom endpoint may list no model
 	KeyVar                    string // the variable the key is usually under, prefilled on the token step; "" when not obvious (a company gateway names its own)
-	Keyless                   bool   // no token at all: a runtime on this machine or the box (Ollama, llama.cpp, janis, LM Studio)
+	Keyless                   bool   // no token at all: a runtime on this machine or the box (Ollama, llama.cpp, memdoorllm, LM Studio)
 }
 
 // The kinds that sign in in the browser instead of taking a pasted key.
@@ -45,10 +45,10 @@ var ConnectKinds = []ConnectKind{
 	// Sign in with ChatGPT (2026-10-10): a Plus or Pro plan's allowance, no
 	// key; the browser step runs on the gateway (gateway/providers_chatgpt.go).
 	{KindChatGPT, "ChatGPT plan (Plus/Pro)", "chatgpt", "https://api.openai.com/v1", "sign in with ChatGPT in the browser: your plan's allowance, no API key", false, "", false},
-	// A local runtime (2026-10-25, the maintainer: "janis should work like a llama.cpp or
+	// A local runtime (2026-10-25, the maintainer: "memdoorllm should work like a llama.cpp or
 	// ollama, independent from memdoor"): an OpenAI-compatible server on this
 	// machine or the box, no token; nothing leaves the machine it runs on.
-	{"local", "Local runtime (janis, Ollama, llama.cpp, LM Studio)", "chat", "", "no key: blank finds one on the gateway's machine, or give its address", true, "", true},
+	{"local", "Local runtime (memdoorllm, Ollama, llama.cpp, LM Studio)", "chat", "", "no key: blank finds one on the gateway's machine, or give its address", true, "", true},
 	{"openrouter", "OpenRouter", "openrouter", "https://openrouter.ai/api/v1", "an API key from openrouter.ai/keys: every model, one key", false, "OPENROUTER_API_KEY", false},
 	// The routers with one key for many vendors come next (the maintainer,
 	// 2026-11-20: AI/ML API, EUrouter, Vercel, in that order).

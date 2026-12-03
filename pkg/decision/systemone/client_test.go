@@ -219,7 +219,7 @@ func TestDecisionCallsAreAttributedOnOpenRouterOnly(t *testing.T) {
 }
 
 // A runtime that refuses the connection, or lets the whole wait pass with no
-// reply, stands down: no judged tool waits on it again (2026-11-11, janis on
+// reply, stands down: no judged tool waits on it again (2026-11-11, memdoorllm on
 // :8090 with no model loaded). A caller that allowed only a short wait says
 // nothing about the endpoint.
 func TestAnUnreachableEndpointStandsDown(t *testing.T) {

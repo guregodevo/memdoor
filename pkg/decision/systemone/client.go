@@ -289,7 +289,7 @@ func (c *Client) Evaluate(ctx context.Context, model string, req decision.Reques
 		// A runtime that refuses the connection, or lets the whole wait pass
 		// with no reply, is no decision model: it stands down like a refused
 		// key, so the judged tools leave the toolbox (tools.WithoutIdleJudges)
-		// instead of every read paying the wait (2026-11-11: janis listening
+		// instead of every read paying the wait (2026-11-11: memdoorllm listening
 		// on :8090 with no model loaded, each jread 30 s then unjudged).
 		var ne net.Error
 		var oe *net.OpError

@@ -37,7 +37,7 @@ const DEMOS = [
   },
   {
     title: 'Your own model, on your own box',
-    ask: '@box:coder add a -k flag to main.go that prints the Kelvin value as well, then run it — asked from a laptop with no GPU, answered by Qwen3.8-27B through janis on the box\'s L4.',
+    ask: '@box:coder add a -k flag to main.go that prints the Kelvin value as well, then run it — asked from a laptop with no GPU, answered by Qwen3.8-27B through memdoorllm on the box\'s L4.',
     cast: '/local-model.cast',
     poster: 'npt:2:17',
     note: 'a peer named once · the turn runs on the box, on its model · the patch, the run and the answer come back',

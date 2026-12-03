@@ -220,10 +220,10 @@ func memdoorllmOffer() func() error {
 		return nil
 	}
 	return func() error {
-		// A janis installed before the rename still answers the pull.
+		// A memdoorllm installed before the rename still answers the pull.
 		path, err := exec.LookPath("memdoorllm")
 		if err != nil {
-			path, _ = exec.LookPath("janis")
+			path, _ = exec.LookPath("memdoorllm")
 		}
 		return installMemdoorllm(shellRunner, path, thisMemdoorllmRelease(func(s string) { fmt.Print(s) }))
 	}

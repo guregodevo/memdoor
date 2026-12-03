@@ -9,7 +9,7 @@ import (
 // jev tools (jgrep, jread, jlogs) batches its questions, and it may not send
 // more batches at once than the endpoint answers at once.
 //
-// A local runtime such as janis answers one at a time: its own compute lock
+// A local runtime such as memdoorllm answers one at a time: its own compute lock
 // serialises them, so eight requests sent together come back one after
 // another, each after the one before it finished. With a 30 s wait
 // (DefaultTimeout) the later ones come back as a deadline and the read goes

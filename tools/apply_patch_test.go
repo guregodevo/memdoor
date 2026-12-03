@@ -914,7 +914,7 @@ func TestApplyPatchRefusesSyntaxRegression(t *testing.T) {
 
 // A file the model cut short ("to be continued...") is refused with a way
 // forward. The parse refusal said "REWRITE the whole file with *** Add File",
-// which was the call that had been cut: a 30B on janis sent the same 26 lines
+// which was the call that had been cut: a 30B on memdoorllm sent the same 26 lines
 // three times and the turn ended (2026-11-30).
 func TestApplyPatchSaysAnAddedFileWasCutShort(t *testing.T) {
 	cut := "*** Begin Patch\n*** Add File: tetris.go\n+package main\n+\n+var (\n+    Shapes = [][][4][2]int{\n+        { // I shape\n+            {[2]int{0,  to be continued...\n*** End Patch"
