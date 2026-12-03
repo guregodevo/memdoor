@@ -61,7 +61,7 @@ const TAKES = [
   },
   {
     // Recorded 2026-10-26: the window on a laptop with no GPU, the box a
-    // g2-standard-16 with one L4 serving Qwen3.8-27B through janis, Memdoor on
+    // g2-standard-16 with one L4 serving Qwen3.8-27B through memdoorllm, Memdoor on
     // it through the ssh door, named as a peer. The turn runs there, on its
     // model; the edit, the run and the answer come back here.
     key: 'local',

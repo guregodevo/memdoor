@@ -100,7 +100,7 @@ func TestConnectFlowPicksTypesProbesAndSays(t *testing.T) {
 
 func lipglossPlain() lipgloss.Style { return lipgloss.NewStyle() }
 
-// A local runtime (Ollama, llama.cpp, janis, LM Studio) has no token: /connect
+// A local runtime (Ollama, llama.cpp, memdoorllm, LM Studio) has no token: /connect
 // local goes from the base URL to the model question and sends keyless.
 func TestConnectALocalRuntimeAsksNoKey(t *testing.T) {
 	var got ConnectRequest
