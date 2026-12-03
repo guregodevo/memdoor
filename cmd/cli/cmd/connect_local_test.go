@@ -25,8 +25,8 @@ func TestLocalRuntimeMenuListsEachAndAnotherAddress(t *testing.T) {
 
 func TestNothingRunningIsSaidInWordsWithAWayOut(t *testing.T) {
 	for goos, wants := range map[string][]string{
-		"linux":  {"No model is running on this computer. Run one:", "1. janis", "installed now", "no GPU needed", "2. Ollama", "ollama pull qwen3:8b", "5. vLLM", "6. Another address", "memdoor connect openrouter"},
-		"darwin": {"1. janis", "installed now", "MLX on Apple silicon", "6. Another address"},
+		"linux":  {"No model is running on this computer. Run one:", "1. memdoorllm", "installed now", "no GPU needed", "2. Ollama", "ollama pull qwen3:8b", "5. vLLM", "6. Another address", "memdoor connect openrouter"},
+		"darwin": {"1. memdoorllm", "installed now", "MLX on Apple silicon", "6. Another address"},
 	} {
 		got := noLocalRuntimeMenu("this computer", goos, true)
 		for _, want := range wants {
@@ -36,8 +36,8 @@ func TestNothingRunningIsSaidInWordsWithAWayOut(t *testing.T) {
 		}
 	}
 	elsewhere := noLocalRuntimeMenu("the gateway's machine", "", false)
-	if !strings.Contains(elsewhere, "1. janis") || !strings.Contains(elsewhere, "github.com/guregodevo/janis") || strings.Contains(elsewhere, "installed now") {
-		t.Errorf("a gateway elsewhere gets janis to install there, no install from here:\n%s", elsewhere)
+	if !strings.Contains(elsewhere, "1. memdoorllm") || !strings.Contains(elsewhere, "github.com/guregodevo/memdoorllm") || strings.Contains(elsewhere, "installed now") {
+		t.Errorf("a gateway elsewhere gets memdoorllm to install there, no install from here:\n%s", elsewhere)
 	}
 	if runtimeWhere("http://localhost:18789") != "this computer" || runtimeWhere("http://box.example:18789") != "the gateway's machine" {
 		t.Error("a gateway here is this computer, any other is its own machine")
@@ -91,8 +91,8 @@ func TestChooseLocalRuntime(t *testing.T) {
 	if _, err := chooseLocalRuntime(answers("6", ""), say, nil); err != errNoRuntimeChosen {
 		t.Fatalf("nothing running, another address, none given: cancels: %v", err)
 	}
-	if _, err := chooseLocalRuntime(answers(""), say, nil); err == nil || !strings.Contains(err.Error(), "install janis on this computer") {
-		t.Fatalf("Enter is janis; with no install from here it says where to install it: %v", err)
+	if _, err := chooseLocalRuntime(answers(""), say, nil); err == nil || !strings.Contains(err.Error(), "install memdoorllm on this computer") {
+		t.Fatalf("Enter is memdoorllm; with no install from here it says where to install it: %v", err)
 	}
 	if !strings.Contains(said.String(), "No model is running") {
 		t.Fatalf("nothing running is said: %q", said.String())
@@ -104,29 +104,29 @@ func TestChooseLocalRuntime(t *testing.T) {
 	}
 }
 
-func TestInstallJanisRunsTheInstallerThePullAndTheServer(t *testing.T) {
+func TestInstallMemdoorllmRunsTheInstallerThePullAndTheServer(t *testing.T) {
 	var ran []string
 	run := func(script string, tee io.Writer) error {
 		ran = append(ran, script)
 		if strings.HasSuffix(script, " pull") && tee != nil {
-			_, _ = io.WriteString(tee, "no model named: Qwen3-1.7B-4bit fits this machine (8 GiB)\n✓ Qwen3-1.7B-4bit installed · janis serve --model Qwen3-1.7B-4bit\n")
+			_, _ = io.WriteString(tee, "no model named: Qwen3-1.7B-4bit fits this machine (8 GiB)\n✓ Qwen3-1.7B-4bit installed · memdoorllm serve --model Qwen3-1.7B-4bit\n")
 		}
 		return nil
 	}
-	if err := installJanis(run, "", janisRelease{}); err != nil {
+	if err := installMemdoorllm(run, "", memdoorllmRelease{}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{janisInstall, janisHome + " pull", janisHome + " serve --detach --model Qwen3-1.7B-4bit"}
+	want := []string{memdoorllmInstall, memdoorllmHome + " pull", memdoorllmHome + " serve --detach --model Qwen3-1.7B-4bit"}
 	if fmt.Sprint(ran) != fmt.Sprint(want) {
-		t.Fatalf("no janis yet: installer, pull, serve the model it pulled:\n got %q\nwant %q", ran, want)
+		t.Fatalf("no memdoorllm yet: installer, pull, serve the model it pulled:\n got %q\nwant %q", ran, want)
 	}
 
 	ran = nil
-	if err := installJanis(run, "/usr/local/bin/janis", janisRelease{}); err != nil {
+	if err := installMemdoorllm(run, "/usr/local/bin/memdoorllm", memdoorllmRelease{}); err != nil {
 		t.Fatal(err)
 	}
-	if len(ran) != 2 || ran[0] != "/usr/local/bin/janis pull" {
-		t.Fatalf("janis already there: no installer, its own path used: %q", ran)
+	if len(ran) != 2 || ran[0] != "/usr/local/bin/memdoorllm pull" {
+		t.Fatalf("memdoorllm already there: no installer, its own path used: %q", ran)
 	}
 
 	ran = nil
@@ -137,14 +137,14 @@ func TestInstallJanisRunsTheInstallerThePullAndTheServer(t *testing.T) {
 		}
 		return nil
 	}
-	if err := installJanis(failPull, "janis", janisRelease{}); err == nil || len(ran) != 1 {
+	if err := installMemdoorllm(failPull, "memdoorllm", memdoorllmRelease{}); err == nil || len(ran) != 1 {
 		t.Fatalf("a failed pull stops before the server: %v %q", err, ran)
 	}
 
 	ran = nil
 	noName := func(script string, tee io.Writer) error { ran = append(ran, script); return nil }
-	_ = installJanis(noName, "janis", janisRelease{})
-	if ran[len(ran)-1] != "janis serve --detach" {
+	_ = installMemdoorllm(noName, "memdoorllm", memdoorllmRelease{})
+	if ran[len(ran)-1] != "memdoorllm serve --detach" {
 		t.Fatalf("a pull that names no model serves without one: %q", ran)
 	}
 }
@@ -162,7 +162,7 @@ func TestOfferedInstallIsAskedAndTakenOnYes(t *testing.T) {
 	calls := 0
 	install := func() error {
 		calls++
-		body = `{"runtimes":[{"name":"janis","base":"http://localhost:8090/v1","models":1}]}`
+		body = `{"runtimes":[{"name":"memdoorllm","base":"http://localhost:8090/v1","models":1}]}`
 		return nil
 	}
 	ask := func(prompt, def string) string { return def }
@@ -187,26 +187,26 @@ func TestOfferedInstallIsAskedAndTakenOnYes(t *testing.T) {
 	}
 
 	said.Reset()
-	bad := func() error { return errors.New("the janis installer did not finish") }
+	bad := func() error { return errors.New("the memdoorllm installer did not finish") }
 	chooseLocalRuntime(func(p, d string) string { return d }, say, bad)
-	if !strings.Contains(said.String(), "✗ the janis installer did not finish") {
+	if !strings.Contains(said.String(), "✗ the memdoorllm installer did not finish") {
 		t.Fatalf("a failed install is said: %q", said.String())
 	}
-	if janisOffer() != nil && (runtimeWhere(gatewayAddr) != "this computer") {
+	if memdoorllmOffer() != nil && (runtimeWhere(gatewayAddr) != "this computer") {
 		t.Fatal("no offer for a gateway elsewhere")
 	}
 }
 
-func TestJanisIsOfferedOnLinuxAndMacOnly(t *testing.T) {
+func TestMemdoorllmIsOfferedOnLinuxAndMacOnly(t *testing.T) {
 	saved := gatewayAddr
 	defer func() { gatewayAddr = saved }()
 	gatewayAddr = "http://localhost:18789"
-	_, known := janisHardware[runtime.GOOS]
-	if (janisOffer() != nil) != known {
-		t.Fatalf("on %s the offer is %v, janis has a release for it: %v", runtime.GOOS, janisOffer() != nil, known)
+	_, known := memdoorllmHardware[runtime.GOOS]
+	if (memdoorllmOffer() != nil) != known {
+		t.Fatalf("on %s the offer is %v, memdoorllm has a release for it: %v", runtime.GOOS, memdoorllmOffer() != nil, known)
 	}
 	gatewayAddr = "http://box.example:18789"
-	if janisOffer() != nil {
+	if memdoorllmOffer() != nil {
 		t.Fatal("no offer for a gateway elsewhere")
 	}
 }

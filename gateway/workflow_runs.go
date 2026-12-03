@@ -373,7 +373,7 @@ type workflowCompleter struct{ s *Server }
 // and never less than an agent turn's reserve. With no ceiling listed for the
 // model (a local runtime's, a company gateway's) it is 0: the request names no
 // max_tokens and the host's own limit holds, the window for an OpenAI-style
-// server (janis, vLLM, llama.cpp, Ollama) — no cap by default, not an agent
+// server (memdoorllm, vLLM, llama.cpp, Ollama) — no cap by default, not an agent
 // turn's reserve (8,192 cut Inkling's single-call replies, 2026-11-27). An agent turn keeps its reply
 // to a quarter of the window, 16K at most, to protect the conversation after
 // it; an llm task is one prompt and one reply, and with reasoning on the

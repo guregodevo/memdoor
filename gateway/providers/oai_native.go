@@ -40,7 +40,7 @@ type oaiClient struct {
 	// vendor: a company's key (vendor.go) — the company's attribution
 	// headers travel on every request, nothing OpenRouter-specific does.
 	vendor bool
-	// keyless: a runtime connected with no key (Ollama, llama.cpp, janis):
+	// keyless: a runtime connected with no key (Ollama, llama.cpp, memdoorllm):
 	// keylessStallAfter, and thinking turned off the way Ollama reads it.
 	keyless bool
 }

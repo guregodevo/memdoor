@@ -50,7 +50,7 @@ and runs the code to check each finding. `model:` picks the model.
 OpenRouter; a key already in the job's environment also works.
 
 With no key: the action downloads
-[janis](https://github.com/guregodevo/janis), one file, runs the model on
+[memdoorllm](https://github.com/guregodevo/memdoorllm), one file, runs the model on
 the runner's CPU, caches it and points Memdoor at it. No secret, no API
 account, nothing leaves the runner. Linux runners only. A free runner has 4
 CPUs and 16 GB; a 9B model is about the largest that fits. Each workflow is
@@ -65,7 +65,7 @@ a 3,000-line Go project, each reviewed both ways on `ubuntu-latest`, twice
 [#10](https://github.com/guregodevo/llamafit/pull/10),
 [#11](https://github.com/guregodevo/llamafit/pull/11)):
 
-| Pull request | No key: `Qwen3-8B-4bit` on janis in the runner | Your key: OpenRouter, Memdoor's default model |
+| Pull request | No key: `Qwen3-8B-4bit` on memdoorllm in the runner | Your key: OpenRouter, Memdoor's default model |
 |---|---|---|
 | An obvious bug: a loop that now skips the last layer | P0, the right reason, 2 of 2 | P0: the last layer is left out of every estimate |
 | A subtle bug: the returned path built from the lowercased file name | P0, the right reason ("uses `name` instead of `e.Name()`"), 2 of 2 | P0, proved by a test it wrote: `MODEL.GGUF` comes back as a path that does not exist |
@@ -87,7 +87,7 @@ quieter, passed the correct change, missed the subtle bug. Agent on a key:
 right all three times. Local where a key cannot go, a public repository or a
 team with no API account. A key where the review has to be right.
 
-Runner CPU: janis decodes the 8B at 5.6 tokens a second and reads a prompt at
+Runner CPU: memdoorllm decodes the 8B at 5.6 tokens a second and reads a prompt at
 the same speed; Ollama decodes at 4.45. Model cache: per branch. GitHub
 shares only a cache saved on the default branch, so run the workflow once on
 a push to `main` and pull requests start from it. A `workflow_run` or

@@ -222,9 +222,9 @@ console.anthropic.com. Responses stream.
 ## A local runtime — no key
 
 `memdoor connect local` (or `/connect local`): an OpenAI-compatible server
-on this machine or on the gateway's box: janis, Ollama, llama.cpp, LM Studio,
+on this machine or on the gateway's box: memdoorllm, Ollama, llama.cpp, LM Studio,
 vLLM. No token asked or sent. Blank base: the runtime on the gateway's machine
-(janis 8090, Ollama 11434, llama.cpp 8080, LM Studio 1234); or an address.
+(memdoorllm 8090, Ollama 11434, llama.cpp 8080, LM Studio 1234); or an address.
 Probe: the runtime's model list and one call. `/model search` lists what it
 serves at no price; `/model <id>` pins one. Over `--gateway ssh://you@box`
 the runtime runs on the box and the window on the laptop. Nothing leaves the
@@ -242,7 +242,7 @@ ollama create qwen3:8b-32k -f Modelfile
 ```
 
 A runtime that also judges is connected as both.
-[janis](https://github.com/guregodevo/janis) answers the decision model's
+[memdoorllm](https://github.com/guregodevo/memdoorllm) answers the decision model's
 questions on the same loaded model; `connect local` keeps that as
 `local-decisions`, and the [decision
 model](/docs/no-babysitting#who-decides-the-decision-model) runs on this
@@ -257,9 +257,9 @@ on the way). `@box:coder …` in any conversation runs the turn on the box's
 model and returns the answer as the reply. The laptop needs no GPU and no key
 for that model. The box's tokens are on its ledger (`memdoor meter` there).
 
-![A laptop with no GPU asks @box:coder; the box runs Qwen3.8-27B through janis on its L4, patches main.go, runs it, and the answer lands in the laptop's window](/local-model.cast)
+![A laptop with no GPU asks @box:coder; the box runs Qwen3.8-27B through memdoorllm on its L4, patches main.go, runs it, and the answer lands in the laptop's window](/local-model.cast)
 
-Recorded 2026-10-26: g2-standard-16, one L4, Google Cloud; janis serving
+Recorded 2026-10-26: g2-standard-16, one L4, Google Cloud; memdoorllm serving
 Qwen3.8-27B 4-bit (the Qwen3.5 hybrid on CUDA); Memdoor installed on the box
 through the ssh door. About 5 tokens a second out, a coder prompt read at 250.
 A turn that edits and runs a file: a few minutes, all on the box.

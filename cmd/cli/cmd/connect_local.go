@@ -55,13 +55,13 @@ func localRuntimeMenu(rs []localRuntimeRow, where string) string {
 	return b.String()
 }
 
-// janisInstall is the one-line installer of janis's release, for Linux and
-// macOS; janis serve --detach pulls the model and returns once it has answered
-// (guregodevo/janis README).
-const janisInstall = "curl -fsSL " + janisReleaseURL + "install.sh | sh"
+// memdoorllmInstall is the one-line installer of memdoorllm's release, for Linux and
+// macOS; memdoorllm serve --detach pulls the model and returns once it has answered
+// (guregodevo/memdoorllm README).
+const memdoorllmInstall = "curl -fsSL " + memdoorllmReleaseURL + "install.sh | sh"
 
-// janisHardware says what janis runs on, by OS: its release is Linux and macOS.
-var janisHardware = map[string]string{
+// memdoorllmHardware says what memdoorllm runs on, by OS: its release is Linux and macOS.
+var memdoorllmHardware = map[string]string{
 	"linux":  "no GPU needed, slow without one",
 	"darwin": "MLX on Apple silicon",
 }
@@ -70,7 +70,7 @@ var janisHardware = map[string]string{
 // name and how to start it.
 type localRuntimeChoice struct{ name, how string }
 
-// otherRuntimes are the runtimes after janis, with the command that starts them.
+// otherRuntimes are the runtimes after memdoorllm, with the command that starts them.
 var otherRuntimes = []localRuntimeChoice{
 	{"Ollama", "ollama pull qwen3:8b"},
 	{"llama.cpp", "llama-server -m model.gguf -c 32768"},
@@ -78,19 +78,19 @@ var otherRuntimes = []localRuntimeChoice{
 	{"vLLM", "vllm serve <model>"},
 }
 
-// noLocalRuntimeMenu is the numbered choice when nothing answers: janis first
+// noLocalRuntimeMenu is the numbered choice when nothing answers: memdoorllm first
 // and by default, installed from here when the gateway is on this machine and
-// janis's release runs on its OS (canInstall), the other runtimes with the
+// memdoorllm's release runs on its OS (canInstall), the other runtimes with the
 // command that starts them, then an address of one's own. goos is the OS of
 // the machine the gateway runs on; "" when that is not this one.
 func noLocalRuntimeMenu(where, goos string, canInstall bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "No model is running on %s. Run one:\n", where)
-	janis := "github.com/guregodevo/janis, then run this again"
+	memdoorllm := "github.com/guregodevo/memdoorllm, then run this again"
 	if canInstall {
-		janis = "installed now, with the model that fits this machine (" + janisHardware[goos] + ")"
+		memdoorllm = "installed now, with the model that fits this machine (" + memdoorllmHardware[goos] + ")"
 	}
-	rows := append([]localRuntimeChoice{{"janis", janis}}, otherRuntimes...)
+	rows := append([]localRuntimeChoice{{"memdoorllm", memdoorllm}}, otherRuntimes...)
 	for i, r := range rows {
 		fmt.Fprintf(&b, "  %d. %-10s %s\n", i+1, r.name, r.how)
 	}
@@ -132,7 +132,7 @@ func chooseLocalRuntime(ask func(prompt, def string) string, say func(string), o
 				return again.Runtimes[0].Base, nil
 			}
 		case n == 1:
-			return "", fmt.Errorf("install janis on %s (%s), then run memdoor connect local again", where, janisInstall)
+			return "", fmt.Errorf("install memdoorllm on %s (%s), then run memdoor connect local again", where, memdoorllmInstall)
 		case n <= len(otherRuntimes)+1:
 			r := otherRuntimes[n-2]
 			return "", fmt.Errorf("start %s (%s), then run memdoor connect local again", r.name, r.how)
@@ -162,13 +162,13 @@ func listLocalRuntimes() (localRuntimeList, error) {
 	return list, err
 }
 
-// janisHome is where janis's installer puts the binary; the shell expands it.
-const janisHome = "$HOME/.local/bin/janis"
+// memdoorllmHome is where memdoorllm's installer puts the binary; the shell expands it.
+const memdoorllmHome = "$HOME/.local/bin/memdoorllm"
 
-// janisPulled reads the model name from `janis pull`'s last line, "✓ NAME
+// memdoorllmPulled reads the model name from `memdoorllm pull`'s last line, "✓ NAME
 // installed" (or "is installed" when it was there already). Only name
 // characters, since it goes back into a shell command.
-var janisPulled = regexp.MustCompile(`✓ ([A-Za-z0-9._-]+) (?:is )?installed`)
+var memdoorllmPulled = regexp.MustCompile(`✓ ([A-Za-z0-9._-]+) (?:is )?installed`)
 
 // runShell runs a command line with the person's terminal, copying its output
 // to tee when given.
@@ -184,43 +184,47 @@ func shellRunner(script string, tee io.Writer) error {
 	return cmd.Run()
 }
 
-// installJanis is what the "nothing running" text shows: the installer unless
-// janis is there (janis is its path, "" when it is not), an update when the
-// janis there is older than the latest release (rel), then the model that
+// installMemdoorllm is what the "nothing running" text shows: the installer unless
+// memdoorllm is there (memdoorllm is its path, "" when it is not), an update when the
+// memdoorllm there is older than the latest release (rel), then the model that
 // fits this machine, then the server in the background. It returns once the
 // server answered, so the connect that follows finds it.
-func installJanis(run runShell, janis string, rel janisRelease) error {
-	if janis == "" {
-		if err := run(janisInstall, nil); err != nil {
-			return fmt.Errorf("the janis installer did not finish: %w", err)
+func installMemdoorllm(run runShell, memdoorllm string, rel memdoorllmRelease) error {
+	if memdoorllm == "" {
+		if err := run(memdoorllmInstall, nil); err != nil {
+			return fmt.Errorf("the memdoorllm installer did not finish: %w", err)
 		}
 		rel.keep("")
-		janis = janisHome
+		memdoorllm = memdoorllmHome
 	} else {
-		rel.renew(run, janis)
+		rel.renew(run, memdoorllm)
 	}
 	var pulled bytes.Buffer
-	if err := run(janis+" pull", &pulled); err != nil {
-		return fmt.Errorf("janis could not fetch a model: %w", err)
+	if err := run(memdoorllm+" pull", &pulled); err != nil {
+		return fmt.Errorf("memdoorllm could not fetch a model: %w", err)
 	}
-	serve := janis + " serve --detach"
-	if m := janisPulled.FindAllStringSubmatch(pulled.String(), -1); len(m) > 0 {
+	serve := memdoorllm + " serve --detach"
+	if m := memdoorllmPulled.FindAllStringSubmatch(pulled.String(), -1); len(m) > 0 {
 		serve += " --model " + m[len(m)-1][1]
 	}
 	if err := run(serve, nil); err != nil {
-		return fmt.Errorf("janis did not start: %w", err)
+		return fmt.Errorf("memdoorllm did not start: %w", err)
 	}
 	return nil
 }
 
-// janisOffer is the install on offer, or nil: only with the gateway on this
-// machine and an OS the janis release runs on.
-func janisOffer() func() error {
-	if _, ok := janisHardware[hereOS(runtimeWhere(gatewayAddr))]; !ok {
+// memdoorllmOffer is the install on offer, or nil: only with the gateway on this
+// machine and an OS the memdoorllm release runs on.
+func memdoorllmOffer() func() error {
+	if _, ok := memdoorllmHardware[hereOS(runtimeWhere(gatewayAddr))]; !ok {
 		return nil
 	}
 	return func() error {
-		path, _ := exec.LookPath("janis")
-		return installJanis(shellRunner, path, thisJanisRelease(func(s string) { fmt.Print(s) }))
+		// A janis installed before the rename still answers the pull.
+		path, err := exec.LookPath("memdoorllm")
+		if err != nil {
+			path, _ = exec.LookPath("janis")
+		}
+		return installMemdoorllm(shellRunner, path, thisMemdoorllmRelease(func(s string) { fmt.Print(s) }))
 	}
 }

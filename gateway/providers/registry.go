@@ -111,7 +111,7 @@ type Provider struct {
 }
 
 // KeySourceNone is the key source of a keyless provider: a runtime on this
-// machine or the box (Ollama, llama.cpp, janis, LM Studio) that asks for none.
+// machine or the box (Ollama, llama.cpp, memdoorllm, LM Studio) that asks for none.
 const KeySourceNone = "no key: a local runtime"
 
 // Connected reports whether the provider has a credential to use.

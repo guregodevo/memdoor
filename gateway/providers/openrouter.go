@@ -34,7 +34,7 @@ func newDirectOpenRouterClient(ctx context.Context, re *RemoteEngine, model stri
 var oaiStallAfter = 60 * time.Second
 
 // keylessStallAfter is the same silence for a runtime connected with no key
-// (Ollama, llama.cpp, janis): it sends nothing while it reads the prompt, and
+// (Ollama, llama.cpp, memdoorllm): it sends nothing while it reads the prompt, and
 // a CPU reads slowly. A GitHub runner's 4 vCPUs read a 9B's 5,655-token
 // prompt at 11.8 tokens a second, eight minutes before the first token, and
 // the 60 s stall dropped the request twice (2026-10-27).
@@ -42,10 +42,10 @@ var keylessStallAfter = 10 * time.Minute
 
 // keylessKeepAliveOnlyAfter is keepAliveOnlyAfter for a runtime connected
 // with no key. Its comments are its own, sent while it reads the prompt
-// (janis: one every 5 s), and a CPU reads a long prompt for longer than
+// (memdoorllm: one every 5 s), and a CPU reads a long prompt for longer than
 // keepAliveOnlyAfter: a 4-vCPU machine read 4,307 tokens of an 8B in 7
 // minutes, and pr-triage's title-check was cut at 5 and asked again until
-// its 20-minute timeout (janis#25, 2026-11-12). The client's whole-request
+// its 20-minute timeout (memdoorllm#25, 2026-11-12). The client's whole-request
 // limit bounds it (keylessHTTPClient).
 var keylessKeepAliveOnlyAfter = time.Hour
 

@@ -17,26 +17,26 @@ const (
 	sumNew = "2222222222222222222222222222222222222222222222222222222222222222"
 )
 
-func TestJanisAgeDecidesUpdateTellOrKeep(t *testing.T) {
+func TestMemdoorllmAgeDecidesUpdateTellOrKeep(t *testing.T) {
 	cases := []struct {
 		name        string
 		have, latst string
 		ours        bool
-		want        janisVerdict
+		want        memdoorllmVerdict
 		says        string
 	}{
-		{"current", sumNew, sumNew, true, janisKeep, ""},
-		{"older, the installer's", sumOld, sumNew, true, janisRenew, "updating /h/.local/bin/janis"},
-		{"older, put there another way", sumOld, sumNew, false, janisTell, "so it stays"},
-		{"the release unreachable", sumOld, "", true, janisKeep, "could not be read; keeping"},
-		{"this janis unknown", "", sumNew, true, janisKeep, "cannot tell which janis release"},
+		{"current", sumNew, sumNew, true, memdoorllmKeep, ""},
+		{"older, the installer's", sumOld, sumNew, true, memdoorllmRenew, "updating /h/.local/bin/memdoorllm"},
+		{"older, put there another way", sumOld, sumNew, false, memdoorllmTell, "so it stays"},
+		{"the release unreachable", sumOld, "", true, memdoorllmKeep, "could not be read; keeping"},
+		{"this memdoorllm unknown", "", sumNew, true, memdoorllmKeep, "cannot tell which memdoorllm release"},
 	}
 	for _, c := range cases {
-		v, line := janisAge("/h/.local/bin/janis", c.have, c.latst, c.ours)
+		v, line := memdoorllmAge("/h/.local/bin/memdoorllm", c.have, c.latst, c.ours)
 		if v != c.want || (c.says == "") != (line == "") || !strings.Contains(line, c.says) {
 			t.Errorf("%s: got %v %q, want %v saying %q", c.name, v, line, c.want, c.says)
 		}
-		if v == janisTell && !strings.Contains(line, janisInstall) {
+		if v == memdoorllmTell && !strings.Contains(line, memdoorllmInstall) {
 			t.Errorf("%s: the line names the update command: %q", c.name, line)
 		}
 	}
@@ -44,8 +44,8 @@ func TestJanisAgeDecidesUpdateTellOrKeep(t *testing.T) {
 
 // fakeRelease is a release check with no network: what is installed, the
 // latest checksum, and what got recorded.
-func fakeRelease(home, have, latest string, said *strings.Builder, recorded *string) janisRelease {
-	return janisRelease{
+func fakeRelease(home, have, latest string, said *strings.Builder, recorded *string) memdoorllmRelease {
+	return memdoorllmRelease{
 		home:      home,
 		installed: func(string) string { return have },
 		latest:    func() string { return latest },
@@ -54,57 +54,57 @@ func fakeRelease(home, have, latest string, said *strings.Builder, recorded *str
 	}
 }
 
-func TestInstallJanisUpdatesAnOldJanisOnlyWhereTheInstallerPutsIt(t *testing.T) {
-	ours := "/h/.local/bin/janis"
+func TestInstallMemdoorllmUpdatesAnOldMemdoorllmOnlyWhereTheInstallerPutsIt(t *testing.T) {
+	ours := "/h/.local/bin/memdoorllm"
 	var ran []string
 	run := func(script string, tee io.Writer) error { ran = append(ran, script); return nil }
 
 	var said strings.Builder
 	var recorded string
-	if err := installJanis(run, ours, fakeRelease(ours, sumOld, sumNew, &said, &recorded)); err != nil {
+	if err := installMemdoorllm(run, ours, fakeRelease(ours, sumOld, sumNew, &said, &recorded)); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{janisInstall, ours + " pull", ours + " serve --detach"}; fmt.Sprint(ran) != fmt.Sprint(want) {
-		t.Fatalf("an old janis of the installer's is updated, then pulls and serves:\n got %q\nwant %q", ran, want)
+	if want := []string{memdoorllmInstall, ours + " pull", ours + " serve --detach"}; fmt.Sprint(ran) != fmt.Sprint(want) {
+		t.Fatalf("an old memdoorllm of the installer's is updated, then pulls and serves:\n got %q\nwant %q", ran, want)
 	}
 	if recorded != sumNew {
 		t.Fatalf("the update records the release it installed: %q", recorded)
 	}
 
 	for _, c := range []struct{ path, have, latest string }{
-		{ours, sumNew, sumNew},                      // current
-		{"/opt/homebrew/bin/janis", sumOld, sumNew}, // older, not the installer's
-		{ours, sumOld, ""},                          // release unreachable
-		{ours, "", sumNew},                          // cannot tell
+		{ours, sumNew, sumNew},                           // current
+		{"/opt/homebrew/bin/memdoorllm", sumOld, sumNew}, // older, not the installer's
+		{ours, sumOld, ""},                               // release unreachable
+		{ours, "", sumNew},                               // cannot tell
 	} {
 		ran, recorded = nil, ""
 		said.Reset()
-		if err := installJanis(run, c.path, fakeRelease(ours, c.have, c.latest, &said, &recorded)); err != nil {
+		if err := installMemdoorllm(run, c.path, fakeRelease(ours, c.have, c.latest, &said, &recorded)); err != nil {
 			t.Fatal(err)
 		}
 		if len(ran) != 2 || ran[0] != c.path+" pull" || recorded != "" {
-			t.Fatalf("%+v: no installer, the janis there pulls and serves: %q (recorded %q)", c, ran, recorded)
+			t.Fatalf("%+v: no installer, the memdoorllm there pulls and serves: %q (recorded %q)", c, ran, recorded)
 		}
 	}
 }
 
-func TestAFailedJanisUpdateKeepsTheJanisThere(t *testing.T) {
-	ours := "/h/.local/bin/janis"
+func TestAFailedMemdoorllmUpdateKeepsTheMemdoorllmThere(t *testing.T) {
+	ours := "/h/.local/bin/memdoorllm"
 	var ran []string
 	run := func(script string, tee io.Writer) error {
 		ran = append(ran, script)
-		if script == janisInstall {
+		if script == memdoorllmInstall {
 			return errors.New("exit status 22")
 		}
 		return nil
 	}
 	var said strings.Builder
 	var recorded string
-	if err := installJanis(run, ours, fakeRelease(ours, sumOld, sumNew, &said, &recorded)); err != nil {
+	if err := installMemdoorllm(run, ours, fakeRelease(ours, sumOld, sumNew, &said, &recorded)); err != nil {
 		t.Fatalf("a failed update never fails the connect: %v", err)
 	}
 	if len(ran) != 3 || ran[1] != ours+" pull" || recorded != "" {
-		t.Fatalf("after a failed update the old janis pulls and serves, nothing recorded: %q %q", ran, recorded)
+		t.Fatalf("after a failed update the old memdoorllm pulls and serves, nothing recorded: %q %q", ran, recorded)
 	}
 	if !strings.Contains(said.String(), "keeping "+ours) {
 		t.Fatalf("the failure is said: %q", said.String())
@@ -115,7 +115,7 @@ func TestAFreshInstallRecordsTheRelease(t *testing.T) {
 	run := func(string, io.Writer) error { return nil }
 	var said strings.Builder
 	var recorded string
-	if err := installJanis(run, "", fakeRelease("/h/.local/bin/janis", "", sumNew, &said, &recorded)); err != nil {
+	if err := installMemdoorllm(run, "", fakeRelease("/h/.local/bin/memdoorllm", "", sumNew, &said, &recorded)); err != nil {
 		t.Fatal(err)
 	}
 	if recorded != sumNew || said.Len() != 0 {
@@ -123,22 +123,22 @@ func TestAFreshInstallRecordsTheRelease(t *testing.T) {
 	}
 }
 
-func TestJanisAssetIsTheInstallersFile(t *testing.T) {
+func TestMemdoorllmAssetIsTheInstallersFile(t *testing.T) {
 	for in, want := range map[[2]string]string{
-		{"linux", "amd64"}:   "janis-linux-amd64",
-		{"linux", "arm64"}:   "janis-linux-arm64",
-		{"darwin", "arm64"}:  "janis-darwin-arm64.tar.gz",
+		{"linux", "amd64"}:   "memdoorllm-linux-amd64",
+		{"linux", "arm64"}:   "memdoorllm-linux-arm64",
+		{"darwin", "arm64"}:  "memdoorllm-darwin-arm64.tar.gz",
 		{"darwin", "amd64"}:  "",
 		{"windows", "amd64"}: "",
 	} {
-		if got := janisAsset(in[0], in[1]); got != want {
+		if got := memdoorllmAsset(in[0], in[1]); got != want {
 			t.Errorf("%v: %q, want %q", in, got, want)
 		}
 	}
 }
 
 func TestReleaseChecksumIsReadFromTheSha256File(t *testing.T) {
-	body, status := sumNew+"  janis-linux-amd64\n", http.StatusOK
+	body, status := sumNew+"  memdoorllm-linux-amd64\n", http.StatusOK
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
@@ -156,8 +156,8 @@ func TestReleaseChecksumIsReadFromTheSha256File(t *testing.T) {
 		t.Fatalf("a page that is not a checksum is unknown: %q", got)
 	}
 
-	f := filepath.Join(t.TempDir(), "janis")
-	if err := os.WriteFile(f, []byte("janis"), 0o755); err != nil {
+	f := filepath.Join(t.TempDir(), "memdoorllm")
+	if err := os.WriteFile(f, []byte("memdoorllm"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if got := fileSHA256(f); !sha256Hex.MatchString(got) || fileSHA256(f+"x") != "" {

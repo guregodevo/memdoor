@@ -254,8 +254,8 @@ func TestKeepAlivesEveryTimeFailSayingSo(t *testing.T) {
 }
 
 // A keyless runtime sends keep-alive comments while it reads a long prompt
-// (janis, every 5 s), longer than keepAliveOnlyAfter on a CPU: the stream is
-// kept, not cut and asked again (janis#25: title-check asked again every 5
+// (memdoorllm, every 5 s), longer than keepAliveOnlyAfter on a CPU: the stream is
+// kept, not cut and asked again (memdoorllm#25: title-check asked again every 5
 // minutes until its 20-minute timeout).
 func TestAKeylessRuntimeKeepsItsStreamWhileItReads(t *testing.T) {
 	withStallAfter(t, 150*time.Millisecond)
