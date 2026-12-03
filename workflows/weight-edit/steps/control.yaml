@@ -7,6 +7,6 @@ requires:
   - table_pattern: checkpoint
   - table_pattern: ceiling
 command: |
-  '{{ output "settings" | json "janis" }}' eval --url '{{ output "settings" | json "url" }}' --problems '{{ output "settings" | json "dev" }}' --seed '{{ output "settings" | json "dev_seed" }}' --max-tokens '{{ output "settings" | json "max_tokens" }}' --parallel '{{ output "settings" | json "parallel" }}' --repetition-penalty '{{ output "settings" | json "control_penalty" }}' --out .memdoor/runs/weight-edit-{{.partition}}/dev-control.json
+  '{{ output "settings" | json "memdoorllm" }}' eval --url '{{ output "settings" | json "url" }}' --problems '{{ output "settings" | json "dev" }}' --seed '{{ output "settings" | json "dev_seed" }}' --max-tokens '{{ output "settings" | json "max_tokens" }}' --parallel '{{ output "settings" | json "parallel" }}' --repetition-penalty '{{ output "settings" | json "control_penalty" }}' --out .memdoor/runs/weight-edit-{{.partition}}/dev-control.json
 timeout: 600m
 max_retries: 0

@@ -7,6 +7,6 @@ requires:
   - table_pattern: settings
   - table_pattern: final
 command: |
-  '{{ output "settings" | json "janis" }}' weights load --url '{{ output "settings" | json "url" }}' .memdoor/runs/weight-edit-{{.partition}}/edit.safetensors
+  '{{ output "settings" | json "memdoorllm" }}' weights load --url '{{ output "settings" | json "url" }}' .memdoor/runs/weight-edit-{{.partition}}/edit.safetensors
 timeout: 5m
 max_retries: 0

@@ -7,6 +7,6 @@ requires:
   - table_pattern: judge
   - table_pattern: heldout-control
 command: |
-  '{{ output "settings" | json "janis" }}' eval compare --alpha '{{ output "settings" | json "alpha" }}' .memdoor/runs/weight-edit-{{.partition}}/heldout-base.json .memdoor/runs/weight-edit-{{.partition}}/heldout-control.json .memdoor/runs/weight-edit-{{.partition}}/heldout-edit.json
+  '{{ output "settings" | json "memdoorllm" }}' eval compare --alpha '{{ output "settings" | json "alpha" }}' .memdoor/runs/weight-edit-{{.partition}}/heldout-base.json .memdoor/runs/weight-edit-{{.partition}}/heldout-control.json .memdoor/runs/weight-edit-{{.partition}}/heldout-edit.json
 timeout: 1m
 max_retries: 0

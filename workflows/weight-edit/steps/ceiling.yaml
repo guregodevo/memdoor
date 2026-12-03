@@ -10,6 +10,6 @@ requires:
   - table_pattern: settings
   - table_pattern: checkpoint
 command: |
-  '{{ output "settings" | json "janis" }}' eval --url '{{ output "settings" | json "url" }}' --problems '{{ output "settings" | json "dev" }}' --seed '{{ output "settings" | json "dev_seed" }}' --max-tokens '{{ output "settings" | json "ceiling_tokens" }}' --parallel '{{ output "settings" | json "parallel" }}' --out .memdoor/runs/weight-edit-{{.partition}}/dev-ceiling.json >/dev/null && '{{ output "settings" | json "janis" }}' eval curve --budgets '{{ output "settings" | json "max_tokens" }},{{ output "settings" | json "ceiling_tokens" }}' .memdoor/runs/weight-edit-{{.partition}}/dev-ceiling.json
+  '{{ output "settings" | json "memdoorllm" }}' eval --url '{{ output "settings" | json "url" }}' --problems '{{ output "settings" | json "dev" }}' --seed '{{ output "settings" | json "dev_seed" }}' --max-tokens '{{ output "settings" | json "ceiling_tokens" }}' --parallel '{{ output "settings" | json "parallel" }}' --out .memdoor/runs/weight-edit-{{.partition}}/dev-ceiling.json >/dev/null && '{{ output "settings" | json "memdoorllm" }}' eval curve --budgets '{{ output "settings" | json "max_tokens" }},{{ output "settings" | json "ceiling_tokens" }}' .memdoor/runs/weight-edit-{{.partition}}/dev-ceiling.json
 timeout: 600m
 max_retries: 0

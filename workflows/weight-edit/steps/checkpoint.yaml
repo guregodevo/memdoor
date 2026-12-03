@@ -4,6 +4,6 @@ type: command
 requires:
   - table_pattern: settings
 command: |
-  mkdir -p .memdoor/runs/weight-edit-{{.partition}} && '{{ output "settings" | json "janis" }}' weights revert --url '{{ output "settings" | json "url" }}' && '{{ output "settings" | json "janis" }}' eval --url '{{ output "settings" | json "url" }}' --problems '{{ output "settings" | json "dev" }}' --seed '{{ output "settings" | json "dev_seed" }}' --max-tokens '{{ output "settings" | json "max_tokens" }}' --parallel '{{ output "settings" | json "parallel" }}' --out .memdoor/runs/weight-edit-{{.partition}}/dev-base.json
+  mkdir -p .memdoor/runs/weight-edit-{{.partition}} && '{{ output "settings" | json "memdoorllm" }}' weights revert --url '{{ output "settings" | json "url" }}' && '{{ output "settings" | json "memdoorllm" }}' eval --url '{{ output "settings" | json "url" }}' --problems '{{ output "settings" | json "dev" }}' --seed '{{ output "settings" | json "dev_seed" }}' --max-tokens '{{ output "settings" | json "max_tokens" }}' --parallel '{{ output "settings" | json "parallel" }}' --out .memdoor/runs/weight-edit-{{.partition}}/dev-base.json
 timeout: 600m
 max_retries: 0
