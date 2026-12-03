@@ -24,10 +24,11 @@ type fakeAuth struct {
 	mu        sync.Mutex
 	challenge string // the code_challenge of the last authorize
 	refreshed int
+	redirects map[string]bool // the callbacks registered so far, as a real server holds them
 }
 
 func newFakeAuth(t *testing.T) *fakeAuth {
-	f := &fakeAuth{}
+	f := &fakeAuth{redirects: map[string]bool{}}
 	mux := http.NewServeMux()
 	f.srv = httptest.NewServer(mux)
 	t.Cleanup(f.srv.Close)
@@ -61,11 +62,19 @@ func newFakeAuth(t *testing.T) *fakeAuth {
 			http.Error(w, "public clients only", 400)
 			return
 		}
+		f.mu.Lock()
+		for _, u := range reg["redirect_uris"].([]interface{}) {
+			f.redirects[u.(string)] = true
+		}
+		f.mu.Unlock()
 		json.NewEncoder(w).Encode(map[string]string{"client_id": "c1"})
 	})
 	mux.HandleFunc("/as/authorize", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("client_id") != "c1" || q.Get("code_challenge_method") != "S256" || q.Get("resource") != base()+"/mcp" || q.Get("scope") != "read" {
+		f.mu.Lock()
+		registered := f.redirects[q.Get("redirect_uri")]
+		f.mu.Unlock()
+		if q.Get("client_id") != "c1" || q.Get("code_challenge_method") != "S256" || q.Get("resource") != base()+"/mcp" || q.Get("scope") != "read" || !registered {
 			http.Error(w, "bad authorize request: "+r.URL.RawQuery, 400)
 			return
 		}
@@ -177,5 +186,39 @@ func TestOAuthPastedRedirect(t *testing.T) {
 	}
 	if err := login.Wait(context.Background()); err != nil || !o.SignedIn(server) {
 		t.Fatalf("wait: %v", err)
+	}
+}
+
+// A second sign-in while the first is still stored: the callback's port is
+// new, so the client is registered again rather than reused with the old
+// port (the server refused that with invalid_redirect_uri).
+func TestOAuthReloginAfterPortChange(t *testing.T) {
+	f := newFakeAuth(t)
+	o := testOAuth(t)
+	o.LoginTimeout = 5 * time.Second
+	server := f.srv.URL + "/mcp"
+	ctx := context.Background()
+
+	signIn := func() error {
+		login, err := o.BeginLogin(ctx, server, "")
+		if err != nil {
+			return err
+		}
+		go func() { // the browser
+			resp, err := http.Get(login.AuthURL)
+			if err == nil {
+				resp.Body.Close()
+			}
+		}()
+		return login.Wait(ctx)
+	}
+	if err := signIn(); err != nil {
+		t.Fatalf("first sign-in: %v", err)
+	}
+	if err := signIn(); err != nil {
+		t.Fatalf("second sign-in with a stored sign-in: %v", err)
+	}
+	if !o.SignedIn(server) {
+		t.Fatal("not stored after the second sign-in")
 	}
 }

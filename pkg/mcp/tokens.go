@@ -20,6 +20,7 @@ type Token struct {
 	TokenEndpoint string    `json:"token_endpoint"`
 	ClientID      string    `json:"client_id"`
 	ClientSecret  string    `json:"client_secret,omitempty"`
+	RedirectURI   string    `json:"redirect_uri,omitempty"` // the callback the client was registered with
 	Resource      string    `json:"resource,omitempty"`
 	Scope         string    `json:"scope,omitempty"`
 }

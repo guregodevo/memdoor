@@ -276,9 +276,11 @@ func (o *OAuth) probe(ctx context.Context, serverURL string) string {
 }
 
 // register makes Memdoor a client of the authorization server (RFC 7591),
-// unless a sign-in kept from before already holds a client id for it.
+// unless a sign-in kept from before already holds a client id registered
+// for this callback. The callback's port changes every login, so a client
+// registered for an old port is refused ("redirect_uri did not match").
 func (l *Login) register(ctx context.Context) error {
-	if t, _ := l.o.Tokens.Get(l.server); t != nil && t.ClientID != "" && t.TokenEndpoint == l.ep.token {
+	if t, _ := l.o.Tokens.Get(l.server); t != nil && t.ClientID != "" && t.TokenEndpoint == l.ep.token && t.RedirectURI == l.redirect {
 		l.clientID, l.secret = t.ClientID, t.ClientSecret
 		return nil
 	}
@@ -395,7 +397,7 @@ func (l *Login) Wait(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	t.TokenEndpoint, t.ClientID, t.ClientSecret, t.Resource = l.ep.token, l.clientID, l.secret, l.ep.resource
+	t.TokenEndpoint, t.ClientID, t.ClientSecret, t.RedirectURI, t.Resource = l.ep.token, l.clientID, l.secret, l.redirect, l.ep.resource
 	return l.o.Tokens.Put(l.server, t)
 }
 
@@ -420,7 +422,7 @@ func (o *OAuth) refresh(ctx context.Context, t *Token) (*Token, error) {
 	if err != nil {
 		return nil, err
 	}
-	fresh.TokenEndpoint, fresh.ClientID, fresh.ClientSecret, fresh.Resource = t.TokenEndpoint, t.ClientID, t.ClientSecret, t.Resource
+	fresh.TokenEndpoint, fresh.ClientID, fresh.ClientSecret, fresh.RedirectURI, fresh.Resource = t.TokenEndpoint, t.ClientID, t.ClientSecret, t.RedirectURI, t.Resource
 	if fresh.RefreshToken == "" {
 		fresh.RefreshToken = t.RefreshToken // the server may keep the old one valid
 	}
