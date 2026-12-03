@@ -5,6 +5,6 @@ requires:
   - table_pattern: settings
   - table_pattern: judge
 command: |
-  '{{ output "settings" | json "janis" }}' weights revert --url '{{ output "settings" | json "url" }}'
+  '{{ output "settings" | json "memdoorllm" }}' weights revert --url '{{ output "settings" | json "url" }}'
 timeout: 5m
 max_retries: 0

@@ -6,6 +6,6 @@ requires:
   - table_pattern: settings
   - table_pattern: re-eval
 command: |
-  '{{ output "settings" | json "janis" }}' eval compare --alpha '{{ output "settings" | json "alpha" }}' .memdoor/runs/weight-edit-{{.partition}}/dev-base.json .memdoor/runs/weight-edit-{{.partition}}/dev-control.json .memdoor/runs/weight-edit-{{.partition}}/dev-edit.json
+  '{{ output "settings" | json "memdoorllm" }}' eval compare --alpha '{{ output "settings" | json "alpha" }}' .memdoor/runs/weight-edit-{{.partition}}/dev-base.json .memdoor/runs/weight-edit-{{.partition}}/dev-control.json .memdoor/runs/weight-edit-{{.partition}}/dev-edit.json
 timeout: 1m
 max_retries: 0

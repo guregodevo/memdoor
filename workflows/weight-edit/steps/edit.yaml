@@ -6,6 +6,6 @@ requires:
   - table_pattern: checkpoint
   - table_pattern: control
 command: |
-  '{{ output "settings" | json "janis" }}' weights shift --url '{{ output "settings" | json "url" }}' --match '{{ output "settings" | json "match" }}' --by '{{ output "settings" | json "by" }}' && '{{ output "settings" | json "janis" }}' weights save --url '{{ output "settings" | json "url" }}' .memdoor/runs/weight-edit-{{.partition}}/edit.safetensors
+  '{{ output "settings" | json "memdoorllm" }}' weights shift --url '{{ output "settings" | json "url" }}' --match '{{ output "settings" | json "match" }}' --by '{{ output "settings" | json "by" }}' && '{{ output "settings" | json "memdoorllm" }}' weights save --url '{{ output "settings" | json "url" }}' .memdoor/runs/weight-edit-{{.partition}}/edit.safetensors
 timeout: 10m
 max_retries: 0

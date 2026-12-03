@@ -6,6 +6,6 @@ requires:
   - table_pattern: settings
   - table_pattern: checkpoint
 command: |
-  '{{ output "settings" | json "janis" }}' eval failures --each 10 --chars 600 .memdoor/runs/weight-edit-{{.partition}}/dev-base.json
+  '{{ output "settings" | json "memdoorllm" }}' eval failures --each 10 --chars 600 .memdoor/runs/weight-edit-{{.partition}}/dev-base.json
 timeout: 1m
 max_retries: 0
