@@ -8,7 +8,7 @@ import "memdoor/pkg/llm"
 // prompt the model already read is a prefix of this one: a nudge written
 // into the system prompt changed its first tokens, and an engine with a
 // prefix cache read the whole conversation twice, for the nudged call and
-// for the next (janis, Qwen3.5-9B, 2026-11-24: 8,676 tokens with 0 reused,
+// for the next (memdoorllm, Qwen3.5-9B, 2026-11-24: 8,676 tokens with 0 reused,
 // then 9,099 with 113).
 func nudged(conv []llm.MessageParam, nudge string) []llm.MessageParam {
 	if nudge == "" {

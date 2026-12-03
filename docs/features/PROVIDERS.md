@@ -588,18 +588,18 @@ March 2026.
 ## A local runtime, no key (2026-10-25)
 
 The maintainer: "the next move can be local llm that you ssh from a different machine",
-"it should be a different provider", "janis should work like a llama.cpp or
+"it should be a different provider", "memdoorllm should work like a llama.cpp or
 ollama, independent from memdoor". The `local` kind in `/connect` and
 `memdoor connect local` (`cmd/tui/ui/connect_flow.go` `ConnectKinds`,
 `Keyless`): an OpenAI-compatible server on this machine or the box — Ollama,
-llama.cpp, janis, LM Studio, vLLM — connected with no token. The request
+llama.cpp, memdoorllm, LM Studio, vLLM — connected with no token. The request
 carries `keyless`; the gateway skips the key rule, keeps `"keyless": true`
 in `providers.json` with an empty key, and `Provider.Connected()` counts it
 as connected. No `Authorization` header is sent when the key is empty
 (`catalogue.go bearer`, `oai_native.go`, `responses.go`); the key source
 reads `no key: a local runtime`. The base is prefilled with Ollama's
-`http://localhost:11434/v1` and edited to the runtime's port. janis gets its
-own OpenAI-compatible server in its own repo (`janis serve`), so a box runs
+`http://localhost:11434/v1` and edited to the runtime's port. memdoorllm gets its
+own OpenAI-compatible server in its own repo (`memdoorllm serve`), so a box runs
 it the way it runs llama.cpp; Memdoor knows no runtime by name. Tests:
 `TestConnectALocalRuntimeNeedsNoKey` (gateway),
 `TestConnectALocalRuntimeAsksNoKey` (window).
@@ -614,7 +614,7 @@ minutes, and an hour in all; a step's `thinking off` reaches it as
 model with no thinking mode refuses one). Test:
 `TestAKeylessRuntimeMayReadInSilence`.
 
-**A local decision model** (the maintainer: "there should be a janis jev model"): janis
+**A local decision model** (the maintainer: "there should be a memdoorllm jev model"): memdoorllm
 serve also answers `POST /v1/systemone`, the System One wire Memdoor's
 decision client speaks (`pkg/decision/systemone`), from the engine's
 `Decide` (one prefill per question, the probability read off the option
@@ -630,15 +630,15 @@ both. A runtime without the endpoint stays chat-only.
 
 **Minimum friction (the maintainer, 2026-10-25: "minimum friction for install and
 quick getting started")**: a blank base on `connect local` finds the runtime
-on the gateway's machine (`findLocalRuntime`, `localRuntimeBases`: janis
+on the gateway's machine (`findLocalRuntime`, `localRuntimeBases`: memdoorllm
 8090, Ollama 11434, llama.cpp 8080, LM Studio 1234, the first whose model
-list answers), so the whole local setup is `janis pull && janis serve` then
+list answers), so the whole local setup is `memdoorllm pull && memdoorllm serve` then
 `memdoor connect local`. Nothing listening is said in words with what to
 start.
 
 **The model tested is pinned.** `memdoor connect local` on a terminal and
 `/connect local` in the window both ask for it (`select`,
-`gateway/providers_connect.go` `selectConnected`). janis lists the model it
+`gateway/providers_connect.go` `selectConnected`). memdoorllm lists the model it
 serves first, so that is the one tested and pinned.
 
 | Where | Pinned |

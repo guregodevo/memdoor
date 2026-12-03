@@ -72,15 +72,15 @@ window, `/model nvidia/nemotron-3-super-120b-a12b:free` pins a free model
 what they are sent, and Memdoor says so at the pin: a trial, not private code.
 
 No key at all, a model on this machine: `memdoor connect local` installs
-[janis](https://github.com/guregodevo/janis), the runtime we recommend, when
-nothing is running, and connects a running janis, Ollama, llama.cpp or LM
+[memdoorllm](https://github.com/guregodevo/memdoorllm), the runtime we recommend, when
+nothing is running, and connects a running memdoorllm, Ollama, llama.cpp or LM
 Studio. Nothing leaves the machine:
 
 ```bash
 memdoor connect local          # finds the runtime on this machine; no token
 ```
 
-On janis the decision model runs there too, with no key. On the others,
+On memdoorllm the decision model runs there too, with no key. On the others,
 decisions stay off.
 
 ## 3. Start coding

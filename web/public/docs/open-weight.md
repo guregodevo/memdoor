@@ -6,29 +6,29 @@ team-solve workflow on your GPU.
 
 ## 1. Run a model
 
-[janis](https://github.com/guregodevo/janis) is the runtime we recommend:
+[memdoorllm](https://github.com/guregodevo/memdoorllm) is the runtime we recommend:
 one Go server, open models on a Mac's GPU through MLX or on an NVIDIA box
 through CUDA, on port 8090. It also answers the decision model, so the
 token savings run locally. With nothing running, `memdoor connect local`
 (step 3) installs it and the model that fits the machine. By hand:
 
 ```
-curl -fsSL https://github.com/guregodevo/janis/releases/latest/download/install.sh | sh
-janis pull                                  # the model that fits this machine
-janis serve --detach --model <that model>   # http://127.0.0.1:8090/v1
+curl -fsSL https://github.com/guregodevo/memdoorllm/releases/latest/download/install.sh | sh
+memdoorllm pull                                  # the model that fits this machine
+memdoorllm serve --detach --model <that model>   # http://127.0.0.1:8090/v1
 ```
 
-`janis pull` with no name picks by RAM: Qwen3.5-9B at 16 GB, Qwen3.8-27B
+`memdoorllm pull` with no name picks by RAM: Qwen3.5-9B at 16 GB, Qwen3.8-27B
 from 32 GB.
 
-Qwen3-8B on a 16 GB M4, one server at a time ([the method](https://github.com/guregodevo/janis/blob/main/bench/mlx.md)):
+Qwen3-8B on a 16 GB M4, one server at a time ([the method](https://github.com/guregodevo/memdoorllm/blob/main/bench/mlx.md)):
 
-| | janis | llama.cpp | Ollama |
+| | memdoorllm | llama.cpp | Ollama |
 |---|---:|---:|---:|
 | prefill, 9,000 tokens | 195.0 tok/s | 174.4 tok/s | 154.5 tok/s |
 | decode | 22.8 tok/s | 19.9 tok/s | 20.3 tok/s |
 
-janis runs the MLX 4-bit weights (4.3 GB), the other two the Q4_K_M GGUF
+memdoorllm runs the MLX 4-bit weights (4.3 GB), the other two the Q4_K_M GGUF
 (5.2 GB).
 
 Any other OpenAI-compatible server serves the chat half; decisions stay off
@@ -70,9 +70,9 @@ memdoor connect local            # finds the runtime on this machine, probes it,
 memdoor model                    # the model that answers, and what it lists for: nothing
 ```
 
-![memdoor connect local finds janis on this machine, tests Qwen3.5-9B, keeps it and pins it](/connect-local.cast)
+![memdoor connect local finds memdoorllm on this machine, tests Qwen3.5-9B, keeps it and pins it](/connect-local.cast)
 
-`memdoor connect local` lists the model servers on the gateway's machine (janis, Ollama, llama.cpp, LM Studio, vLLM, on their default ports). Pick one by number. With none running on Linux or macOS, it offers to install janis and the model that fits the machine. A janis older than the latest release is updated first when it is in `~/.local/bin`, where janis's installer puts it. A janis elsewhere is left as is, with the command to update it. On a Mac the check needs a janis that memdoor installed: it keeps the release's checksum in `~/.memdoor/janis-release.sha256`.
+`memdoor connect local` lists the model servers on the gateway's machine (memdoorllm, Ollama, llama.cpp, LM Studio, vLLM, on their default ports). Pick one by number. With none running on Linux or macOS, it offers to install memdoorllm and the model that fits the machine. A memdoorllm older than the latest release is updated first when it is in `~/.local/bin`, where memdoorllm's installer puts it. A memdoorllm elsewhere is left as is, with the command to update it. On a Mac the check needs a memdoorllm that memdoor installed: it keeps the release's checksum in `~/.memdoor/memdoorllm-release.sha256`.
 `--base http://localhost:8000/v1` names another. The probe reads the model
 list and makes one call; a large model may take minutes to load. `/model
 search` lists what the runtime serves, `/model qwen3:8b-32k` pins one. A
@@ -93,8 +93,8 @@ cd your-project && memdoor tui
 Ask it to read a file and fix something small. `memdoor meter` shows input
 tokens per call; 4,096 on every call means the window of step 2 is not set.
 
-On janis the first two conversations after a start prefill the whole
-prompt. Later ones start where the last two parted (janis 0.1.11), and the
+On memdoorllm the first two conversations after a start prefill the whole
+prompt. Later ones start where the last two parted (memdoorllm 0.1.11), and the
 first answer comes in seconds.
 
 ## 5. The team on your GPU

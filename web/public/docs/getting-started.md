@@ -40,15 +40,15 @@ private code.
 Or `/connect` in the TUI and paste a key. No other account setup. Billed
 at the provider's list prices. Put the export in the shell profile.
 
-Local model: a running [janis](https://github.com/guregodevo/janis)
-(`janis pull && janis serve`), Ollama, llama.cpp or LM Studio is a
+Local model: a running [memdoorllm](https://github.com/guregodevo/memdoorllm)
+(`memdoorllm pull && memdoorllm serve`), Ollama, llama.cpp or LM Studio is a
 [provider of its own](/docs/providers). Nothing leaves the machine:
 
 ```bash
 memdoor connect local          # finds the runtime on this machine; no token
 ```
 
-On janis the [decision model](/docs/no-babysitting#who-decides-the-decision-model) runs there too, no key.
+On memdoorllm the [decision model](/docs/no-babysitting#who-decides-the-decision-model) runs there too, no key.
 
 ## First turn
 

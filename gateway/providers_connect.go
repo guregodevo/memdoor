@@ -32,11 +32,11 @@ var providerIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 // decisionsSuffix names the decision provider a local runtime brings with it.
 const decisionsSuffix = "-decisions"
 
-// localRuntimeBases are where the runtimes listen by default, janis first:
+// localRuntimeBases are where the runtimes listen by default, memdoorllm first:
 // a blank base on `connect local` tries them in this order on the gateway's
 // machine (the box, when the gateway is there).
 var localRuntimeBases = []string{
-	"http://localhost:8090/v1",  // janis serve
+	"http://localhost:8090/v1",  // memdoorllm serve
 	"http://localhost:11434/v1", // ollama
 	"http://localhost:8080/v1",  // llama-server
 	"http://localhost:1234/v1",  // LM Studio
@@ -44,7 +44,7 @@ var localRuntimeBases = []string{
 }
 
 // runtimeNames are the runtimes by default port, for the menu.
-var runtimeNames = map[string]string{"8090": "janis", "11434": "Ollama", "8080": "llama.cpp", "1234": "LM Studio", "8000": "vLLM"}
+var runtimeNames = map[string]string{"8090": "memdoorllm", "11434": "Ollama", "8080": "llama.cpp", "1234": "LM Studio", "8000": "vLLM"}
 
 // localRuntime is a default address whose model list answered.
 type localRuntime struct {
@@ -116,7 +116,7 @@ type connectRequest struct {
 	Headers map[string]string `json:"headers"`
 	Context int               `json:"context"`
 	Probe   bool              `json:"probe"`   // true: test only, keep nothing
-	Keyless bool              `json:"keyless"` // a local runtime (Ollama, llama.cpp, janis): no token, none sent
+	Keyless bool              `json:"keyless"` // a local runtime (Ollama, llama.cpp, memdoorllm): no token, none sent
 	Select  bool              `json:"select"`  // keep the tested model as the person's pin: every new conversation starts on it
 }
 
@@ -227,7 +227,7 @@ func connectProvider(ctx context.Context, req connectRequest) connectResult {
 		found, tried := findLocalRuntime(ctx)
 		if found == "" {
 			res.Error = "no runtime answers on this machine (tried " + strings.Join(tried, ", ") + ")"
-			res.Advice = "start one: janis serve (github.com/guregodevo/janis), ollama serve, llama-server, LM Studio; or name its address with --base"
+			res.Advice = "start one: memdoorllm serve (github.com/guregodevo/memdoorllm), ollama serve, llama-server, LM Studio; or name its address with --base"
 			return res
 		}
 		req.Base = found
@@ -342,7 +342,7 @@ func connectProvider(ctx context.Context, req connectRequest) connectResult {
 			logs.New("Providers").Info("provider connected", "id", req.ID, "api", api, "base", req.Base, "models", len(list), "key_source", source)
 		}
 		if req.Keyless {
-			// A local runtime that also judges (janis serve answers
+			// A local runtime that also judges (memdoorllm serve answers
 			// /v1/systemone): its decisions are kept as <id>-decisions, so
 			// the decision model runs on this machine with no key. A runtime
 			// without the endpoint (Ollama, llama.cpp) is simply chat.

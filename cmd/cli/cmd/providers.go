@@ -250,7 +250,7 @@ take a key.
 The token is read without
 echo; it can be the value, the NAME of an environment variable that holds it,
 or !command that prints it (Keychain, 1Password, Vault). A local runtime
-(memdoor connect local: janis on this machine or the box, or Ollama,
+(memdoor connect local: memdoorllm on this machine or the box, or Ollama,
 llama.cpp, LM Studio, vLLM) has no token and is asked for none. Before anything is
 kept, the gateway reads the provider's model list and makes one tiny call;
 a wrong URL or token fails here, in words. Kept in ~/.memdoor/providers.json
@@ -359,13 +359,13 @@ a wrong URL or token fails here, in words. Kept in ~/.memdoor/providers.json
 			} else {
 				if pick.Keyless && term.IsTerminal(int(os.Stdin.Fd())) {
 					var err error
-					if base, err = chooseLocalRuntime(ask, func(t string) { fmt.Print(t) }, janisOffer()); err != nil {
+					if base, err = chooseLocalRuntime(ask, func(t string) { fmt.Print(t) }, memdoorllmOffer()); err != nil {
 						return err
 					}
 				} else {
 					prompt := "Base URL"
 					if pick.Keyless {
-						prompt = "Base URL (blank: find a runtime on the gateway's machine — janis :8090, Ollama :11434, llama.cpp :8080, LM Studio :1234, vLLM :8000)"
+						prompt = "Base URL (blank: find a runtime on the gateway's machine — memdoorllm :8090, Ollama :11434, llama.cpp :8080, LM Studio :1234, vLLM :8000)"
 					}
 					base = ask(prompt, pick.Base)
 				}

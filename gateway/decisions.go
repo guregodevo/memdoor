@@ -172,7 +172,7 @@ func systemOneFromEnv() (p decision.Provider, codingKey bool) {
 // decision tools (jgrep, decision_evaluate), and attaches the message gate.
 func (s *Server) wireDecisions(db *sql.DB, messageService *message.Service) {
 	// Kept as a closure so a provider connected later (memdoor connect local
-	// on a janis, connect typesafe) judges at once, without a gateway start.
+	// on a memdoorllm, connect typesafe) judges at once, without a gateway start.
 	s.rewireDecisions = func() { s.installDecisions(db, messageService) }
 	s.rewireDecisions()
 }

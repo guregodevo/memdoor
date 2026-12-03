@@ -60,47 +60,47 @@ prints it (Keychain, 1Password, Vault). The file keeps what you typed, never
 the resolved secret. `--remove <id>` forgets one. Two providers with the
 same id: `/model groq:qwen/qwen3.8-27b`.
 
-## A local LLM with janis
+## A local LLM with memdoorllm
 
 A model on your machine, no key, no provider:
-[janis](https://github.com/guregodevo/janis) is Memdoor's runtime, the one
+[memdoorllm](https://github.com/guregodevo/memdoorllm) is Memdoor's runtime, the one
 we recommend. One Go server runs open models on a Mac's GPU through MLX and
 on an NVIDIA box through CUDA. It serves the chat model and the
 [decision model](/docs/no-babysitting#who-decides-the-decision-model).
 Ollama, llama.cpp and LM Studio serve the chat half.
 
 ```
-memdoor connect local                         # nothing running: installs janis and the model that fits, serves it, connects
+memdoor connect local                         # nothing running: installs memdoorllm and the model that fits, serves it, connects
 ```
 
-By hand (a CUDA build: janis's README):
+By hand (a CUDA build: memdoorllm's README):
 
 ```
-curl -fsSL https://github.com/guregodevo/janis/releases/latest/download/install.sh | sh   # Linux, macOS (Apple silicon)
-janis pull                                    # the model that fits this machine; or: pull Qwen3-Coder-30B-A3B-Instruct-4bit
-janis serve                                   # http://127.0.0.1:8090/v1 — chat completions, tools, decisions
+curl -fsSL https://github.com/guregodevo/memdoorllm/releases/latest/download/install.sh | sh   # Linux, macOS (Apple silicon)
+memdoorllm pull                                    # the model that fits this machine; or: pull Qwen3-Coder-30B-A3B-Instruct-4bit
+memdoorllm serve                                   # http://127.0.0.1:8090/v1 — chat completions, tools, decisions
 memdoor connect local                         # finds it; chat and decisions, no token
 ```
 
-`janis pull` with no name picks by RAM: Qwen3.5-9B at 16 GB, Qwen3.8-27B
-from 32 GB. `/model search` lists what janis serves, at no price. `/model <id>` pins
-one; the footer names it. janis loads a model at the first request naming
+`memdoorllm pull` with no name picks by RAM: Qwen3.5-9B at 16 GB, Qwen3.8-27B
+from 32 GB. `/model search` lists what memdoorllm serves, at no price. `/model <id>` pins
+one; the footer names it. memdoorllm loads a model at the first request naming
 it and swaps when another is asked for, so pin the one you mean.
 
-janis keeps the prompt prefix across conversations (janis 0.1.11). The
+memdoorllm keeps the prompt prefix across conversations (memdoorllm 0.1.11). The
 system prompt and tools are prefilled once. A new conversation starts where
 the last two parted; the first two after a start prefill the whole prompt.
 
 On a GPU box, through the ssh door, laptop and phone as windows onto it:
 
 ```
-memdoor --gateway ssh://you@box connect local   # installs Memdoor on the box, finds janis there
+memdoor --gateway ssh://you@box connect local   # installs Memdoor on the box, finds memdoorllm there
 cd your-project && memdoor --gateway ssh://you@box
 ```
 
 Measured on a Google L4 at $0.71 an hour, nothing per token: Qwen3-8B about
 38 tokens a second, Qwen3-Coder-30B-A3B (128 experts, 8 active) 11. Details
-in janis's README. On janis the decision model runs there too; on the other
+in memdoorllm's README. On memdoorllm the decision model runs there too; on the other
 runtimes decisions stay off.
 
 ## The catalogue, at real prices

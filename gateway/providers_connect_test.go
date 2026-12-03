@@ -213,7 +213,7 @@ func TestConnectProbeOutlivesARefusedFirstModel(t *testing.T) {
 	}
 }
 
-// A local runtime (Ollama, llama.cpp, janis, LM Studio) is connected with no
+// A local runtime (Ollama, llama.cpp, memdoorllm, LM Studio) is connected with no
 // key (2026-10-25): the probe sends no Authorization header, the provider
 // counts as connected, and providers.json records keyless, never a token.
 func TestConnectALocalRuntimeNeedsNoKey(t *testing.T) {
@@ -250,7 +250,7 @@ func TestConnectALocalRuntimeNeedsNoKey(t *testing.T) {
 		t.Fatalf("keyless connect on a blank base, decisions too: %+v", res)
 	}
 	localRuntimeBases = []string{"http://localhost:1/v1"}
-	if r := connectProvider(context.Background(), connectRequest{ID: "none", Keyless: true}); r.OK || !strings.Contains(r.Error, "no runtime answers") || !strings.Contains(r.Advice, "janis serve") {
+	if r := connectProvider(context.Background(), connectRequest{ID: "none", Keyless: true}); r.OK || !strings.Contains(r.Error, "no runtime answers") || !strings.Contains(r.Advice, "memdoorllm serve") {
 		t.Fatalf("nothing listening is said in words, with what to start: %+v", r)
 	}
 	if dp, ok := providers.DecisionProvider(); !ok || dp.ID != "local-decisions" || !dp.Keyless || dp.Key != "" || dp.Base != srv.URL {
@@ -370,7 +370,7 @@ func TestAnsweringRuntimesListsEachThatAnswers(t *testing.T) {
 	if found, _ := answeringRuntimes(context.Background()); len(found) != 0 {
 		t.Fatalf("nothing listening offers nothing: %+v", found)
 	}
-	for port, name := range map[string]string{"8090": "janis", "11434": "Ollama", "8080": "llama.cpp", "1234": "LM Studio", "8000": "vLLM"} {
+	for port, name := range map[string]string{"8090": "memdoorllm", "11434": "Ollama", "8080": "llama.cpp", "1234": "LM Studio", "8000": "vLLM"} {
 		if runtimeNames[port] != name {
 			t.Errorf("port %s is %q, not %q", port, runtimeNames[port], name)
 		}
