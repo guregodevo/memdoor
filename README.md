@@ -1,7 +1,7 @@
 <div align="center">
   <img src="web/public/icon-512.png" alt="" width="72" height="72">
   <h1>Memdoor</h1>
-  <p><strong>Team Mode: cheap models, frontier results.</strong><br>The open coding agent in one Go binary. Press Shift+Tab and Go Team Mode. Five Qwen3.8-27B agents beat Fable 5 on LiveCodeBench Hard, every run published. Ollama, llama.cpp, or any key. No account.</p>
+  <p><strong>Team Mode: cheap models, frontier results.</strong><br>The open coding agent in one Go binary. Press Shift+Tab and Go Team Mode. Five Qwen3.8-27B agents beat Fable 5 on LiveCodeBench Hard</p>
   <p>
     <a href="https://news.ycombinator.com/item?id=50320995"><img alt="Hacker News" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhacker-news.firebaseio.com%2Fv0%2Fitem%2F50320995.json&query=%24.score&label=Hacker%20News&suffix=%20points&logo=ycombinator&logoColor=white&color=ff6600"></a>
     <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue"></a>
@@ -20,8 +20,7 @@
 > (across their full 100: 92.4 and 90.4). All 50 runs are published: every
 > request, reply, program and grader output. The workflow is YAML and names no
 > model. Point it at yours, or at a local one with `memdoor connect local`
-> (memdoorllm, the runtime we recommend; Ollama, llama.cpp, vLLM and LM Studio
-> work too; [how to run it on an open-weight model,
+> (memdoorllm, the runtime we recommend); [how to run it on an open-weight model,
 > no key](https://memdoor.ai/docs/open-weight)).
 > [examples/workflows/team-solve](examples/workflows/team-solve/) · [the result page](https://memdoor.ai/docs/team-solve) · [the HN thread](https://news.ycombinator.com/item?id=50320995)
 
