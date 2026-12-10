@@ -423,3 +423,36 @@ func TestConnectingALocalRuntimeSelectsItsModel(t *testing.T) {
 		t.Fatal("another person's pin is not written")
 	}
 }
+
+// A tested model whose id /model cannot pin is not kept: a pin modelIDRe
+// rejects is silently dropped at every new conversation, so "pinned" would be
+// said and the ladder would serve (2026-12-10: Ollama tags and LM Studio ids
+// are free-form, "local:qwen3 8b (4bit)").
+func TestATestedModelTheRouteCannotPinIsNotKept(t *testing.T) {
+	dir := t.TempDir()
+	old := persistentPinPath
+	persistentPinPath = func() string { return filepath.Join(dir, ".memdoor", "model.json") }
+	t.Cleanup(func() { persistentPinPath = old })
+
+	for _, tested := range []string{"qwen3 8b (4bit)", "with/slash: and space", ""} {
+		res := connectResult{OK: true, Saved: true, ID: "local", Tested: tested}
+		selectConnected("human:me", connectRequest{Keyless: true, Select: true}, &res)
+		if res.Selected != "" || readPersistentPin("human:me") != nil {
+			t.Fatalf("%q must not be kept as the pin: %+v %+v", tested, res, readPersistentPin("human:me"))
+		}
+		if tested == "" {
+			continue // nothing was tested: nothing to say about pinning
+		}
+		if res.Advice == "" {
+			t.Fatalf("%q: the person is told why nothing was pinned: %+v", tested, res)
+		}
+	}
+
+	// The provider itself is connected all the same: the refusal is about the
+	// pin, not the connection.
+	res := connectResult{OK: true, Saved: true, ID: "local", Tested: "qwen3 8b (4bit)"}
+	selectConnected("human:me", connectRequest{Keyless: true, Select: true}, &res)
+	if !res.OK || !res.Saved {
+		t.Fatalf("the connection result stands: %+v", res)
+	}
+}
