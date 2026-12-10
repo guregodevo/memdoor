@@ -452,6 +452,10 @@ func (c workflowCompleter) CompleteWithSystem(ctx context.Context, model, system
 		}
 		if tm.Effort != "" {
 			ctx = context.WithValue(ctx, sharedctx.EffortKey, tm.Effort)
+			// The task's own line named it, so a local runtime is told it
+			// (providers/reasoning.go): nothing used to go, and the runtime
+			// answered at its default level.
+			ctx = context.WithValue(ctx, sharedctx.EffortNamedKey, true)
 		}
 	}
 	ctx = context.WithValue(ctx, "buddy_agent_name", workflowModelAgent) //nolint:staticcheck // the key the agent runtime reads
@@ -2097,9 +2101,16 @@ func parseTaskModel(model string) (m taskModel) {
 			// only text.
 			m.MarkCutoff = true
 		case "thinking", "effort":
+			// The names a host reads: "off" (or "none", reasoning_effort's
+			// own word for it) for no thinking at all, then the levels
+			// OpenAI's field, Ollama and janis share — janis maps
+			// minimal..high onto Inkling's seven (memdoor#412).
 			if i+1 < len(fields) {
 				switch e := strings.ToLower(fields[i+1]); e {
-				case "off", "low", "medium", "high":
+				case "off", "none":
+					m.Effort = "off"
+					i++
+				case "minimal", "low", "medium", "high":
 					m.Effort = e
 					i++
 				}
