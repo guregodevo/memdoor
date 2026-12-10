@@ -610,8 +610,13 @@ read a 9B's review prompt at 11.8 tokens a second, eight minutes before the
 first token, and the cloud's 60 s stall limit dropped it twice. Its client
 (`RemoteEngine.Keyless`, `oaiClient.keyless`) waits `keylessStallAfter`, 10
 minutes, and an hour in all; a step's `thinking off` reaches it as
-`reasoning_effort: "none"`, Ollama's think=false (no other effort is sent: a
-model with no thinking mode refuses one). Test:
+`reasoning_effort: "none"`, Ollama's think=false. The effort a person or a
+step NAMED goes too (`thinking low|minimal|medium|high`), which a runtime
+maps onto its own levels; an effort the turn picked for itself — the decision
+model's, or the default `high` — does not, since a model with no thinking
+mode refuses one (`localReasoningEffort`, `gateway/providers/reasoning.go`,
+memdoor#412). A company gateway on the chat shape (`AI_GATEWAY_API=chat`)
+stands in front of a runtime and is sent the same field. Test:
 `TestAKeylessRuntimeMayReadInSilence`.
 
 **A local decision model** (the maintainer: "there should be a memdoorllm jev model"): memdoorllm

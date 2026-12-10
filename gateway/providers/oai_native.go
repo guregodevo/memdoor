@@ -43,6 +43,10 @@ type oaiClient struct {
 	// keyless: a runtime connected with no key (Ollama, llama.cpp, memdoorllm):
 	// keylessStallAfter, and thinking turned off the way Ollama reads it.
 	keyless bool
+	// effortToHost: the host reads OpenAI's reasoning_effort and thinks by a
+	// default of its own unless told — a local runtime, or the company
+	// gateway on the chat shape in front of one (reasoning.go).
+	effortToHost bool
 }
 
 // stallAfter is how long this client's provider may send nothing.
@@ -126,8 +130,8 @@ func (m *oaiMessages) New(ctx context.Context, params llm.MessageNewParams) (*ll
 			reqBody.Provider = withoutFloor(reqBody.Provider)
 		}
 	}
-	if m.client.keyless {
-		reqBody.ReasoningEffort = keylessReasoningEffort(ctx) // reasoning.go
+	if m.client.effortToHost {
+		reqBody.ReasoningEffort = localReasoningEffort(ctx) // reasoning.go
 	}
 
 	if m.client.vendor && strings.Contains(m.client.baseURL, "api.openai.com") {

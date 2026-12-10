@@ -34,6 +34,13 @@ const (
 	// sent as reasoning.effort to a model that takes it.
 	EffortKey ContextKey = "route_effort"
 
+	// EffortNamedKey (bool) records that the PERSON or the STEP named the
+	// effort itself (ctrl+t, `thinking high` on a task's model line) rather
+	// than the turn picking it for itself (the decision model's pick, or the
+	// default). A local runtime is sent the named effort and nothing for a
+	// picked one (providers/reasoning.go).
+	EffortNamedKey ContextKey = "route_effort_named"
+
 	// AttendedKey (bool): a window started the workflow run, so a person can
 	// answer a step's question. Absent or false, the run is unattended and a
 	// question gives up after five minutes.
