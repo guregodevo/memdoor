@@ -201,11 +201,22 @@ func (s *Server) handleProvidersConnect(w http.ResponseWriter, r *http.Request) 
 // person's pin (persistent_pin.go), so the next conversation runs on it and not
 // on a pin from before. Only a local runtime that was saved and asked for it:
 // connecting a provider says nothing about which model the person wants.
+//
+// The pin is kept only when the id is one the route can pin: modelIDRe is what
+// pinModel (route_handler.go) accepts, and a kept pin it rejects is silently
+// dropped at every new conversation (applyPersistentPin returns false), so
+// "pinned" would be said and the ladder would serve. Ollama tags and LM Studio
+// ids are free-form; the tested model may not be pinnable.
 func selectConnected(actor string, req connectRequest, res *connectResult) {
 	if !req.Select || !req.Keyless || !res.OK || !res.Saved || res.Tested == "" {
 		return
 	}
 	pin := res.ID + ":" + res.Tested
+	if !modelIDRe.MatchString(pin) {
+		res.Advice = strings.TrimSpace("connected, but not pinned: " + res.Tested + " is not a model id /model can pin; /model <id> names one")
+		logs.New("Agent").Warn("tested model not pinned: " + pin)
+		return
+	}
 	if err := writePersistentPin(actor, &persistentPin{Model: pin}); err != nil {
 		logs.New("Agent").Warn("pin not kept: " + err.Error())
 		return
