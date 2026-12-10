@@ -60,7 +60,7 @@ Args, all in `steps/settings.yaml` (edit `~/.memdoor/workflows/weight-edit/steps
 
 Needs memdoorllm with `eval`, `eval failures` and `weights` (memdoorllm#74), and `eval curve` for the `ceiling` step (memdoorllm#99), a model of the Qwen3.5 family, and a model on your key for `read-failures`. Weight edits run on memdoorllm's MLX engine, on Apple silicon.
 
-| Run, 2026-11-28, Qwen3.5-4B-MLX-4bit, 24 dev and 24 held-out bakery-profit problems, 2,048 tokens, `JANIS_PARALLEL=4`, `dt_bias` +0.5 | Checkpoint | Control | Edit | Edit against checkpoint | Edit against control | judge | Server at the end | $ |
+| Run, 2026-11-28, Qwen3.5-4B-MLX-4bit, 24 dev and 24 held-out bakery-profit problems, 2,048 tokens, `MEMDOORLLM_PARALLEL=4`, `dt_bias` +0.5 | Checkpoint | Control | Edit | Edit against checkpoint | Edit against control | judge | Server at the end | $ |
 |---|---|---|---|---|---|---|---|---|
 | Before the control arm | 9/24 | — | 10/24 | 4 / 3, p 0.50 | — | FAIL (decision, p 0.04) | the checkpoint (withdraw) | 0.0008 |
 | With the control, `repetition_penalty` 1.1 | 11/24 | 8/24 | 13/24 | 6 / 4, p 0.38 | 7 / 2, p 0.09 | FAIL (decision, p 0.03) | the checkpoint (withdraw) | 0.0017 |
