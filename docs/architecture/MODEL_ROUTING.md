@@ -225,7 +225,10 @@ What it decides, each consumer reading its setting per call through
   `reasoning.effort` on the chat/completions wire only, and only to a model
   whose catalogue entry lists reasoning (`reasoningFor`,
   `gateway/providers/reasoning.go`; the support check is wired in
-  `gateway/agent_adapter.go`).
+  `gateway/agent_adapter.go`). A local runtime, and the company gateway on
+  the chat shape in front of one, is sent `reasoning_effort` instead —
+  `"none"` for off, and the effort the person or a step named; not the one
+  the turn picked for itself (`localReasoningEffort`, memdoor#412).
 
 The turn verdict, the done check, the ask gate and result acceptance consume
 the same service; DECIDE.md lists their settings.

@@ -316,6 +316,10 @@ func (ar *AgentRuntime) processMessage(ctx context.Context, userMessage string, 
 	}
 	ctx = withTaskTemperature(ctx, session)
 	ctx = context.WithValue(ctx, sharedctx.EffortKey, effort)
+	// A person's own effort (ctrl+t, or a step's `thinking high` on the
+	// session) goes out to a local runtime; one the turn picked for itself
+	// does not (providers/reasoning.go).
+	ctx = context.WithValue(ctx, sharedctx.EffortNamedKey, effortFrom == "chosen")
 	reportRoute(ctx, sessionEffortUsed, effort)
 	reportRoute(ctx, sessionEffortFrom, effortFrom)
 	logs.New("Agent").Info("turn effort", slog.String("effort", effort), slog.String("from", effortFrom), slog.String("session", session.ID))

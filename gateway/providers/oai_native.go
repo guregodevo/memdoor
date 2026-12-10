@@ -43,6 +43,10 @@ type oaiClient struct {
 	// keyless: a runtime connected with no key (Ollama, llama.cpp, memdoorllm):
 	// keylessStallAfter, and thinking turned off the way Ollama reads it.
 	keyless bool
+	// effortToHost: the host reads OpenAI's reasoning_effort and thinks by a
+	// default of its own unless told — a local runtime, or the company
+	// gateway on the chat shape in front of one (reasoning.go).
+	effortToHost bool
 }
 
 // stallAfter is how long this client's provider may send nothing.
@@ -126,8 +130,8 @@ func (m *oaiMessages) New(ctx context.Context, params llm.MessageNewParams) (*ll
 			reqBody.Provider = withoutFloor(reqBody.Provider)
 		}
 	}
-	if m.client.keyless {
-		reqBody.ReasoningEffort = keylessReasoningEffort(ctx) // reasoning.go
+	if m.client.effortToHost && !noThinking(m.client.baseURL, model) {
+		reqBody.ReasoningEffort = localReasoningEffort(ctx) // reasoning.go
 	}
 
 	if m.client.vendor && strings.Contains(m.client.baseURL, "api.openai.com") {
@@ -259,6 +263,17 @@ func (m *oaiMessages) New(ctx context.Context, params llm.MessageNewParams) (*ll
 				reqBody.Reasoning = map[string]any{"effort": "low"}
 				if jsonData, err = json.Marshal(reqBody); err == nil {
 					logs.New("Remote").Info("the model cannot think less than it does; asking again with effort low", slog.String("model", modelLabel))
+					continue
+				}
+			}
+			// A local model with no thinking mode refuses an effort it is sent:
+			// it is remembered as one that does not think, and the request is
+			// asked again without the field (reasoning.go).
+			if resp.StatusCode == http.StatusBadRequest && reqBody.ReasoningEffort != "" && strings.Contains(string(body), noThinkingRefusal) {
+				markNoThinking(m.client.baseURL, model)
+				reqBody.ReasoningEffort = ""
+				if jsonData, err = json.Marshal(reqBody); err == nil {
+					logs.New("Remote").Info("the model has no thinking mode; asking again without reasoning_effort", slog.String("model", modelLabel))
 					continue
 				}
 			}
