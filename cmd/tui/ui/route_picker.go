@@ -74,13 +74,32 @@ const (
 	pickerModels = iota
 	pickerHosts
 	pickerProviders // a bare /model-search: the providers, enter opens one's models
+	pickerLadder    // a bare /model: the agent's ladder and its pin, enter pins the row
 )
+
+// LadderChoice is one row of a bare /model: a model this conversation may
+// run on. Pin is the argument /model takes to pin it (the rung's number,
+// or 1 for the model pinned by id), so the picker and the typed form
+// are one path.
+type LadderChoice struct {
+	Label   string
+	Pin     string
+	Current bool   // the model this conversation runs on now
+	Reason  string // why it runs (the route's reason), on the current row
+}
+
+// ladderMsg delivers the rows for a bare /model.
+type ladderMsg struct {
+	rows []LadderChoice
+	err  error
+}
 
 type routePicker struct {
 	mode          int
 	query         string
 	provider      string            // when set, the catalogue is this provider's list (a bare /model-search picks a provider)
 	providers     []ProviderSummary // pickerProviders rows
+	ladder        []LadderChoice    // pickerLadder rows
 	models        []CatalogModel
 	modelID       string
 	hosts         []ModelHost
@@ -110,6 +129,15 @@ func (m *Model) openProviderPicker() tea.Cmd {
 	m.routePicker = &routePicker{mode: pickerProviders, loading: "Reading your providers …"}
 	op := m.modelProviders
 	return func() tea.Msg { rows, err := op(); return providersMsg{rows: rows, err: err} }
+}
+
+// openLadderPicker is a bare /model: the ladder and the pinned model as
+// rows the person can scroll and pick, so the list is never only the text
+// the window prints.
+func (m *Model) openLadderPicker() tea.Cmd {
+	m.routePicker = &routePicker{mode: pickerLadder, loading: "Reading your models …"}
+	op := m.modelLadder
+	return func() tea.Msg { rows, err := op(); return ladderMsg{rows: rows, err: err} }
 }
 
 // catalogMsg and hostsMsg deliver what the ops fetched.
@@ -189,6 +217,29 @@ func (m *Model) updateRoutePicker(msg tea.Msg) (handled bool, cmd tea.Cmd) {
 		}
 		p.models, p.index = t.models, 0
 		return true, nil
+	case ladderMsg:
+		if p == nil {
+			return true, nil
+		}
+		p.loading = ""
+		if t.err != nil {
+			m.routePicker = nil
+			m.note(t.err.Error())
+			return true, nil
+		}
+		if len(t.rows) == 0 {
+			m.routePicker = nil
+			m.note("This agent has no model to pick. `/model-search <name>` finds one.")
+			return true, nil
+		}
+		p.ladder, p.index = t.rows, 0
+		for i, r := range t.rows { // the cursor starts on the model in use
+			if r.Current {
+				p.index = i
+				break
+			}
+		}
+		return true, nil
 	case providersMsg:
 		if p == nil {
 			return true, nil
@@ -252,6 +303,8 @@ func (m *Model) routePickerKey(k tea.KeyMsg) tea.Cmd {
 		n = len(p.hosts)
 	case pickerProviders:
 		n = len(p.providers)
+	case pickerLadder:
+		n = len(p.ladder)
 	}
 	switch k.Type {
 	case tea.KeyEsc:
@@ -287,6 +340,16 @@ func (m *Model) routePickerKey(k tea.KeyMsg) tea.Cmd {
 	case tea.KeyEnter:
 		if p.loading != "" || n == 0 {
 			return nil
+		}
+		if p.mode == pickerLadder {
+			c := p.ladder[p.index]
+			m.routePicker = nil
+			m.answeredBy = ""
+			op := m.route
+			if op == nil {
+				return nil
+			}
+			return func() tea.Msg { s, e := op(c.Pin); return routeResultMsg{summary: s, err: e} }
 		}
 		if p.mode == pickerProviders {
 			r := p.providers[p.index]
@@ -389,7 +452,17 @@ func (m Model) renderRoutePicker() string {
 	}
 	var rows []string
 	var n int
-	if p.mode == pickerProviders {
+	if p.mode == pickerLadder {
+		b.WriteString(title.Render("Your models — enter pins one for this conversation") + "\n")
+		n = len(p.ladder)
+		for _, c := range p.ladder {
+			line := c.Label
+			if c.Current {
+				line += "   ← " + c.Reason
+			}
+			rows = append(rows, line)
+		}
+	} else if p.mode == pickerProviders {
 		b.WriteString(title.Render("Your providers — enter opens one's models; a model's enter pins it for this conversation") + "\n")
 		n = len(p.providers)
 		for _, r := range p.providers {
@@ -465,7 +538,9 @@ func (m Model) renderRoutePicker() string {
 	if end < n {
 		b.WriteString(dim.Render(fmt.Sprintf("  … %d more", n-end)) + "\n")
 	}
-	if p.mode == pickerProviders {
+	if p.mode == pickerLadder {
+		b.WriteString(keys.Render("↑↓ move · enter pins for this conversation · esc close"))
+	} else if p.mode == pickerProviders {
 		b.WriteString(keys.Render("↑↓ move · enter open · esc close"))
 	} else if p.mode == pickerModels {
 		back := "esc close"
