@@ -101,6 +101,7 @@ func (w *tuiWiring) baseConfig(agent, chID, chName string, page int) ui.PageConf
 			ModelCatalog:   tuiModelCatalog,
 			ModelHosts:     tuiModelHosts,
 			ModelProviders: tuiModelProviders,
+			ModelLadder:    tuiModelLadder(wsID, chID, agent),
 			PinModel:       tuiPinModel(wsID, chID, agent),
 			Effort:         tuiEffort(wsID, chID, agent),
 			Mode:           tuiMode(wsID, chID, agent),

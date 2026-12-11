@@ -42,6 +42,7 @@ type Ops struct {
 	ModelCatalog   func(q, provider string) ([]CatalogModel, error) // /model-search: the catalogue (by model name; provider narrows to one host)
 	ModelHosts     func(id string) ([]ModelHost, error)             // a model's hosts
 	ModelProviders func() ([]ProviderSummary, error)                // a bare /model-search: the providers and their counts
+	ModelLadder    func() ([]LadderChoice, error)                   // a bare /model: the ladder and the pin, as picker rows
 	PinModel       func(id, sortBy, order string) (string, error)   // pin from the picker
 	Effort         func(level string) (string, error)               // ctrl+t: the reasoning effort, auto | low | medium | high
 	Mode           func(mode string) (string, error)                // Shift+Tab: the mode, auto | team
@@ -155,6 +156,7 @@ func NewPage(cfg PageConfig) Model {
 		modelCatalog:   cfg.Ops.ModelCatalog,
 		modelHosts:     cfg.Ops.ModelHosts,
 		modelProviders: cfg.Ops.ModelProviders,
+		modelLadder:    cfg.Ops.ModelLadder,
 		pinModel:       cfg.Ops.PinModel,
 		effortOp:       cfg.Ops.Effort,
 		modeOp:         cfg.Ops.Mode,

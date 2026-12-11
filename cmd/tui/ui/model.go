@@ -51,6 +51,7 @@ type Model struct {
 	modelCatalog       func(q, provider string) ([]CatalogModel, error) // /model-search — the catalogue (route_picker.go)
 	modelProviders     func() ([]ProviderSummary, error)                // a bare /model-search: providers and counts
 	modelHosts         func(id string) ([]ModelHost, error)             // a model's hosts, to prefer or reorder
+	modelLadder        func() ([]LadderChoice, error)                   // a bare /model: the ladder, as picker rows
 	pinModel           func(id, sortBy, order string) (string, error)   // pin a model with the picker's preference
 	effortOp           func(level string) (string, error)               // ctrl+t: set the reasoning effort
 	modeOp             func(mode string) (string, error)                // Shift+Tab: flip the mode, auto | team

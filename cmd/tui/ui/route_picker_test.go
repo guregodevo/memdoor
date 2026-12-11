@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -199,5 +200,111 @@ func TestAModelListedElsewhereIsPinnedOnItsProvider(t *testing.T) {
 	run(search())
 	if len(routed) != 0 || searched != "alibaba/qwen-plus" || m.routePicker == nil || m.routePicker.mode != pickerModels {
 		t.Fatalf("/model-search lists it and pins nothing: routed=%v searched=%q %+v", routed, searched, m.routePicker)
+	}
+}
+
+// A bare /model opens the models to scroll and pick from; enter pins the
+// row under the cursor by the argument /model takes for it.
+func TestBareModelPicksFromTheList(t *testing.T) {
+	var routed []string
+	m := NewPage(PageConfig{Agent: "coder", Ops: Ops{
+		Route: func(arg string) (string, error) { routed = append(routed, arg); return "pinned", nil },
+		ModelLadder: func() ([]LadderChoice, error) {
+			return []LadderChoice{
+				{Label: "deepseek · deepseek-flash", Pin: "1", Current: true, Reason: "pinned by you"},
+				{Label: "chatgpt · gpt-6.2-sol", Pin: "2"},
+			}, nil
+		},
+	}})
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	m = next.(Model)
+	run := func(msg tea.Msg) tea.Cmd { n, c := m.Update(msg); m = n.(Model); return c }
+	cmd := m.runNetworkCmd([]string{"/model"})
+	run(cmd())
+	if m.routePicker == nil || m.routePicker.mode != pickerLadder || len(m.routePicker.ladder) != 2 {
+		t.Fatalf("bare /model opens the list: %+v", m.routePicker)
+	}
+	if v := m.View(); !strings.Contains(v, "chatgpt · gpt-6.2-sol") || !strings.Contains(v, "enter pins for this conversation") {
+		t.Fatalf("the list is drawn:\n%s", v)
+	}
+	run(tea.KeyMsg{Type: tea.KeyDown})
+	cmd = run(tea.KeyMsg{Type: tea.KeyEnter})
+	if cmd == nil {
+		t.Fatal("enter pins the row")
+	}
+	run(cmd())
+	if len(routed) != 1 || routed[0] != "2" {
+		t.Fatalf("enter pins the row under the cursor: routed=%v", routed)
+	}
+}
+
+// A bare /model with nothing to pick says so and opens no picker; a failed
+// read says why; esc closes the list without pinning anything.
+func TestBareModelNegativeCases(t *testing.T) {
+	cases := []struct {
+		name   string
+		ladder func() ([]LadderChoice, error)
+		want   string
+	}{
+		{"empty ladder", func() ([]LadderChoice, error) { return nil, nil }, "no model to pick"},
+		{"read fails", func() ([]LadderChoice, error) { return nil, errors.New("gateway unreachable") }, "gateway unreachable"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			routed := 0
+			m := NewPage(PageConfig{Agent: "coder", Ops: Ops{
+				Route:       func(arg string) (string, error) { routed++; return "", nil },
+				ModelLadder: c.ladder,
+			}})
+			next, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+			m = next.(Model)
+			cmd := m.runNetworkCmd([]string{"/model"})
+			n, _ := m.Update(cmd())
+			m = n.(Model)
+			if m.routePicker != nil {
+				t.Fatalf("no picker opens: %+v", m.routePicker)
+			}
+			if !strings.Contains(m.View(), c.want) {
+				t.Fatalf("the reason is said, want %q:\n%s", c.want, m.View())
+			}
+			if routed != 0 {
+				t.Fatalf("nothing is pinned: routed %d times", routed)
+			}
+		})
+	}
+}
+
+func TestBareModelEscPinsNothing(t *testing.T) {
+	routed := 0
+	m := NewPage(PageConfig{Agent: "coder", Ops: Ops{
+		Route: func(arg string) (string, error) { routed++; return "", nil },
+		ModelLadder: func() ([]LadderChoice, error) {
+			return []LadderChoice{{Label: "a", Pin: "1", Current: true}, {Label: "b", Pin: "2"}}, nil
+		},
+	}})
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	m = next.(Model)
+	run := func(msg tea.Msg) tea.Cmd { n, c := m.Update(msg); m = n.(Model); return c }
+	run(m.runNetworkCmd([]string{"/model"})())
+	run(tea.KeyMsg{Type: tea.KeyDown})
+	run(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.routePicker != nil || routed != 0 {
+		t.Fatalf("esc closes and pins nothing: picker=%+v routed=%d", m.routePicker, routed)
+	}
+}
+
+// Without the ladder op a bare /model keeps the text list it always printed.
+func TestBareModelWithoutLadderKeepsTheText(t *testing.T) {
+	asked := ""
+	m := NewPage(PageConfig{Agent: "coder", Ops: Ops{
+		Route: func(arg string) (string, error) { asked = arg; return "the ladder", nil },
+	}})
+	cmd := m.runNetworkCmd([]string{"/model"})
+	if cmd == nil || m.routePicker != nil {
+		t.Fatal("no picker without the op")
+	}
+	cmd()
+	if asked != "" {
+		t.Fatalf("a bare /model asks the route for the ladder: %q", asked)
 	}
 }

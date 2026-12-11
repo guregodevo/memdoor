@@ -114,6 +114,10 @@ func (m *Model) runNetworkCmd(fields []string) tea.Cmd {
 			return nil
 		}
 		arg := strings.Join(fields[1:], " ")
+		if arg == "" && m.modelLadder != nil {
+			// Nothing typed: the models as a list to scroll and pick from.
+			return m.openLadderPicker()
+		}
 		// A bare model id opens its hosts in the picker — sort, reorder,
 		// enter pins. Anything else (a rung, auto, id + typed preference)
 		// goes straight through.

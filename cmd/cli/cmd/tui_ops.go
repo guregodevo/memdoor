@@ -421,6 +421,36 @@ func tuiEffort(workspace, channelID, agent string) func(level string) (string, e
 	}
 }
 
+// tuiModelLadder is a bare /model as picker rows: the pinned model first
+// when one is pinned by id, then the ladder's rungs. Each row's Pin is the
+// argument /model takes for it, numbered as the typed list numbers them.
+func tuiModelLadder(workspace, channelID, agent string) func() ([]ui.LadderChoice, error) {
+	return func() ([]ui.LadderChoice, error) {
+		rv, err := readRoute(workspace, channelID, agent)
+		if err != nil {
+			return nil, err
+		}
+		var rows []ui.LadderChoice
+		offset := 0
+		if rv.Custom {
+			offset = 1
+			shown := rv.Model
+			if rv.Provider != "" {
+				shown = rv.Provider + " · " + rv.Model
+			}
+			rows = append(rows, ui.LadderChoice{Label: shown, Pin: "1", Current: true, Reason: rv.Reason})
+		}
+		for i, m := range rv.Rungs {
+			if i < len(rv.RungProviders) && rv.RungProviders[i] != "" {
+				m = rv.RungProviders[i] + " · " + m
+			}
+			current := !rv.Custom && i+1 == rv.Rung
+			rows = append(rows, ui.LadderChoice{Label: m, Pin: strconv.Itoa(i + 1 + offset), Current: current, Reason: rv.Reason})
+		}
+		return rows, nil
+	}
+}
+
 func tuiRoute(workspace, channelID, agent string) func(arg string) (string, error) {
 	return func(arg string) (string, error) {
 		var rv routeView
