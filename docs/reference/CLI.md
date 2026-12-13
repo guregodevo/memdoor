@@ -927,7 +927,7 @@ memdoor logs query [flags]
 **Flags**:
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `--limit` | int | `20` | Max number of events to return |
+| `--limit` | int | `20` | Max number of events to return (at most 10,000; `0` or less gives the gateway's default, 100) |
 | `--since` | string | | Time range (e.g. `5m`, `1h`, `24h`) |
 | `--regex` | string | | Filter events by regex against the message |
 | `--order` | string | | Sort order: `asc` or `desc` |
@@ -977,7 +977,7 @@ memdoor logs errors [flags]
 **Flags**:
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `--limit` | int | `20` | Max errors to return |
+| `--limit` | int | `20` | Max errors to return (at most 10,000; `0` or less gives 20) |
 | `--since` | string | | Time range (e.g. `5m`, `1h`) |
 
 **Examples**:

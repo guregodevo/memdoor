@@ -1,11 +1,14 @@
 package gateway
 
 import (
+	"context"
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"memdoor/gateway/logs"
 	"memdoor/pkg/auth"
 )
 
@@ -61,5 +64,49 @@ func TestSetupIsForTheGatewaysOwnMachineOnly(t *testing.T) {
 		if !fromThisMachine(req) {
 			t.Fatalf("%s is this machine", addr)
 		}
+	}
+}
+
+// setupRegisterFake creates the account the way the auth service does: one row.
+type setupRegisterFake struct {
+	auth.Service
+	db *sql.DB
+}
+
+func (f setupRegisterFake) Register(ctx context.Context, email, _, _, _, workspaceID string) (*auth.User, error) {
+	_, err := f.db.ExecContext(ctx, `INSERT INTO users (id, email, workspace_id, role) VALUES ('human:1', ?, ?, 'member')`, email, workspaceID)
+	return &auth.User{}, err
+}
+
+// A setup whose admin promote fails takes the account back: left behind, it
+// made every retry answer "already initialized" on an install with no admin.
+func TestSetupThatCannotPromoteLeavesNoFirstUser(t *testing.T) {
+	db, err := sql.Open("sqlite3", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { db.Close() })
+	for _, q := range []string{
+		`CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT, workspace_id TEXT, role TEXT)`,
+		`CREATE TABLE workspaces (id TEXT PRIMARY KEY, name TEXT, slug TEXT, owner_id TEXT, language TEXT, plan TEXT, status TEXT, created_at TIMESTAMP, updated_at TIMESTAMP)`,
+		`CREATE TRIGGER no_promote BEFORE UPDATE OF role ON users BEGIN SELECT RAISE(ABORT, 'no promote'); END`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := &Server{log: logs.New("test"), repoFactory: dbFactory{db: db}, authAdapter: NewAuthGatewayAdapter(setupRegisterFake{db: db})}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/setup", strings.NewReader(`{"workspace_name":"Acme","email":"first@example.com","password":"long-enough"}`))
+	req.RemoteAddr = "127.0.0.1:4242"
+	rec := httptest.NewRecorder()
+	s.handleSetup(rec, req)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("a failed promote answered %d %s, want 500", rec.Code, rec.Body.String())
+	}
+	var users int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&users); err != nil || users != 0 {
+		t.Fatalf("users after a failed setup = %d (%v), want 0: a retry would answer already initialized", users, err)
 	}
 }

@@ -31,10 +31,8 @@ type AgentEvent struct {
 // EventListener is a function that receives agent events
 type EventListener func(event AgentEvent)
 
-// listenerReg pairs a listener with the id its unregister closure removes.
-// Function values cannot be compared in Go, so the old unregister (which
-// compared &loopVar == &listener) never matched and removed nothing: every
-// "unsubscribe" left a dead listener receiving events forever.
+// listenerReg pairs a listener with the id its unregister closure removes:
+// function values cannot be compared in Go.
 type listenerReg struct {
 	id int
 	fn EventListener

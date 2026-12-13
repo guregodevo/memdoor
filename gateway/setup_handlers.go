@@ -203,6 +203,12 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		s.log.Error("Failed to promote user to admin", slog.String("error", err.Error()))
+		// Take the account back: a first user left behind makes every
+		// retry answer "already initialized" on an install with no admin,
+		// no channel and no agents.
+		if _, delErr := db.ExecContext(r.Context(), `DELETE FROM users WHERE email = ?`, req.Email); delErr != nil {
+			s.log.Error("Failed to remove the first user after a failed setup", slog.String("error", delErr.Error()))
+		}
 		http.Error(w, `{"error": "setup failed: could not promote the first user"}`, http.StatusInternalServerError)
 		return
 	}
