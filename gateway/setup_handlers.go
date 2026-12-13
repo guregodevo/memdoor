@@ -141,18 +141,19 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		req.Language = "en"
 	}
 
-	// Serialize concurrent first setups and re-check "already initialized"
-	// inside the lock: two loopback POSTs racing here could otherwise both
-	// pass the count check and each create a first account.
-	tx, err := db.BeginTx(r.Context(), nil)
-	if err != nil {
-		s.log.Error("Failed to begin setup transaction", slog.String("error", err.Error()))
-		http.Error(w, `{"error": "Database not available"}`, http.StatusInternalServerError)
-		return
-	}
-	defer tx.Rollback()
+	// Serialize concurrent first setups with a process lock held across the
+	// whole handler, and re-check "already initialized" under it: two
+	// loopback POSTs racing here could otherwise both pass the count check
+	// and each create a first account. A db transaction cannot do this —
+	// the factory caps the pool at one connection (SQLite), so a begun
+	// transaction would starve every later db.ExecContext (Register,
+	// promote) waiting for a connection that never frees: a deadlock, CI
+	// e2e setup timeout (2026-12-13).
+	s.setupMu.Lock()
+	defer s.setupMu.Unlock()
+
 	var userCount int
-	if err := tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM users`).Scan(&userCount); err == nil && userCount > 0 {
+	if err := db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM users`).Scan(&userCount); err == nil && userCount > 0 {
 		http.Error(w, `{"error": "Workspace already initialized"}`, http.StatusConflict)
 		return
 	}
@@ -171,7 +172,7 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Create or update workspace record (language is on the workspace row).
-	_, err = db.ExecContext(r.Context(),
+	_, err := db.ExecContext(r.Context(),
 		`INSERT INTO workspaces (id, name, slug, owner_id, language, plan, status, created_at, updated_at)
 		 VALUES (?, ?, ?, '', ?, 'free', 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 		 ON CONFLICT(id) DO UPDATE SET name = excluded.name, language = excluded.language, updated_at = CURRENT_TIMESTAMP`,
