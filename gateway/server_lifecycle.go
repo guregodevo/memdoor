@@ -6,6 +6,7 @@ import (
 	"fmt"
 	iofs "io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"path"
@@ -145,6 +146,19 @@ var (
 
 // Start starts the gateway server
 func Start(ctx context.Context, host string, port int, apiKey string, verbose bool) error {
+	// Bind BEFORE NewServer and before any background worker starts: a port
+	// held by something else must fail fast with the bind error. Deferred to
+	// ListenAndServe, the bind error only surfaced after every worker and
+	// seeder had run, and the shutdown goroutine below then blocked forever
+	// waiting for a ctx nobody cancelled — a hung process instead of an
+	// error (the CLI already knows how to report "address already in use").
+	addr := fmt.Sprintf("%s:%d", host, port)
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+
 	server, err := NewServer(port, apiKey, verbose)
 	if err != nil {
 		return fmt.Errorf("failed to create server: %w", err)
@@ -627,8 +641,6 @@ func Start(ctx context.Context, host string, port int, apiKey string, verbose bo
 		serveIndex(w, r)
 	})
 
-	addr := fmt.Sprintf("%s:%d", host, port)
-
 	// Initialize structured logging
 	log := logs.New("HTTP")
 	queueLog := logs.New("Queue")
@@ -881,7 +893,9 @@ func Start(ctx context.Context, host string, port int, apiKey string, verbose bo
 	// The links this gateway hosted before it restarted come back with it;
 	// each host reconnects on its own as the server comes up.
 	go hosted.revive()
-	serveErr := srv.ListenAndServe()
+	// srv.Serve on the pre-bound listener: the bind already failed fast above,
+	// so this only returns at shutdown (ErrServerClosed) or a serve error.
+	serveErr := srv.Serve(ln)
 	// Block until the graceful-shutdown goroutine has finished its post-drain
 	// work (log flush, database close). On a clean SIGTERM, ListenAndServe
 	// returns http.ErrServerClosed the moment srv.Shutdown() runs; without this

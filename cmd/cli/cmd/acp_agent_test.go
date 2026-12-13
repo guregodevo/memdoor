@@ -215,8 +215,11 @@ func TestAnEditorCancelInterruptsTheTurn(t *testing.T) {
 	if r.err != nil || r.resp.StopReason != acp.StopReasonCancelled {
 		t.Fatalf("a cancelled prompt ends as cancelled: %+v %v", r.resp, r.err)
 	}
-	if runner.interrupted != 1 {
-		t.Fatalf("the turn was interrupted on the gateway: %d", runner.interrupted)
+	runner.mu.Lock()
+	interrupted := runner.interrupted
+	runner.mu.Unlock()
+	if interrupted != 1 {
+		t.Fatalf("the turn was interrupted on the gateway: %d", interrupted)
 	}
 }
 

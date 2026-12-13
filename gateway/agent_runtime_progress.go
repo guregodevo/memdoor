@@ -84,10 +84,9 @@ func (ar *AgentRuntime) watchModelCall(runID, sessionID string) func() {
 	}
 }
 
-// toolProgressEveryVar is how often a running tool says it is still running.
-// The events are tiny; the point is that the number on screen moves. A var so
-// a test does not wait out five seconds a beat.
-var toolProgressEveryVar = 5 * time.Second
+// toolProgressEvery is how often a running tool says it is still running.
+// The events are tiny; the point is that the number on screen moves.
+const toolProgressEvery = 5 * time.Second
 
 // requesterOf returns the session key of the screen waiting on this session,
 // and the name of the agent doing the work. Both are empty when the session
@@ -163,6 +162,13 @@ func (ar *AgentRuntime) watchTurnForRequester(session *Session, runID string) fu
 // on the requester's session when this run was spawned. Returns the stop
 // function, which must be called when the tool returns.
 func (ar *AgentRuntime) watchToolProgress(session *Session, runID, toolID, toolName string) func() {
+	return ar.watchToolProgressEvery(session, runID, toolID, toolName, toolProgressEvery)
+}
+
+// watchToolProgressEvery is watchToolProgress with its beat interval named,
+// so a test can drive a fast (or never-firing) beat without mutating shared
+// state that a still-running watcher might read.
+func (ar *AgentRuntime) watchToolProgressEvery(session *Session, runID, toolID, toolName string, every time.Duration) func() {
 	if ar == nil || ar.events == nil || session == nil {
 		return func() {}
 	}
@@ -173,7 +179,7 @@ func (ar *AgentRuntime) watchToolProgress(session *Session, runID, toolID, toolN
 	}
 	done := make(chan struct{})
 	go func() {
-		ticker := time.NewTicker(toolProgressEveryVar)
+		ticker := time.NewTicker(every)
 		defer ticker.Stop()
 		for {
 			select {

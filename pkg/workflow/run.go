@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/guregodevo/mario/engine"
@@ -218,9 +219,7 @@ func Start(ctx context.Context, wf Workflow, types []tasks.Base, opts Options) (
 		opts.Timeout = defaultRunTimeout
 	}
 	if opts.Logger != nil {
-		// mario's logger is engine-wide; the host's is handed in before the
-		// DAG is built so building and running both log through it.
-		mariolog.Log = opts.Logger
+		SetLogger(opts.Logger)
 	}
 	ctx, cancel := context.WithTimeout(ctx, opts.Timeout)
 	version := wf.Name + "@" + opts.Partition
@@ -369,4 +368,32 @@ func (e *Execution) proof(t Task) mario.DataEndpoint {
 		return tasks.CommandEndpointWithEnv(t.Full, e.workdir, d.Target.Command, shell.Env)
 	}
 	return e.outputs.Endpoint(t.Full, e.partition)
+}
+
+// Mario's logger is a package-level variable every scheduler reads without
+// synchronization, so reassigning it on each Start raced with a scheduler
+// that was already running; the race detector caught it. Install it exactly
+// once, before the first scheduler starts, under a lock + sync.Once so
+// concurrent first starts cannot race each other either — and never touch
+// the variable again. A host that passes a different Logger later gets the
+// first one: that is the honest limit of a process-wide variable, and it
+// beats an unsynchronized write.
+var (
+	marioLoggerOnce sync.Once
+	marioLogger     Logger // the interface value installed, for the doc on SetLogger
+)
+
+// SetLogger installs l as Mario's engine-wide logger. It is a no-op after
+// the first call: Mario reads the variable unsynchronized from live
+// schedulers, so a later write would be a data race (and silently change
+// where a running workflow's lines go). Start calls it with opts.Logger.
+func SetLogger(l Logger) {
+	if l == nil {
+		return
+	}
+	marioLoggerOnce.Do(func() {
+		mariolog.Log = l
+		marioLogger = l
+		_ = marioLogger
+	})
 }
