@@ -14,8 +14,13 @@ func TestLogQueryLimitIsBounded(t *testing.T) {
 		"20":       20,
 		"99999999": maxLogQueryLimit,
 	} {
-		if got := logQueryLimit(raw); got != want {
+		if got := logQueryLimit(raw, defaultLogQueryLimit); got != want {
 			t.Errorf("logQueryLimit(%q) = %d, want %d", raw, got, want)
+		}
+	}
+	for raw, want := range map[string]int{"": defaultLogErrorsLimit, "0": defaultLogErrorsLimit, "7": 7, "99999999": maxLogQueryLimit} {
+		if got := logQueryLimit(raw, defaultLogErrorsLimit); got != want {
+			t.Errorf("errors: logQueryLimit(%q) = %d, want %d", raw, got, want)
 		}
 	}
 }
