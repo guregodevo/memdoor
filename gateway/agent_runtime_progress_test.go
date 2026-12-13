@@ -34,12 +34,8 @@ func TestARunningToolKeepsSayingSo(t *testing.T) {
 	ar := &AgentRuntime{events: ee}
 	got, mu := collect(ee)
 
-	old := toolProgressEveryVar
-	toolProgressEveryVar = 10 * time.Millisecond
-	defer func() { toolProgressEveryVar = old }()
-
 	session := &Session{ID: "workspace:w:channel:c", Metadata: map[string]interface{}{}}
-	stop := ar.watchToolProgress(session, "run-1", "tu-1", "run_tests")
+	stop := ar.watchToolProgressEvery(session, "run-1", "tu-1", "run_tests", 10*time.Millisecond)
 	time.Sleep(60 * time.Millisecond)
 	stop()
 
@@ -70,17 +66,13 @@ func TestASpawnedRunsProgressReachesItsRequester(t *testing.T) {
 	ar := &AgentRuntime{events: ee}
 	got, mu := collect(ee)
 
-	old := toolProgressEveryVar
-	toolProgressEveryVar = 10 * time.Millisecond
-	defer func() { toolProgressEveryVar = old }()
-
 	parent := "workspace:w:channel:c"
 	child := &Session{ID: "agent:planner:subagent:run-9", Metadata: map[string]interface{}{
 		tools.RequesterSessionKey: parent,
 	}}
 
 	endTurn := ar.watchTurnForRequester(child, "run-9")
-	stop := ar.watchToolProgress(child, "run-9", "tu-2", "run_tests")
+	stop := ar.watchToolProgressEvery(child, "run-9", "tu-2", "run_tests", 10*time.Millisecond)
 	time.Sleep(40 * time.Millisecond)
 	stop()
 	endTurn()
@@ -121,14 +113,10 @@ func TestTheRequesterHearsTheToolImmediately(t *testing.T) {
 	ar := &AgentRuntime{events: ee}
 	got, mu := collect(ee)
 
-	old := toolProgressEveryVar
-	toolProgressEveryVar = time.Hour // no heartbeat can fire during this test
-	defer func() { toolProgressEveryVar = old }()
-
 	child := &Session{ID: "agent:planner:subagent:run-9", Metadata: map[string]interface{}{
 		tools.RequesterSessionKey: "workspace:w:channel:c",
 	}}
-	ar.watchToolProgress(child, "run-9", "tu-3", "run_tests")()
+	ar.watchToolProgressEvery(child, "run-9", "tu-3", "run_tests", time.Hour)()
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -185,15 +173,11 @@ func TestTheMirrorLandsOnTheSubscribedScreen(t *testing.T) {
 	parent := shared.NewChannelSessionID("demo", "chan")
 	sm.SubscribeToSession(watching.GetID(), parent)
 
-	oldEvery := toolProgressEveryVar
-	toolProgressEveryVar = time.Hour
-	defer func() { toolProgressEveryVar = oldEvery }()
-
 	ar := &AgentRuntime{events: ee}
 	child := &Session{ID: "agent:planner:subagent:run-7", Metadata: map[string]interface{}{
 		tools.RequesterSessionKey: parent,
 	}}
-	ar.watchToolProgress(child, "run-7", "tu-7", "run_tests")
+	ar.watchToolProgressEvery(child, "run-7", "tu-7", "run_tests", time.Hour)
 
 	watching.mu.Lock()
 	defer watching.mu.Unlock()

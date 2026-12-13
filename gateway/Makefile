@@ -50,7 +50,7 @@ fmt:
 # Run tests
 test:
 	@echo "Running gateway tests..."
-	@go test ./... || echo "No tests yet"
+	@go test ./...
 	@echo "✓ Gateway tests complete"
 
 # Clean binary
