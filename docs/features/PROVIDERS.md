@@ -616,7 +616,11 @@ maps onto its own levels; an effort the turn picked for itself — the decision
 model's, or the default `high` — does not, since a model with no thinking
 mode refuses one (`localReasoningEffort`, `gateway/providers/reasoning.go`,
 memdoor#412). A company gateway on the chat shape (`AI_GATEWAY_API=chat`)
-stands in front of a runtime and is sent the same field. Test:
+stands in front of a runtime and is sent the same field. If the runtime
+returns HTTP 400 saying the model does not support thinking, Memdoor retries
+once without `reasoning_effort` and omits the field for that endpoint and model
+for one hour. After that, the next request with an explicit effort tries it
+again. Test:
 `TestAKeylessRuntimeMayReadInSilence`.
 
 **A local decision model** (the maintainer: "there should be a memdoorllm jev model"): memdoorllm

@@ -2,7 +2,10 @@ package providers
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"sync"
+	"time"
 
 	sharedctx "memdoor/pkg/shared/context"
 )
@@ -71,19 +74,54 @@ func localReasoningEffort(ctx context.Context) string {
 
 // noThinkingModels holds the local models that refused reasoning_effort
 // ("does not support thinking", Ollama, 2026-12-10), keyed by base URL and
-// model. Such a model is sent no effort from then on, and the request that
-// was refused is asked again without one.
-var noThinkingModels sync.Map
+// model, until a deadline: runtimes get updated and models pulled, so a
+// suppression that lasted the process's life would never send an effort to
+// a model that later gains a thinking mode. Such a model is sent no effort
+// until the deadline, and the request that was refused is asked again
+// without one.
+var noThinkingModels sync.Map // thinkingModelKey -> time.Time (suppressed until)
+
+// noThinkingFor is how long a refused model stays effort-less before the
+// gateway tries again.
+const noThinkingFor = time.Hour
+
+type thinkingModelKey struct{ baseURL, model string }
 
 // noThinkingRefusal is the 400 a local runtime answers when a model has no
-// thinking mode and an effort was sent.
+// thinking mode and an effort was sent: the model named, then the words.
 const noThinkingRefusal = "does not support thinking"
 
 func noThinking(baseURL, model string) bool {
-	_, ok := noThinkingModels.Load(baseURL + "|" + model)
-	return ok
+	key := thinkingModelKey{baseURL, model}
+	v, ok := noThinkingModels.Load(key)
+	if !ok {
+		return false
+	}
+	if until, ok := v.(time.Time); ok && time.Now().Before(until) {
+		return true
+	}
+	noThinkingModels.CompareAndDelete(key, v) // do not delete a concurrent refresh
+	return false
 }
 
 func markNoThinking(baseURL, model string) {
-	noThinkingModels.Store(baseURL+"|"+model, true)
+	noThinkingModels.Store(thinkingModelKey{baseURL, model}, time.Now().Add(noThinkingFor))
+}
+
+// Match the provider's error message, not unrelated JSON fields. A proxy
+// can rewrite the model name, so do not require it to echo our request.
+func refusesThinking(body []byte) bool {
+	var response struct{ Error json.RawMessage }
+	if json.Unmarshal(body, &response) != nil {
+		return false
+	}
+	var message string
+	if json.Unmarshal(response.Error, &message) != nil {
+		var detail struct{ Message string }
+		if json.Unmarshal(response.Error, &detail) != nil {
+			return false
+		}
+		message = detail.Message
+	}
+	return strings.HasSuffix(strings.TrimSuffix(strings.TrimSpace(message), "."), noThinkingRefusal)
 }
