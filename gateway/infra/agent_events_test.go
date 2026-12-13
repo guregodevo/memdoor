@@ -44,3 +44,36 @@ func TestEmitEventListenerPanicIsolated(t *testing.T) {
 		t.Fatalf("good listener got %d events, want 1 (panic in another listener leaked)", delivered)
 	}
 }
+
+// TestOnEventUnregisterRemovesOnlyThatListener pins the unsubscribe contract:
+// the returned func removes the listener it was returned for — and only that
+// one. The old implementation compared function addresses (&l == &listener),
+// which never matches in Go, so unsubscribing removed nothing and every
+// workflow run's listener lived for the life of the process.
+func TestOnEventUnregisterRemovesOnlyThatListener(t *testing.T) {
+	ee := NewEventEmitter(false)
+	var a, b int
+	unsubA := ee.OnEvent(func(AgentEvent) { a++ })
+	ee.OnEvent(func(AgentEvent) { b++ })
+
+	ee.EmitEvent("r", EventStreamTool, "s", nil)
+	if a != 1 || b != 1 {
+		t.Fatalf("before unsubscribe: a=%d b=%d, want 1/1", a, b)
+	}
+
+	unsubA()
+	ee.EmitEvent("r", EventStreamTool, "s", nil)
+	if a != 1 || b != 2 {
+		t.Fatalf("after unsubscribing A: a=%d b=%d, want a=1 (removed) b=2 (kept)", a, b)
+	}
+	if n := ee.ListenerCount(); n != 1 {
+		t.Fatalf("listener count after unsubscribe = %d, want 1", n)
+	}
+
+	// Unsubscribing twice is a no-op, not a removal of someone else.
+	unsubA()
+	ee.EmitEvent("r", EventStreamTool, "s", nil)
+	if a != 1 || b != 3 {
+		t.Fatalf("after double unsubscribe: a=%d b=%d, want a=1 b=3", a, b)
+	}
+}

@@ -108,6 +108,7 @@ type Server struct {
 	clientsMu          sync.RWMutex
 	runCancels         map[string]context.CancelFunc // sessionKey -> cancel for its running turn (Esc interrupt)
 	runCancelsMu       sync.Mutex
+	setupMu            sync.Mutex // setup_handlers.go: serializes first-time setup (one-time, loopback only)
 	verbose            bool
 }
 
