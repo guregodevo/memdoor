@@ -281,9 +281,13 @@ func newVendorClient(_ context.Context, re *RemoteEngine, model string) LLMClien
 		httpClient: oaiHTTPClient(),
 		model:      model,
 		vendor:     true,
+		// A company gateway on the chat shape stands in front of a runtime
+		// that reads reasoning_effort and thinks by a default of its own
+		// otherwise (reasoning.go): the pool forwards the field as it is.
+		effortToHost: re.Vendor == VendorGatewayChat,
 	}
 	if re.Keyless {
-		c.keyless, c.httpClient = true, keylessHTTPClient()
+		c.keyless, c.effortToHost, c.httpClient = true, true, keylessHTTPClient()
 	}
 	return c
 }
