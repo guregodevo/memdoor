@@ -104,13 +104,6 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Check if already initialized (prevent re-setup)
-	var userCount int
-	if err := db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM users`).Scan(&userCount); err == nil && userCount > 0 {
-		http.Error(w, `{"error": "Workspace already initialized"}`, http.StatusConflict)
-		return
-	}
-
 	var req struct {
 		WorkspaceName string `json:"workspace_name"`
 		Language      string `json:"language"`
@@ -148,6 +141,22 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		req.Language = "en"
 	}
 
+	// Serialize concurrent first setups and re-check "already initialized"
+	// inside the lock: two loopback POSTs racing here could otherwise both
+	// pass the count check and each create a first account.
+	tx, err := db.BeginTx(r.Context(), nil)
+	if err != nil {
+		s.log.Error("Failed to begin setup transaction", slog.String("error", err.Error()))
+		http.Error(w, `{"error": "Database not available"}`, http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback()
+	var userCount int
+	if err := tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM users`).Scan(&userCount); err == nil && userCount > 0 {
+		http.Error(w, `{"error": "Workspace already initialized"}`, http.StatusConflict)
+		return
+	}
+
 	// Workspace id == slug == slugify(WorkspaceName). This aligns the
 	// freshly-created workspace with the id-equals-slug convention
 	// every newer install (cyberlaw, hackernews, …) already uses, and
@@ -162,7 +171,7 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Create or update workspace record (language is on the workspace row).
-	_, err := db.ExecContext(r.Context(),
+	_, err = db.ExecContext(r.Context(),
 		`INSERT INTO workspaces (id, name, slug, owner_id, language, plan, status, created_at, updated_at)
 		 VALUES (?, ?, ?, '', ?, 'free', 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 		 ON CONFLICT(id) DO UPDATE SET name = excluded.name, language = excluded.language, updated_at = CURRENT_TIMESTAMP`,
@@ -170,6 +179,8 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		s.log.Error("Failed to create/update workspace", slog.String("error", err.Error()))
+		http.Error(w, `{"error": "setup failed: could not create the workspace"}`, http.StatusInternalServerError)
+		return
 	}
 
 	// Register first admin user via auth service
@@ -191,6 +202,8 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		s.log.Error("Failed to promote user to admin", slog.String("error", err.Error()))
+		http.Error(w, `{"error": "setup failed: could not promote the first user"}`, http.StatusInternalServerError)
+		return
 	}
 
 	// Get admin user ID for channel membership and DM

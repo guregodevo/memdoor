@@ -31,10 +31,20 @@ type AgentEvent struct {
 // EventListener is a function that receives agent events
 type EventListener func(event AgentEvent)
 
+// listenerReg pairs a listener with the id its unregister closure removes.
+// Function values cannot be compared in Go, so the old unregister (which
+// compared &loopVar == &listener) never matched and removed nothing: every
+// "unsubscribe" left a dead listener receiving events forever.
+type listenerReg struct {
+	id int
+	fn EventListener
+}
+
 // EventEmitter manages event listeners and emits events in order
 // Pattern: OpenClaw's event emitter with monotonic sequence numbers
 type EventEmitter struct {
-	listeners []EventListener
+	listeners []listenerReg
+	nextID    int
 	seqByRun  map[string]int
 	mu        sync.RWMutex
 	verbose   bool
@@ -43,7 +53,7 @@ type EventEmitter struct {
 // NewEventEmitter creates a new event emitter
 func NewEventEmitter(verbose bool) *EventEmitter {
 	return &EventEmitter{
-		listeners: make([]EventListener, 0),
+		listeners: make([]listenerReg, 0),
 		seqByRun:  make(map[string]int),
 		verbose:   verbose,
 	}
@@ -54,9 +64,10 @@ func NewEventEmitter(verbose bool) *EventEmitter {
 // Pattern: OpenClaw's onAgentEvent
 func (ee *EventEmitter) OnEvent(listener EventListener) func() {
 	ee.mu.Lock()
-	defer ee.mu.Unlock()
-
-	ee.listeners = append(ee.listeners, listener)
+	ee.nextID++
+	id := ee.nextID
+	ee.listeners = append(ee.listeners, listenerReg{id: id, fn: listener})
+	ee.mu.Unlock()
 
 	// Return unregister function
 	return func() {
@@ -64,8 +75,7 @@ func (ee *EventEmitter) OnEvent(listener EventListener) func() {
 		defer ee.mu.Unlock()
 
 		for i, l := range ee.listeners {
-			// Compare function pointers (this is a simple approach)
-			if &l == &listener {
+			if l.id == id {
 				ee.listeners = append(ee.listeners[:i], ee.listeners[i+1:]...)
 				break
 			}
@@ -94,7 +104,9 @@ func (ee *EventEmitter) EmitEvent(runID string, stream AgentEventStream, session
 
 	// Copy listeners to avoid holding the lock during callbacks.
 	listenersCopy := make([]EventListener, len(ee.listeners))
-	copy(listenersCopy, ee.listeners)
+	for i, l := range ee.listeners {
+		listenersCopy[i] = l.fn
+	}
 
 	ee.mu.Unlock()
 
