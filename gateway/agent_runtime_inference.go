@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"memdoor/gateway/compaction"
 	ctxmgmt "memdoor/gateway/context"
@@ -441,7 +442,9 @@ func (ar *AgentRuntime) runInference(ctx context.Context, conversation []llm.Mes
 
 	stopWaiting := ar.watchModelCall(runID, sessionID)
 	defer stopWaiting()
+	callStart := time.Now()
 	message, err := llmClient.Messages().New(ctx, params)
+	logModelCall(log, callStart, string(params.Model), message, err)
 
 	// THE SERVER'S COUNT IS THE COUNT. Our estimate is chars/4 and the
 	// serving tokenizer is not: French prose and JSON tool output came to
@@ -470,7 +473,9 @@ func (ar *AgentRuntime) runInference(ctx context.Context, conversation []llm.Mes
 			}
 			if fitted {
 				params.Messages = conversation
+				callStart = time.Now()
 				message, err = llmClient.Messages().New(ctx, params)
+				logModelCall(log, callStart, string(params.Model), message, err)
 			}
 		}
 	}
@@ -578,4 +583,22 @@ func flushReplyText(m *llm.Message) string {
 		return ""
 	}
 	return t
+}
+
+// logModelCall records one model call's wall time and token counts, so the
+// slot time a run holds on a box is in the log (metrics: SLOT HOURS). It is
+// the same for an attended turn and a background run; a failed call is logged
+// with its duration too, since the box was busy for it.
+func logModelCall(log *logs.EventLogger, start time.Time, model string, message *llm.Message, err error) {
+	attrs := []any{
+		slog.Int64("duration_ms", time.Since(start).Milliseconds()),
+		slog.String("model", model),
+		slog.Bool("ok", err == nil),
+	}
+	if message != nil {
+		attrs = append(attrs,
+			slog.Int64("input_tokens", message.Usage.InputTokens),
+			slog.Int64("output_tokens", message.Usage.OutputTokens))
+	}
+	log.Info("model call finished", attrs...)
 }
