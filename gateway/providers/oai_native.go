@@ -269,7 +269,7 @@ func (m *oaiMessages) New(ctx context.Context, params llm.MessageNewParams) (*ll
 			// A local model with no thinking mode refuses an effort it is sent:
 			// it is remembered as one that does not think, and the request is
 			// asked again without the field (reasoning.go).
-			if resp.StatusCode == http.StatusBadRequest && reqBody.ReasoningEffort != "" && strings.Contains(string(body), noThinkingRefusal) {
+			if resp.StatusCode == http.StatusBadRequest && reqBody.ReasoningEffort != "" && refusesThinking(body) {
 				markNoThinking(m.client.baseURL, model)
 				reqBody.ReasoningEffort = ""
 				if jsonData, err = json.Marshal(reqBody); err == nil {

@@ -124,8 +124,8 @@ the threshold is the file's, else the workspace's
 
 A task's `model:` is read the way /model reads its line (2026-10-25): the id, then
 an optional host preference (`price`, `throughput`, `latency`, `default`) and an
-optional `order host1,host2`, and an optional `thinking off|low|medium|high`, `max_tokens N` (the reply's limit for the task, sent as asked; a host that cannot take it refuses the call), `temperature T`, and on llm tasks a `system:` field beside `prompt:` (sent as the system message) (the
-step's reasoning effort; `off` sends OpenRouter's `reasoning.enabled=false`), for agent
+optional `order host1,host2`, `thinking off|none|minimal|low|medium|high`, `max_tokens N` (the reply's limit for the task, sent as asked; a host that cannot take it refuses the call), and `temperature T`. On llm tasks, `system:` beside `prompt:` sets the system message.
+`none` is an alias for `off`, which sends OpenRouter's `reasoning.enabled=false`. The `model:` options work for agent
 and llm tasks alike. The id may be left out: `model: thinking off` is the model that answers here (the run's `--model` when it has one), with thinking off (on a runtime connected with no key, Ollama's `reasoning_effort: none`). The LCB-100 bench needed all of it: Qwen3.8-27B answered at 885
 tokens a second on OpenRouter's throughput host (Cerebras) and at 44 on the cheapest
 (Darkbloom); with thinking on it ran past that host's 32K output cap on a planning

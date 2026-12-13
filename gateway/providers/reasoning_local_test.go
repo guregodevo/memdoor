@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"memdoor/pkg/llm"
 	sharedctx "memdoor/pkg/shared/context"
@@ -116,6 +117,7 @@ func TestANamedEffortIsDroppedForAModelWithNoThinkingMode(t *testing.T) {
 		effortToHost: true,
 	}
 	params := llm.MessageNewParams{MaxTokens: 8, Messages: []llm.MessageParam{llm.NewUserMessage(llm.NewTextBlock("hi"))}}
+	t.Cleanup(func() { noThinkingModels.Delete(thinkingModelKey{client.baseURL, client.model}) })
 	for i := 0; i < 2; i++ {
 		if _, err := client.Messages().New(effortAsk("high", true), params); err != nil {
 			t.Fatalf("call %d: %v", i, err)
@@ -130,6 +132,36 @@ func TestANamedEffortIsDroppedForAModelWithNoThinkingMode(t *testing.T) {
 	for _, b := range srv.bodies[1:] {
 		if strings.Contains(b, "reasoning_effort") {
 			t.Errorf("a model with no thinking mode was sent an effort after it refused one: %s", b)
+		}
+	}
+}
+
+// A remembered refusal expires: runtimes get updated and models pulled, so
+// a model that later gains a thinking mode is tried with an effort again
+// instead of never.
+func TestANoThinkingMarkExpires(t *testing.T) {
+	const base, model = "http://runtime-expiry.invalid/v1", "m"
+	key := thinkingModelKey{base, model}
+	t.Cleanup(func() { noThinkingModels.Delete(key) })
+
+	markNoThinking(base, model)
+	if !noThinking(base, model) {
+		t.Fatal("a just-marked model does not read as no-thinking")
+	}
+	noThinkingModels.Store(key, time.Now().Add(-time.Minute))
+	if noThinking(base, model) {
+		t.Fatal("an expired no-thinking mark still suppresses the effort")
+	}
+}
+
+func TestRefusesThinkingChecksTheErrorMessage(t *testing.T) {
+	for body, want := range map[string]bool{
+		`{"error":{"message":"m2 does not support thinking"}}`:        true,
+		`{"error":"m2 does not support thinking."}`:                   true,
+		`{"error":"bad request","input":"does not support thinking"}`: false,
+	} {
+		if got := refusesThinking([]byte(body)); got != want {
+			t.Errorf("refusesThinking(%s) = %v, want %v", body, got, want)
 		}
 	}
 }
