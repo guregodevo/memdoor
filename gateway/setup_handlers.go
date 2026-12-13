@@ -104,13 +104,6 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Check if already initialized (prevent re-setup)
-	var userCount int
-	if err := db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM users`).Scan(&userCount); err == nil && userCount > 0 {
-		http.Error(w, `{"error": "Workspace already initialized"}`, http.StatusConflict)
-		return
-	}
-
 	var req struct {
 		WorkspaceName string `json:"workspace_name"`
 		Language      string `json:"language"`
@@ -148,6 +141,23 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		req.Language = "en"
 	}
 
+	// Serialize concurrent first setups with a process lock held across the
+	// whole handler, and re-check "already initialized" under it: two
+	// loopback POSTs racing here could otherwise both pass the count check
+	// and each create a first account. A db transaction cannot do this —
+	// the factory caps the pool at one connection (SQLite), so a begun
+	// transaction would starve every later db.ExecContext (Register,
+	// promote) waiting for a connection that never frees: a deadlock, CI
+	// e2e setup timeout (2026-12-13).
+	s.setupMu.Lock()
+	defer s.setupMu.Unlock()
+
+	var userCount int
+	if err := db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM users`).Scan(&userCount); err == nil && userCount > 0 {
+		http.Error(w, `{"error": "Workspace already initialized"}`, http.StatusConflict)
+		return
+	}
+
 	// Workspace id == slug == slugify(WorkspaceName). This aligns the
 	// freshly-created workspace with the id-equals-slug convention
 	// every newer install (cyberlaw, hackernews, …) already uses, and
@@ -170,6 +180,8 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		s.log.Error("Failed to create/update workspace", slog.String("error", err.Error()))
+		http.Error(w, `{"error": "setup failed: could not create the workspace"}`, http.StatusInternalServerError)
+		return
 	}
 
 	// Register first admin user via auth service
@@ -191,6 +203,8 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		s.log.Error("Failed to promote user to admin", slog.String("error", err.Error()))
+		http.Error(w, `{"error": "setup failed: could not promote the first user"}`, http.StatusInternalServerError)
+		return
 	}
 
 	// Get admin user ID for channel membership and DM

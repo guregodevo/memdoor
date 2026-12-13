@@ -1,11 +1,13 @@
 package gateway
 
 import (
+	"io"
 	"memdoor/internal/testenv"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -50,5 +52,32 @@ func TestAConnectedProviderIsAModel(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "providers.json"), []byte(`{"providers":[{"id":"deepseek","api":"chat","base":"https://api.deepseek.com","key":"sk-test"}]}`), 0o600)
 	if got := s.BrainStatus().State; got != "ready" {
 		t.Fatalf("a connected chat provider is a model: %q", got)
+	}
+}
+
+// Every request body is capped at the gateway boundary: a handler decoding
+// JSON from r.Body must not be force-fed an arbitrarily large body
+// (ReadTimeout bounds time, not bytes).
+func TestRequestBodyIsCappedAtTheGatewayBoundary(t *testing.T) {
+	var readErr error
+	h := limitRequestBody(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, readErr = io.Copy(io.Discard, r.Body)
+	}))
+
+	// Over the cap: the read fails instead of delivering the whole body.
+	big := strings.NewReader(strings.Repeat("a", maxRequestBody+1))
+	req := httptest.NewRequest(http.MethodPost, "/api/x", big)
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	if readErr == nil {
+		t.Fatal("a body past maxRequestBody read without error; no cap in force")
+	}
+
+	// Under the cap: reads clean.
+	readErr = nil
+	small := strings.NewReader("hello")
+	req = httptest.NewRequest(http.MethodPost, "/api/x", small)
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	if readErr != nil {
+		t.Fatalf("a body under the cap failed to read: %v", readErr)
 	}
 }

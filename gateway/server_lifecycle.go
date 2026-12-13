@@ -715,7 +715,7 @@ func Start(ctx context.Context, host string, port int, apiKey string, verbose bo
 			return db.QueryRow(`SELECT 1 FROM workspaces WHERE slug = ?`, slug).Scan(&one) == nil
 		}
 	}
-	handler := workspaceMiddleware(addSecurityHeaders(http.DefaultServeMux), slugExists)
+	handler := workspaceMiddleware(limitRequestBody(addSecurityHeaders(http.DefaultServeMux)), slugExists)
 	srv := &http.Server{
 		Addr:         addr,
 		Handler:      handler,
@@ -1131,4 +1131,24 @@ func (r *workspaceLanguageResolver) GetLanguage(ctx context.Context) string {
 		).Scan(&lang)
 	}
 	return lang
+}
+
+// maxRequestBody caps every request body the gateway reads. Handlers decode
+// JSON straight from r.Body with no bound, so without this a client could
+// stream an arbitrarily large body (ReadTimeout bounds time, not bytes) and
+// force full buffering in memory. 32 MiB leaves room for the largest honest
+// payloads — file uploads are separately capped at 25 MiB inside their
+// handlers, avatar at 5 MiB — while still bounding memory. Handlers that
+// need a tighter cap (telemetry, share store) wrap again inside.
+const maxRequestBody = 32 << 20
+
+// limitRequestBody wraps next so every request body is capped at
+// maxRequestBody; past it the handler's decode fails and it answers 400.
+func limitRequestBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Body != nil {
+			r.Body = http.MaxBytesReader(w, r.Body, maxRequestBody)
+		}
+		next.ServeHTTP(w, r)
+	})
 }

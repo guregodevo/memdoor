@@ -83,11 +83,7 @@ func (s *Server) handleLogsQuery(w http.ResponseWriter, r *http.Request) {
 		qb = qb.Workspace(workspace)
 	}
 
-	if limitStr := r.URL.Query().Get("limit"); limitStr != "" {
-		if limit, err := strconv.Atoi(limitStr); err == nil {
-			qb = qb.Limit(limit)
-		}
-	}
+	qb = qb.Limit(logQueryLimit(r.URL.Query().Get("limit")))
 
 	result, err := storage.QueryEvents(r.Context(), qb.Build())
 	if err != nil {
@@ -181,9 +177,12 @@ func (s *Server) handleLogsErrors(w http.ResponseWriter, r *http.Request) {
 	}
 
 	limit := 20
-	if limitStr := r.URL.Query().Get("limit"); limitStr != "" {
-		if l, err := strconv.Atoi(limitStr); err == nil {
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		if l, err := strconv.Atoi(raw); err == nil && l > 0 {
 			limit = l
+			if limit > maxLogQueryLimit {
+				limit = maxLogQueryLimit
+			}
 		}
 	}
 
@@ -312,4 +311,26 @@ func parseLogDuration(s string) (time.Duration, error) {
 		return time.Duration(d) * 24 * time.Hour, nil
 	}
 	return time.ParseDuration(s)
+}
+
+// Log queries return at most maxLogQueryLimit events: without a cap (or
+// with limit<=0, which the storage layer reads as "no LIMIT") one request
+// could ask for the entire events table in a single response.
+const (
+	defaultLogQueryLimit = 100
+	maxLogQueryLimit     = 10000
+)
+
+// logQueryLimit parses ?limit= into a bounded count: the default when
+// unset, unparsable, or non-positive; the ceiling when huge.
+
+func logQueryLimit(raw string) int {
+	n, err := strconv.Atoi(raw)
+	if err != nil || n <= 0 {
+		return defaultLogQueryLimit
+	}
+	if n > maxLogQueryLimit {
+		return maxLogQueryLimit
+	}
+	return n
 }
