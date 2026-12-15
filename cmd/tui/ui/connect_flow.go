@@ -7,6 +7,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"memdoor/pkg/shared"
 )
 
 // /connect — a provider from inside the window (the maintainer, 2026-10-02: "i dont
@@ -33,7 +35,28 @@ const (
 	KindOpenRouterLogin = "openrouter-login"
 )
 
-var ConnectKinds = []ConnectKind{
+// ConnectKinds is the list /connect and `memdoor connect` show: the Memdoor
+// seat is on it only with MEMDOOR_SEAT=on.
+var ConnectKinds = connectKinds(shared.SeatOn())
+
+// seatKind is the Memdoor seat: hyperscalr's pool on memdoor.ai, an hs_ key.
+var seatKind = ConnectKind{shared.SeatID, shared.SeatName, "chat", shared.SeatDefaultBase, "a seat key (hs_...)", false, shared.SeatKeyVar, false}
+
+func connectKinds(seat bool) []ConnectKind {
+	if !seat {
+		return standardConnectKinds
+	}
+	out := make([]ConnectKind, 0, len(standardConnectKinds)+1)
+	for _, k := range standardConnectKinds {
+		out = append(out, k)
+		if k.ID == "local" {
+			out = append(out, seatKind)
+		}
+	}
+	return out
+}
+
+var standardConnectKinds = []ConnectKind{
 	// The order a newcomer reads it in (2026-11-11, the maintainer: "yes
 	// reorder"): no key needed first (two sign-ins, a runtime on this
 	// machine), then a vendor's key, then the gateways that resell many

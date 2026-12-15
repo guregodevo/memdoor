@@ -362,12 +362,21 @@ func builtInProviders() []Provider {
 		Provider{ID: OpenRouterID, Name: "OpenRouter", API: APIOpenRouter, Base: OpenRouterBase, Key: byokEnvKey(), KeySource: "env " + ByokKeyVar(), Context: byokCtxLen, BuiltIn: true},
 		Provider{ID: TypeSafeID, Name: "TypeSafe (Jev, decisions)", API: APIDecisions, Base: envOr("MEMDOOR_SYSTEMONE_URL", typesafeDefault), Key: typesafeKey(), KeySource: "env " + typesafeKeyVar(), BuiltIn: true},
 	)
+	if shared.SeatOn() {
+		out = append(out, seatProvider())
+	}
 	for i := range out {
 		if !out[i].Connected() {
 			out[i].KeySource = ""
 		}
 	}
 	return out
+}
+
+// seatProvider is the Memdoor seat (MEMDOOR_SEAT=on): hyperscalr's pool on
+// memdoor.ai, OpenAI-compatible. Its models are the ones its boxes serve.
+func seatProvider() Provider {
+	return Provider{ID: shared.SeatID, Name: shared.SeatName, API: APIChat, Base: strings.TrimRight(envOr(shared.SeatBaseVar, shared.SeatDefaultBase), "/"), Key: os.Getenv(shared.SeatKeyVar), KeySource: "env " + shared.SeatKeyVar, BuiltIn: true}
 }
 
 // FindProvider is a provider by id.
