@@ -2,6 +2,7 @@ package providers
 
 import (
 	"log/slog"
+	"memdoor/pkg/shared"
 	"net/http"
 	"net/url"
 	"os"
@@ -12,14 +13,25 @@ import (
 // RunDone tells the company AI gateway a run is over: POST <base>/run/done
 // ?run=<id>, the run also in X-Memdoor-Run as on each of its requests. A
 // gateway that places runs on boxes (boostr's pool) frees the run's place;
-// any other answer, a 404 included, changes nothing. Nothing is sent when no
-// company gateway is set, and the call never waits on the gateway.
+// any other answer, a 404 included, changes nothing. A connected Memdoor
+// seat (MEMDOOR_SEAT=on) is the same pool and is told too. Nothing is sent
+// when neither is set, and the call never waits on either.
 func RunDone(run string) {
-	base := strings.TrimRight(strings.TrimSpace(os.Getenv("AI_GATEWAY_BASE_URL")), "/")
-	if base == "" || run == "" {
+	if run == "" {
 		return
 	}
-	token := gatewayToken()
+	if base := strings.TrimRight(strings.TrimSpace(os.Getenv("AI_GATEWAY_BASE_URL")), "/"); base != "" {
+		sendRunDone(base, gatewayToken(), run)
+	}
+	if !shared.SeatOn() {
+		return
+	}
+	if seat, ok := FindProvider(shared.SeatID); ok && seat.Connected() {
+		sendRunDone(seat.Base, seat.Key, run)
+	}
+}
+
+func sendRunDone(base, token, run string) {
 	go func() {
 		if err := postRunDone(base, token, run); err != nil {
 			slog.Debug("run done not delivered", slog.String("run", run), slog.String("error", err.Error()))

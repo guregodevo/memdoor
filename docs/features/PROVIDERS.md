@@ -816,6 +816,28 @@ OpenRouter refused a bogus code ("HTTP 400: Invalid code"); a refused Codex
 key fell through to the sign-in offer; the window's sign-in started and Esc
 cancelled it. Not yet: one complete sign-in with a real new account.
 
+## A Memdoor seat (2026-12-15, off by default)
+
+A seat is a provider like any other: hyperscalr's pool on memdoor.ai, an
+OpenAI-compatible endpoint, and an `hs_` key.
+
+| Step | Command |
+|---|---|
+| Turn it on | `MEMDOOR_SEAT=on` where the gateway and the window start |
+| Connect | `/connect` → Memdoor seat, or `memdoor connect memdoor` (key in `MEMDOOR_SEAT_KEY`) |
+| Pick a model | `/model`: the models the pool's boxes serve |
+
+| Variable | Default |
+|---|---|
+| `MEMDOOR_SEAT` | off |
+| `MEMDOOR_SEAT_BASE_URL` | `https://memdoor.ai/router/v1` |
+| `MEMDOOR_SEAT_KEY` | none |
+
+Each request carries `X-Memdoor-Run`; the pool keeps a run on one box. The
+end of a run posts `<base>/run/done`, as for a company gateway. With the flag
+off the seat is not listed. A seat connected while the flag was on stays in
+`~/.memdoor/providers.json` and answers as a custom endpoint.
+
 ## Next
 
 - Attribution as a field (user, team from the sign-in identity) rather
