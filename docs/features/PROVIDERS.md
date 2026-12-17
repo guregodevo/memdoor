@@ -816,26 +816,28 @@ OpenRouter refused a bogus code ("HTTP 400: Invalid code"); a refused Codex
 key fell through to the sign-in offer; the window's sign-in started and Esc
 cancelled it. Not yet: one complete sign-in with a real new account.
 
-## A Memdoor seat (2026-12-15, off by default)
+## A Memdoor box (2026-12-15, off by default)
 
-A seat is a provider like any other: hyperscalr's pool on memdoor.ai, an
-OpenAI-compatible endpoint, and an `hs_` key.
+A box is a provider like any other: gpudoor's gateway on memdoor.ai, an
+OpenAI-compatible endpoint in front of GPU boxes, and an `hs_` key. It was
+called the Memdoor seat until 2026-12-17; the `MEMDOOR_SEAT` variables still
+work when the `MEMDOOR_BOX` ones are unset.
 
 | Step | Command |
 |---|---|
-| Turn it on | `MEMDOOR_SEAT=on` where the gateway and the window start |
-| Connect | `/connect` → Memdoor seat, or `memdoor connect memdoor` (key in `MEMDOOR_SEAT_KEY`) |
-| Pick a model | `/model`: the models the pool's boxes serve |
+| Turn it on | `MEMDOOR_BOX=on` where the gateway and the window start |
+| Connect | `/connect` → Memdoor box, or `memdoor connect memdoor` (key in `MEMDOOR_BOX_KEY`) |
+| Pick a model | `/model`: the models the boxes serve |
 
-| Variable | Default |
-|---|---|
-| `MEMDOOR_SEAT` | off |
-| `MEMDOOR_SEAT_BASE_URL` | `https://memdoor.ai/router/v1` |
-| `MEMDOOR_SEAT_KEY` | none |
+| Variable | Default | Before 2026-12-17 |
+|---|---|---|
+| `MEMDOOR_BOX` | off | `MEMDOOR_SEAT` |
+| `MEMDOOR_BOX_BASE_URL` | `https://memdoor.ai/router/v1` | `MEMDOOR_SEAT_BASE_URL` |
+| `MEMDOOR_BOX_KEY` | none | `MEMDOOR_SEAT_KEY` |
 
-Each request carries `X-Memdoor-Run`; the pool keeps a run on one box. The
+Each request carries `X-Memdoor-Run`; the gateway keeps a run on one box. The
 end of a run posts `<base>/run/done`, as for a company gateway. With the flag
-off the seat is not listed. A seat connected while the flag was on stays in
+off the box is not listed. A box connected while the flag was on stays in
 `~/.memdoor/providers.json` and answers as a custom endpoint.
 
 ## Next
