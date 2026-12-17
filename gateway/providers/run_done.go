@@ -12,9 +12,9 @@ import (
 
 // RunDone tells the company AI gateway a run is over: POST <base>/run/done
 // ?run=<id>, the run also in X-Memdoor-Run as on each of its requests. A
-// gateway that places runs on boxes (boostr's pool) frees the run's place;
+// gateway that places runs on boxes (gpudoor's pool) frees the run's place;
 // any other answer, a 404 included, changes nothing. A connected Memdoor
-// seat (MEMDOOR_SEAT=on) is the same pool and is told too. Nothing is sent
+// box (MEMDOOR_BOX=on) is the same pool and is told too. Nothing is sent
 // when neither is set, and the call never waits on either.
 func RunDone(run string) {
 	if run == "" {
@@ -23,11 +23,11 @@ func RunDone(run string) {
 	if base := strings.TrimRight(strings.TrimSpace(os.Getenv("AI_GATEWAY_BASE_URL")), "/"); base != "" {
 		sendRunDone(base, gatewayToken(), run)
 	}
-	if !shared.SeatOn() {
+	if !shared.BoxOn() {
 		return
 	}
-	if seat, ok := FindProvider(shared.SeatID); ok && seat.Connected() {
-		sendRunDone(seat.Base, seat.Key, run)
+	if box, ok := FindProvider(shared.BoxID); ok && box.Connected() {
+		sendRunDone(box.Base, box.Key, run)
 	}
 }
 

@@ -36,21 +36,21 @@ const (
 )
 
 // ConnectKinds is the list /connect and `memdoor connect` show: the Memdoor
-// seat is on it only with MEMDOOR_SEAT=on.
-var ConnectKinds = connectKinds(shared.SeatOn())
+// box is on it only with MEMDOOR_BOX=on.
+var ConnectKinds = connectKinds(shared.BoxOn())
 
-// seatKind is the Memdoor seat: hyperscalr's pool on memdoor.ai, an hs_ key.
-var seatKind = ConnectKind{shared.SeatID, shared.SeatName, "chat", shared.SeatDefaultBase, "a seat key (hs_...)", false, shared.SeatKeyVar, false}
+// boxKind is the Memdoor box: gpudoor's gateway on memdoor.ai, an hs_ key.
+var boxKind = ConnectKind{shared.BoxID, shared.BoxName, "chat", shared.BoxDefaultBase, "a box key (hs_...)", false, shared.BoxKeyVar, false}
 
-func connectKinds(seat bool) []ConnectKind {
-	if !seat {
+func connectKinds(box bool) []ConnectKind {
+	if !box {
 		return standardConnectKinds
 	}
 	out := make([]ConnectKind, 0, len(standardConnectKinds)+1)
 	for _, k := range standardConnectKinds {
 		out = append(out, k)
 		if k.ID == "local" {
-			out = append(out, seatKind)
+			out = append(out, boxKind)
 		}
 	}
 	return out

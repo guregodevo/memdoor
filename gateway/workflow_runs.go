@@ -273,7 +273,7 @@ func (r *workflowRun) taskSession(task string) string {
 }
 
 // runKey names the whole run, every step of it: a company gateway gets it in
-// X-Memdoor-Run, and a run's requests stay on one box behind boostr's pool.
+// X-Memdoor-Run, and a run's requests stay on one box behind gpudoor's pool.
 func (r *workflowRun) runKey() string {
 	return workflowSessionPrefix + r.Workflow + ":" + r.sessionRun()
 }
