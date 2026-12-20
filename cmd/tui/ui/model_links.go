@@ -18,7 +18,7 @@ import (
 // linkTargets finds http(s) URLs and filesystem paths. A path starts with "~/"
 // or "/" and — for "/" — carries at least one more slash, so a slash command
 // ("/model", "/exit") stays plain text.
-var linkTargets = regexp.MustCompile(`(https?://[^\s<>"')\]]+)|((?:~|/)[\w.\-+@%/]+)`)
+var linkTargets = regexp.MustCompile(`(https?://[^\s\x00-\x1f\x7f<>"')\]]+)|((?:~|/)[\w.\-+@%/]+)`)
 
 // bareFiles finds a file name the model wrote without a directory —
 // "REVIEW.md", "notes.txt", "out.json" — when it is not
