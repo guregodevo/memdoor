@@ -23,6 +23,8 @@ func TestLinkifyLine(t *testing.T) {
 		"(in /tmp/x/y.png)":               "(in " + linked("file:///tmp/x/y.png", "/tmp/x/y.png") + ")",
 		// Styled text: the escape before the path is not part of it.
 		"\x1b[1m/a/b/c.go\x1b[0m": "\x1b[1m" + linked("file:///a/b/c.go", "/a/b/c.go") + "\x1b[0m",
+		// Terminal styling must not become part of the URL's target.
+		"\x1b[1mhttps://memdoor.ai/docs\x1b[0m": "\x1b[1m" + linked("https://memdoor.ai/docs", "https://memdoor.ai/docs") + "\x1b[0m",
 		// Left alone.
 		"run /model to see it": "run /model to see it",
 		"a/b relative":         "a/b relative",
