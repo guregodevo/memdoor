@@ -222,7 +222,13 @@ func (m Model) renderMessage(msg Message) string {
 				// Tool frames are EXPANDABLE (ctrl+o) — an 8-line cap hides exactly
 				// what the babysitting user needs (a question's context, the todo
 				// honesty note, a long build error).
-				output.WriteString(resultBlock(m.formatToolOutput(msg.ToolName, msg.ToolOutput), 8, m.expandTools))
+				body := m.formatToolOutput(msg.ToolName, msg.ToolOutput)
+				if quietShell(msg) {
+					// Only drawn expanded (ctrl+o): what a done command
+					// printed is secondary text (shell_run.go).
+					body = dimLines(body)
+				}
+				output.WriteString(resultBlock(body, 8, m.expandTools))
 			}
 		}
 
