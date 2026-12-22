@@ -511,6 +511,7 @@ func Start(ctx context.Context, host string, port int, apiKey string, verbose bo
 	http.Handle("/api/sessions/fresh", addCORS(authMiddleware.Handler(http.HandlerFunc(server.handleSessionFresh))))          // /fresh and /clear: wipe an agent's memory of a conversation (session_fresh.go)
 	http.Handle("/api/sessions/compact", addCORS(authMiddleware.Handler(http.HandlerFunc(server.handleSessionCompact))))      // /compact: summarize the conversation now (session_compact.go)
 	http.Handle("/api/sessions/handoff", addCORS(authMiddleware.Handler(http.HandlerFunc(server.handleSessionHandoff))))      // /handoff: summarize, then start over from it (session_compact.go)
+	http.Handle("/api/sessions/btw", addCORS(authMiddleware.Handler(http.HandlerFunc(server.handleSessionSideAnswer))))       // /btw: a side question about the conversation, nothing saved (session_compact.go)
 	http.Handle("/api/decisions/evaluate", addCORS(authMiddleware.Handler(http.HandlerFunc(server.handleDecisionsEvaluate)))) // Workspace decision model (OpenClaw shape): ok answers or unavailable+reason
 	http.Handle("/api/llm/burst", addCORS(authMiddleware.Handler(http.HandlerFunc(server.handleLLMBurst))))                   // GET: the brain status and which model answers (footer, gate, account status)
 	http.Handle("/api/admin/users/", addCORS(authMiddleware.Handler(http.HandlerFunc(server.handleUpdateUserRole))))          // Update user role (admin only)

@@ -38,6 +38,7 @@ type Ops struct {
 	Fresh          func(agent string) error                         // /fresh, /clear: wipe the agent's memory of this conversation
 	Compact        func(agent, focus string) (string, error)        // /compact [focus]: summarize the conversation now
 	Handoff        func(agent string) (string, error)               // /handoff [request]: summarize, then start over from it
+	SideAnswer     func(agent, question string) (string, error)     // /btw <question>: answered beside the turn, nothing saved
 	Route          func(arg string) (string, error)                 // /model (typed forms)
 	ModelCatalog   func(q, provider string) ([]CatalogModel, error) // /model-search: the catalogue (by model name; provider narrows to one host)
 	ModelHosts     func(id string) ([]ModelHost, error)             // a model's hosts
@@ -152,6 +153,7 @@ func NewPage(cfg PageConfig) Model {
 		fresh:          cfg.Ops.Fresh,
 		compact:        cfg.Ops.Compact,
 		handoff:        cfg.Ops.Handoff,
+		sideAnswer:     cfg.Ops.SideAnswer,
 		route:          cfg.Ops.Route,
 		modelCatalog:   cfg.Ops.ModelCatalog,
 		modelHosts:     cfg.Ops.ModelHosts,

@@ -47,6 +47,7 @@ type Model struct {
 	fresh              func(agent string) error                         // /fresh, /clear — wipe the agent's memory of this conversation
 	compact            func(agent, focus string) (string, error)        // /compact [focus] — summarize the conversation now
 	handoff            func(agent string) (string, error)               // /handoff [request] — summarize, then start over from it
+	sideAnswer         func(agent, question string) (string, error)     // /btw <question> — answered beside the turn, nothing saved
 	route              func(arg string) (string, error)                 // /model — the ladder, a pin, or auto
 	modelCatalog       func(q, provider string) ([]CatalogModel, error) // /model-search — the catalogue (route_picker.go)
 	modelProviders     func() ([]ProviderSummary, error)                // a bare /model-search: providers and counts
@@ -297,6 +298,7 @@ func loadSlashCommands(agent string) []string {
 		"/context",       // the window: system prompt, tools, conversation, when it compacts
 		"/compact",       // summarize the conversation now
 		"/handoff",       // summarize, then start over from the summary
+		"/btw",           // a side question, answered while a turn runs, not kept in the conversation
 		"/agents",        // the gateway's agents
 		"/copy",          // copy the last interaction to the clipboard
 		"/clear",         // wipe the agent's memory of this conversation
