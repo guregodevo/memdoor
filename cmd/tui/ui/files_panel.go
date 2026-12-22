@@ -330,6 +330,9 @@ func (m *Model) updateFilesPanel(msg tea.Msg) (handled bool, cmd tea.Cmd) {
 		parts := strings.Fields(editor)
 		full := filepath.Join(p.root, filepath.FromSlash(p.matches[p.index].path))
 		c := exec.Command(parts[0], append(parts[1:], full)...)
+		// The window's stderr is a file while it draws (tui_stderr_darwin.go);
+		// the editor's goes to the terminal, as its stdout does.
+		c.Stderr = os.Stdout
 		return true, tea.ExecProcess(c, func(err error) tea.Msg { return filesEditorDoneMsg{err: err} })
 	case tea.KeyBackspace:
 		if r := []rune(p.query); len(r) > 0 {
