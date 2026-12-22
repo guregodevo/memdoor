@@ -144,3 +144,45 @@ func TestASummaryIsWrittenByTheCheapestRung(t *testing.T) {
 		t.Fatalf("the cheapest rung writes it: %.60s", (*asked)[0])
 	}
 }
+
+// /btw: the model answers a question about the conversation as last saved,
+// and the conversation holds neither the question nor the answer after.
+func TestASideQuestionIsAnsweredAndNothingIsSaved(t *testing.T) {
+	ar, sp, key := summaryRuntime(t)
+	asked := fakeOpenRouter(t, "It is on engine_batch.go.")
+	if err := sp.SaveMessages(key, longConversation(4)); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := sp.LoadRecentMessages(key, wholeTranscript)
+
+	answer, err := ar.SideAnswer(t.Context(), key, "coder", "which file is it on?")
+	if err != nil || answer != "It is on engine_batch.go." {
+		t.Fatalf("%q %v", answer, err)
+	}
+	if len(*asked) != 1 || !strings.Contains((*asked)[0], "which file is it on?") || !strings.Contains((*asked)[0], "PERSON: q3") {
+		t.Fatalf("the model is asked the question after the conversation: %.200s", (*asked)[0])
+	}
+	if !strings.HasPrefix((*asked)[0], "model=z-ai/glm-5.3-flash ") {
+		t.Fatalf("the first rung answers: %.60s", (*asked)[0])
+	}
+	after, _ := sp.LoadRecentMessages(key, wholeTranscript)
+	if texts(after) != texts(before) {
+		t.Fatalf("the conversation changed:\n%s\n%s", texts(before), texts(after))
+	}
+}
+
+// A conversation with nothing in it yet still gets an answer.
+func TestASideQuestionBeforeTheFirstTurn(t *testing.T) {
+	ar, sp, key := summaryRuntime(t)
+	asked := fakeOpenRouter(t, "The conversation does not say.")
+	answer, err := ar.SideAnswer(t.Context(), key, "coder", "what is the plan?")
+	if err != nil || answer == "" || len(*asked) != 1 {
+		t.Fatalf("%q %v asked %d", answer, err, len(*asked))
+	}
+	if !strings.Contains((*asked)[0], "no messages yet") {
+		t.Fatalf("the model is told the conversation is empty: %.200s", (*asked)[0])
+	}
+	if saved, _ := sp.LoadRecentMessages(key, wholeTranscript); len(saved) != 0 {
+		t.Fatalf("nothing is saved: %s", texts(saved))
+	}
+}

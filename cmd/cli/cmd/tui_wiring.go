@@ -133,6 +133,19 @@ func (w *tuiWiring) baseConfig(agent, chID, chName string, page int) ui.PageConf
 				}
 				return r.Handoff, nil
 			},
+			// /btw: the gateway answers from the conversation and saves
+			// nothing (gateway/session_compact.go).
+			SideAnswer: func(agent, question string) (string, error) {
+				var r struct {
+					Answer string `json:"answer"`
+				}
+				if err := c.PostJSON("/api/sessions/btw", map[string]interface{}{
+					"workspace": wsID, "channel_id": chID, "agent": agent, "question": question,
+				}, &r); err != nil {
+					return "", err
+				}
+				return r.Answer, nil
+			},
 			Compact: func(agent, focus string) (string, error) {
 				var r compactReply
 				if err := c.PostJSON("/api/sessions/compact", map[string]interface{}{
