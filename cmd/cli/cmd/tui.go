@@ -234,10 +234,17 @@ func runTUI(opts tuiOptions) error {
 		// Run() starts, so a direct p.Send here deadlocks before the first render.
 		go p.Send(ui.SetProgramMsg{Program: p})
 
+		// Nothing but the renderer writes to the terminal while it draws
+		// (tui_stderr_darwin.go, issue #450).
+		stderrBack := stderrOffTheScreen()
 		final, err := p.Run()
+		stderrBack()
 		ui.CmuxClear() // no "Running" left beside the workspace after quitting mid-turn
 		ui.ProgramStatusClear()
 		if err != nil {
+			if kept := windowStderrLog(); kept != "" {
+				return fmt.Errorf("TUI error: %w (what it wrote to stderr is in %s)", err, kept)
+			}
 			return fmt.Errorf("TUI error: %w", err)
 		}
 		if a, ok := final.(ui.App); ok && a.RestartAfterUpdate() {
