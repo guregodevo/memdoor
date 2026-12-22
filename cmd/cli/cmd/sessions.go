@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"memdoor/pkg/shared"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -34,6 +35,17 @@ func shortSessionKey(key string) string {
 		return parts[1] + " · channel " + id
 	}
 	return key
+}
+
+// sessionKeyListedAs returns the key among keys that `sessions list` prints as
+// listed (shortSessionKey), or listed itself when none does.
+func sessionKeyListedAs(listed string, keys []string) string {
+	for _, key := range keys {
+		if shortSessionKey(key) == listed {
+			return key
+		}
+	}
+	return listed
 }
 
 var sessionsListCmd = &cobra.Command{
@@ -87,8 +99,26 @@ var sessionsGetCmd = &cobra.Command{
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c := NewClient()
+		key := args[0]
+		// `sessions list` prints a conversation's key in its short form; that
+		// form is what a person copies, so it is looked up in the same list.
+		if strings.Contains(key, " ") {
+			var listed struct {
+				Sessions []struct {
+					SessionKey string `json:"session_key"`
+				} `json:"sessions"`
+			}
+			if err := c.GetJSON("/sessions", &listed); err != nil {
+				return err
+			}
+			keys := make([]string, 0, len(listed.Sessions))
+			for _, s := range listed.Sessions {
+				keys = append(keys, s.SessionKey)
+			}
+			key = sessionKeyListedAs(key, keys)
+		}
 		var session map[string]interface{}
-		if err := c.GetJSON("/sessions/detail?id="+args[0], &session); err != nil {
+		if err := c.GetJSON("/sessions/detail?id="+url.QueryEscape(key), &session); err != nil {
 			return err
 		}
 

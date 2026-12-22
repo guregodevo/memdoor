@@ -156,3 +156,20 @@ func TestFindSessionByID(t *testing.T) {
 		t.Fatalf("shortID = %q", got)
 	}
 }
+
+func TestSessionKeyListedAs(t *testing.T) {
+	keys := []string{
+		"agent:coder:subagent:run-9e73407b",
+		"workspace:hackernews:channel:8488c86b-5f13-48de-a4e9-233c11d561e9",
+	}
+	cases := map[string]string{
+		"hackernews · channel 8488c86b": "workspace:hackernews:channel:8488c86b-5f13-48de-a4e9-233c11d561e9",
+		"hackernews · channel 00000000": "hackernews · channel 00000000",
+		"a b":                           "a b",
+	}
+	for listed, want := range cases {
+		if got := sessionKeyListedAs(listed, keys); got != want {
+			t.Errorf("sessionKeyListedAs(%q) = %q, want %q", listed, got, want)
+		}
+	}
+}
