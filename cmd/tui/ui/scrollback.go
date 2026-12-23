@@ -80,12 +80,12 @@ func (m Model) settledCount() int {
 			break
 		}
 		// The held call becomes part of a run's line when something follows.
-		if !m.expandTools && m.shellHeld(i) {
+		if !m.expandTools && m.runHeld(i) {
 			break
 		}
-		// A run of shell calls that can still grow is one line whose count
+		// A run of quiet calls that can still grow is one line whose count
 		// is not final (shell_run.go).
-		if start, n := m.shellRun(i); n > 0 && !m.expandTools && m.shellRunOpen(start, n) {
+		if start, n := m.quietRun(i); n > 0 && !m.expandTools && m.quietRunOpen(start, n) {
 			break
 		}
 		final = i + 1

@@ -146,3 +146,83 @@ func TestTheNewestCallOfARunningTurnIsShown(t *testing.T) {
 		t.Fatalf("after the turn, both calls are one line:\n%s", got)
 	}
 }
+
+func looked(tool, input, out string) Message {
+	msg := ranTool(tool, out)
+	msg.ToolInput = input
+	return msg
+}
+
+// Consecutive reads and searches that finished are one line: each file
+// counted once, searches counted by call.
+func TestFinishedReadsAndSearchesAreOneLine(t *testing.T) {
+	m := scrollbackModel(t)
+	m.messages = []Message{
+		say("before"),
+		looked("read_file", `{"path":"a.go"}`, "body-a"),
+		looked("read_file", `{"path":"a.go","offset":200}`, "body-a2"),
+		looked("Read", `{"file_path":"b.go"}`, "body-b"),
+		looked("grep", `{"pattern":"func main"}`, "hit-one"),
+		looked("ls", `{"path":"cmd"}`, "entry"),
+		say("after"),
+	}
+	got := stripANSI(m.renderMessages())
+	if strings.Count(got, "Read 2 files, listed 1 directory, searched 1 pattern") != 1 {
+		t.Fatalf("five calls in a row are one line:\n%s", got)
+	}
+	for _, out := range []string{"body-a", "hit-one", "entry", "Read(", "grep("} {
+		if strings.Contains(got, out) {
+			t.Errorf("%q is drawn for a finished call:\n%s", out, got)
+		}
+	}
+
+	m.expandTools = true
+	got = stripANSI(m.renderMessages())
+	if strings.Contains(got, "Read 2 files") || !strings.Contains(got, "hit-one") || strings.Count(got, "Read(") != 3 {
+		t.Fatalf("expanded, each call is its own frame:\n%s", got)
+	}
+}
+
+// A shell call between reads ends their run; a failed read, a fetch and a
+// judged read keep their frames.
+func TestWhatEndsARunOfReads(t *testing.T) {
+	m := scrollbackModel(t)
+	m.messages = []Message{
+		looked("read_file", `{"path":"a.go"}`, "body-a"),
+		ranTool("bash", "out"),
+		looked("grep", `{"pattern":"x"}`, "hit"),
+		{Role: "tool_call", ToolName: "read_file", ToolInput: `{"path":"gone.go"}`, ToolError: "no such file"},
+		looked("fetch", `{"url":"https://example.com"}`, "page"),
+		looked("jread", `{"path":"c.go"}`, "kept 1 of 3 hunks"),
+	}
+	got := stripANSI(m.renderMessages())
+	for _, want := range []string{"Read 1 file", "Ran 1 shell command", "Searched 1 pattern", "no such file", "fetch(", "jread("} {
+		if strings.Count(got, want) < 1 {
+			t.Errorf("missing %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "Read 1 files") {
+		t.Errorf("one file is not plural:\n%s", got)
+	}
+}
+
+// The newest read of a running turn keeps its frame until something follows.
+func TestTheNewestReadOfARunningTurnIsShown(t *testing.T) {
+	m := scrollbackModel(t)
+	m.messages = []Message{
+		looked("read_file", `{"path":"a.go"}`, "body-a"),
+		looked("read_file", `{"path":"b.go"}`, "body-b"),
+	}
+	m.turnRunning = true
+	got := stripANSI(m.renderMessages())
+	if !strings.Contains(got, "Read 1 file") || !strings.Contains(got, "Read(b.go)") {
+		t.Fatalf("the first read is a line and the newest keeps its frame:\n%s", got)
+	}
+	if _, through := m.nextFlush(); through > 0 {
+		t.Fatalf("flushed through %d: the shown read will join the run at 0", through)
+	}
+	m.turnRunning = false
+	if got = stripANSI(m.renderMessages()); strings.Count(got, "Read 2 files") != 1 {
+		t.Fatalf("after the turn, both reads are one line:\n%s", got)
+	}
+}
