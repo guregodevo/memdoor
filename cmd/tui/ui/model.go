@@ -137,6 +137,7 @@ type Model struct {
 	fileListAt        time.Time                    // when fileList was read
 	mentionStart      int                          // where the @ being completed sits in the input
 	expandTools       bool                         // ctrl+o: show tool frames untruncated
+	passedOver        map[string]bool              // hints offered and not taken: not offered again (suggest.go)
 	editing           bool                         // the files panel's editor has the terminal
 	autocompleteIndex int                          // Selected autocomplete index
 	filteredCommands  []string                     // Filtered commands for autocomplete

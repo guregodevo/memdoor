@@ -255,15 +255,22 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	// TAB SENDS THE SUGGESTION. The grey text in the empty box is the next
-	// thing a person would ask for (suggest.go); Tab puts it in the box and
-	// takes the exact path Enter takes, gate and all.
+	// TAB TAKES THE SUGGESTION. The grey text in the empty box is the next
+	// thing a person would ask for (suggest.go); Tab puts it in the box, to
+	// send with Enter or to change first (#471). It used to send at once.
 	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyTab && !m.showAutocomplete && m.pendingQuestion == nil {
 		if s := m.suggestion(); s != "" {
 			m.input.SetValue(s)
-			return m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			m.input.CursorEnd()
 		}
 		return m, nil // a bare Tab never types a tab into a sentence
+	}
+	// Enter with something in the box: what was offered and not sent is not
+	// offered again (suggest.go).
+	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyEnter && !k.Alt && m.pendingQuestion == nil {
+		if sent := strings.TrimSpace(m.input.Value()); sent != "" && !m.busy() {
+			m.passOver(sent)
+		}
 	}
 
 	// Don't feed Enter to the textarea: the input is single-line and Enter is the
