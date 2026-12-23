@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"encoding/json"
 	"memdoor/internal/testenv"
 	"net/http"
 	"net/http/httptest"
@@ -59,5 +60,59 @@ func TestOwnWorkspace(t *testing.T) {
 	t.Setenv(envWorkspaceVar, "typed")
 	if got := ownWorkspace(NewClient(), "typed"); got != "typed" {
 		t.Fatalf("$%s was overridden: %q", envWorkspaceVar, got)
+	}
+}
+
+// An install whose config.json still names a workspace the account does not
+// own has that pin rewritten in place: `memdoor workspace use` writes
+// ./.memdoor/workspace and never the config default, so its advice left the
+// pin alone and the line came back from every directory.
+func TestOwnWorkspaceRealignsTheInstallDefault(t *testing.T) {
+	home := t.TempDir()
+	testenv.SetHome(t, home)
+	t.Setenv(envWorkspaceVar, "")
+	project := filepath.Join(home, "project")
+	if err := os.MkdirAll(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(project)
+
+	cfgPath := filepath.Join(home, ".memdoor", "config.json")
+	if err := os.MkdirAll(filepath.Dir(cfgPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgPath, []byte(`{"workspace_id":"stale","agents":{"defaults":{"workspace":"/keep/me"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	gw := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/auth/whoami" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"user":{"email":"a@b","workspace_id":"uuid-1"},"workspace_slug":"mine"}`))
+	}))
+	defer gw.Close()
+	saved, savedSlug := gatewayAddr, workspaceSlug
+	t.Cleanup(func() { gatewayAddr, workspaceSlug = saved, savedSlug })
+	gatewayAddr = gw.URL
+
+	if got := ownWorkspace(NewClient(), "stale"); got != "mine" {
+		t.Fatalf("config pin: got %q, want the account's own", got)
+	}
+	raw, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		t.Fatalf("config is not valid JSON after the rewrite: %v", err)
+	}
+	if cfg["workspace_id"] != "mine" {
+		t.Errorf("config workspace_id = %v, want the account's slug", cfg["workspace_id"])
+	}
+	defaults, _ := cfg["agents"].(map[string]any)["defaults"].(map[string]any)
+	if defaults == nil || defaults["workspace"] != "/keep/me" {
+		t.Errorf("other config values were lost: %v", cfg)
 	}
 }

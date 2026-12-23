@@ -89,6 +89,12 @@ An account has one workspace, and the gateway closes a window's socket on any ot
 Workspace "hackernews" (file /Users/you/work/.memdoor/workspace) is not you@example.com's: opening theirs, "memdoor". `memdoor workspace use memdoor` updates the pin.
 ```
 
+A pin from step 4 (`~/.memdoor/config.json`) is the machine's, not a project's, and `memdoor workspace use` writes step 3's file. So the CLI rewrites `workspace_id` in place and the line says so:
+
+```
+Workspace "memdoor" (config /Users/you/.memdoor/config.json) is not you@example.com's: opening theirs, "verifywiki", and /Users/you/.memdoor/config.json now names it.
+```
+
 A slug you typed (`-w`, `$MEMDOOR_WORKSPACE`) or a resumed conversation's recorded workspace is kept. If the gateway refuses it, the window says why and what to type, once, and does not reconnect.
 
 When verbose mode is on (`-v`) and the slug came from anywhere other than `-w`, the CLI prints one stderr line at startup so debugging "wait, which workspace am I in?" is one flag away:

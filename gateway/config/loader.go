@@ -379,3 +379,45 @@ func resolveSecretRefs(config *Config) error {
 
 	return nil
 }
+
+// SetWorkspaceID writes slug into path's workspace_id, leaving every other
+// value in the file alone. It parses the file as it sits on disk, not through
+// LoadConfigFromFile: loading resolves keychain secret references and env
+// vars, so saving that copy back would write the resolved secrets into the
+// file.
+func SetWorkspaceID(path, slug string) error {
+	expanded := ExpandUserPath(path)
+	raw, err := os.ReadFile(expanded)
+	if err != nil {
+		return fmt.Errorf("failed to read config file %s: %w", expanded, err)
+	}
+
+	doc := map[string]interface{}{}
+	var out []byte
+	switch strings.ToLower(filepath.Ext(expanded)) {
+	case ".yaml", ".yml":
+		if err := yaml.Unmarshal(raw, &doc); err != nil {
+			return fmt.Errorf("failed to parse YAML config file %s: %w", expanded, err)
+		}
+		doc["workspace_id"] = slug
+		if out, err = yaml.Marshal(doc); err != nil {
+			return fmt.Errorf("failed to marshal config to YAML: %w", err)
+		}
+	default:
+		if err := json5.Unmarshal(raw, &doc); err != nil {
+			if jsonErr := json.Unmarshal(raw, &doc); jsonErr != nil {
+				return fmt.Errorf("failed to parse JSON5/JSON config file %s: %w (also tried JSON: %v)", expanded, err, jsonErr)
+			}
+		}
+		doc["workspace_id"] = slug
+		if out, err = json.MarshalIndent(doc, "", "  "); err != nil {
+			return fmt.Errorf("failed to marshal config to JSON: %w", err)
+		}
+		out = append(out, '\n')
+	}
+
+	if err := os.WriteFile(expanded, out, 0600); err != nil {
+		return fmt.Errorf("failed to write config file %s: %w", expanded, err)
+	}
+	return nil
+}
