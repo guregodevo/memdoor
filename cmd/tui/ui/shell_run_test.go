@@ -109,3 +109,40 @@ func TestARunDoesNotReachIntoScrollback(t *testing.T) {
 		t.Fatalf("the two calls still live are one line:\n%s", got)
 	}
 }
+
+// The newest call of a running turn keeps its command and its output on
+// screen until something follows it or the turn ends.
+func TestTheNewestCallOfARunningTurnIsShown(t *testing.T) {
+	m := scrollbackModel(t)
+	m.messages = []Message{
+		say("before"),
+		ranTool("bash", "out-one"),
+		ranTool("bash", "out-two"),
+	}
+	m.turnRunning = true
+	got := stripANSI(m.renderMessages())
+	if !strings.Contains(got, "Ran 1 shell command") || !strings.Contains(got, "Bash(") || !strings.Contains(got, "out-two") {
+		t.Fatalf("the first call is a line and the newest keeps its frame:\n%s", got)
+	}
+	if strings.Contains(got, "out-one") {
+		t.Fatalf("the earlier call's output is drawn:\n%s", got)
+	}
+	if _, through := m.nextFlush(); through > 1 {
+		t.Fatalf("flushed through %d: the shown call will join the run at 1", through)
+	}
+
+	// Prose follows: the call joins the run.
+	m.messages = append(m.messages, say("next"))
+	got = stripANSI(m.renderMessages())
+	if strings.Count(got, "Ran 2 shell commands") != 1 || strings.Contains(got, "out-two") {
+		t.Fatalf("followed by prose, both calls are one line:\n%s", got)
+	}
+
+	// The turn ends on a call: it is a line too.
+	m.messages = m.messages[:3]
+	m.turnRunning = false
+	got = stripANSI(m.renderMessages())
+	if strings.Count(got, "Ran 2 shell commands") != 1 || strings.Contains(got, "Bash(") {
+		t.Fatalf("after the turn, both calls are one line:\n%s", got)
+	}
+}
