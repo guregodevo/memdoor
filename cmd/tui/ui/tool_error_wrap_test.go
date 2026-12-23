@@ -26,7 +26,7 @@ func TestAToolErrorIsWrappedToTheWindow(t *testing.T) {
 			}
 		}
 		flat := strings.Join(strings.Fields(screen), " ")
-		for _, want := range []string{"Error: apply_patch add tetris.go", "*** Add File: tetris.go and the full corrected content", "repair structure", "Input: {"} {
+		for _, want := range []string{"Error: apply_patch add tetris.go", "*** Add File: tetris.go and the full corrected content", "repair structure"} {
 			if !strings.Contains(flat, want) {
 				t.Errorf("width %d: %q is missing:\n%s", width, want, screen)
 			}

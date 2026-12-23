@@ -950,8 +950,7 @@ func (ar *AgentRuntime) processMessage(ctx context.Context, userMessage string, 
 				if retry {
 					if !continueAllowed(doneRounds, turnTokens-doneFrom, turnBudget) {
 						log.Warn("Turn still unfinished, budget spent", slog.Int("rounds", doneRounds), slog.Int64("spent", turnTokens-doneFrom), slog.Int64("budget", turnBudget))
-						response.Text += fmt.Sprintf("\n\n⚠ Not shown done after %d more round%s and %s tokens (turn_token_budget %s). Say continue, or what to do instead.",
-							doneRounds, plural(doneRounds), approxTokens(turnTokens-doneFrom), approxTokens(turnBudget))
+						response.Text += notShownDone(doneRounds, turnTokens-doneFrom, turnBudget)
 						break
 					}
 					if doneRounds == 0 {
