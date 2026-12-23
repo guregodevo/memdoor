@@ -30,6 +30,12 @@ type SessionPersistence struct {
 	log *logs.EventLogger
 	// indexes is each recently saved transcript's index, under mu.
 	indexes map[string]*transcriptIndex
+	// archiveOn answers whether turns are archived (the session_archive
+	// switch). nil means read the setting; see session_archive.go.
+	archiveOn func() bool
+	// projectOf names the directory a session's turns run in, which is what
+	// the archive scopes a search to. nil = no project recorded.
+	projectOf func(sessionID string) string
 }
 
 // MessageRecord wraps a MessageParam with a timestamp for storage

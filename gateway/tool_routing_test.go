@@ -61,8 +61,11 @@ func TestToolRouterAppliesAndFailsOpen(t *testing.T) {
 	if allow == nil || !hasTool(allow, "web_search") || !hasTool(allow, "apply_patch") || hasTool(allow, "todo_write") {
 		t.Fatalf("research family + core expected: %v", allow)
 	}
-	if q := d.last.Questions["family"]; q.Kind != decision.KindChoice || len(q.Options) != 4 {
-		t.Fatalf("one choice over the four families: %+v", q)
+	// Five families since session_search got one of its own (issue #475):
+	// a turn that must answer from an earlier session picks "recall" and is
+	// submitted the tool; any other kind of turn is not.
+	if q := d.last.Questions["family"]; q.Kind != decision.KindChoice || len(q.Options) != 5 {
+		t.Fatalf("one choice over the five families: %+v", q)
 	}
 
 	for name, tc := range map[string]struct {

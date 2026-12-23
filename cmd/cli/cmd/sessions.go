@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,7 +19,7 @@ import (
 
 var sessionsCmd = &cobra.Command{
 	Use:   "sessions",
-	Short: "The gateway's live sessions: list, get, rewind a few turns, clear, export",
+	Short: "The gateway's live sessions: list, get, rewind a few turns, clear, export — and search what was said in past ones",
 }
 
 // shortSessionKey makes a session key readable. The raw form
@@ -346,9 +347,144 @@ Examples:
 	},
 }
 
+// sessionsSearchCmd searches what was said and done in past sessions — the
+// archive, not the live conversations (issue #475). It prints the same hits
+// session_search returns to the agent for the same query.
+var sessionsSearchCmd = &cobra.Command{
+	Use:   "search QUERY",
+	Short: "Search what was said and done in past sessions",
+	Long: `Search the session archive: every turn archived as it was written, including
+turns since trimmed from the live conversation. Local only; secrets were
+redacted on the way in.
+
+Examples:
+  memdoor sessions search "how did we fix the flaky upload test"
+  memdoor sessions search "make up" --tools --since 30d
+  memdoor sessions search "retry policy" --project . --limit 5
+  memdoor sessions search "gateway port" --project all`,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		query := strings.TrimSpace(strings.Join(args, " "))
+		if query == "" {
+			return fmt.Errorf("a query is required: memdoor sessions search \"what you are looking for\"")
+		}
+		project, _ := cmd.Flags().GetString("project")
+		since, _ := cmd.Flags().GetString("since")
+		role, _ := cmd.Flags().GetString("role")
+		toolsOnly, _ := cmd.Flags().GetBool("tools")
+		limit, _ := cmd.Flags().GetInt("limit")
+
+		// --project . is this directory, the way a person means it; all/* is
+		// every project. A path is cleaned so the same folder spelled two ways
+		// is one project.
+		if project == "." {
+			dir, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			project = dir
+		}
+		if project == "all" {
+			project = "*"
+		}
+
+		params := url.Values{}
+		params.Set("q", query)
+		if project != "" {
+			params.Set("project", project)
+		}
+		if since != "" {
+			params.Set("since", since)
+		}
+		if role != "" {
+			params.Set("role", role)
+		}
+		if toolsOnly {
+			params.Set("tools", "1")
+		}
+		if limit > 0 {
+			params.Set("limit", strconv.Itoa(limit))
+		}
+
+		c := NewClient()
+		var result struct {
+			Text  string `json:"text"`
+			Count int    `json:"count"`
+		}
+		if err := c.GetJSON("/sessions/search?"+params.Encode(), &result); err != nil {
+			return err
+		}
+		fmt.Println(result.Text)
+		return nil
+	},
+}
+
+// sessionsForgetCmd deletes from the archive a session, a project or a time
+// range, and a later search finds none of it (issue #475).
+var sessionsForgetCmd = &cobra.Command{
+	Use:   "forget",
+	Short: "Delete archived turns: a session, a project or a time range",
+	Long: `Delete what was archived for a session, a project (working directory) or a
+time range. A later search finds none of it. The live conversation is not
+touched — sessions clear wipes both.
+
+Examples:
+  memdoor sessions forget --session agent:coder:main
+  memdoor sessions forget --project ~/dev/memdoor
+  memdoor sessions forget --since 365d`,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		session, _ := cmd.Flags().GetString("session")
+		project, _ := cmd.Flags().GetString("project")
+		since, _ := cmd.Flags().GetString("since")
+		until, _ := cmd.Flags().GetString("until")
+		if session == "" && project == "" && since == "" && until == "" {
+			return fmt.Errorf("say what to forget: --session, --project, --since or --until")
+		}
+		if project == "." {
+			dir, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			project = dir
+		}
+		body := map[string]any{}
+		if session != "" {
+			body["session"] = session
+		}
+		if project != "" {
+			body["project"] = project
+		}
+		if since != "" {
+			body["since"] = since
+		}
+		if until != "" {
+			body["until"] = until
+		}
+		c := NewClient()
+		var result struct {
+			Forgotten int `json:"forgotten"`
+		}
+		if err := c.PostJSON("/sessions/forget", body, &result); err != nil {
+			return err
+		}
+		fmt.Printf("Forgot %d archived turn(s).\n", result.Forgotten)
+		return nil
+	},
+}
+
 func init() {
 	sessionsCmd.AddCommand(sessionsListCmd)
 	sessionsCmd.AddCommand(sessionsGetCmd)
+	sessionsSearchCmd.Flags().String("project", "", "Only this working directory (\".\" for here, \"all\" for every project)")
+	sessionsSearchCmd.Flags().String("since", "", "Only records newer than this (30d, 12h, 2026-11-01)")
+	sessionsSearchCmd.Flags().String("role", "", "Only one role: user, assistant, tool")
+	sessionsSearchCmd.Flags().Bool("tools", false, "Only tool calls, with their command and exit status")
+	sessionsSearchCmd.Flags().Int("limit", 0, "How many hits to print (default 8, max 25)")
+	sessionsCmd.AddCommand(sessionsSearchCmd)
+	sessionsForgetCmd.Flags().String("session", "", "Forget one session by its key")
+	sessionsForgetCmd.Flags().String("project", "", "Forget one project (working directory)")
+	sessionsForgetCmd.Flags().String("since", "", "Forget records newer than this (30d, 12h, 2026-11-01)")
+	sessionsForgetCmd.Flags().String("until", "", "Forget records older than this")
+	sessionsCmd.AddCommand(sessionsForgetCmd)
 	sessionsClearCmd.Flags().String("session-key", "", "Exact session key to clear (e.g. 'agent:coder:cron:<job-id>')")
 	sessionsClearCmd.Flags().String("channel", "", "Channel name — CLI resolves to the workspace+channel session key")
 	sessionsCmd.AddCommand(sessionsClearCmd)

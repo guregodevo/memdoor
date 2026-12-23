@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"memdoor/gateway/archive"
 	"memdoor/gateway/health"
 	"memdoor/gateway/logs"
 	"memdoor/gateway/queue"
@@ -223,6 +224,17 @@ func (s *Server) handleSessionClear(w http.ResponseWriter, r *http.Request) {
 		"message":        "Session conversation cleared",
 		"session_id":     req.SessionID,
 		"memory_cleared": memoryCleared,
+	}
+	//  3) THE ARCHIVE'S RECORDS FOR THIS SESSION (issue #475: "sessions clear
+	//     clears both"). Clearing a conversation that is still fully
+	//     searchable would make `clear` a lie.
+	if store := sessionArchive(); store != nil {
+		if n, err := store.Forget(archive.Query{Session: req.SessionID}); err != nil {
+			logs.New("Archive").Warn("clear: could not delete the session from the archive",
+				slog.String("session", req.SessionID), slog.String("error", err.Error()))
+		} else {
+			resp["archived_forgotten"] = n
+		}
 	}
 	if persistErr != nil {
 		resp["persist_error"] = persistErr.Error()

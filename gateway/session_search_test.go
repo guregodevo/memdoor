@@ -1,0 +1,132 @@
+package gateway
+
+import (
+	"context"
+	"encoding/json"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"memdoor/gateway/archive"
+	sharedctx "memdoor/pkg/shared/context"
+)
+
+// `memdoor sessions search` decodes the payload into its own struct; the
+// field is "text" (the same render the agent's session_search returns) and
+// "count". A drift would print a blank line with no error anywhere.
+func TestSessionSearchPayloadMatchesCLIContract(t *testing.T) {
+	store := testArchive(t)
+	now := recordingTime()
+	if _, err := store.Add([]archive.TurnRecord{
+		{Session: "agent:coder:main", Project: "/proj/a", Time: now, Role: archive.RoleUser,
+			Text: "how did we fix the flaky upload test last month"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{}
+	rec := httptest.NewRecorder()
+	s.handleSessionSearch(rec, httptest.NewRequest("GET",
+		"/sessions/search?q=flaky+upload&project="+strings.ReplaceAll("/proj/a", "/", "%2F"), nil))
+	if rec.Code != 200 {
+		t.Fatalf("GET /sessions/search = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	var cli struct {
+		Text  string `json:"text"`
+		Count int    `json:"count"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &cli); err != nil {
+		t.Fatalf("CLI cannot decode the payload: %v\n%s", err, rec.Body.String())
+	}
+	if cli.Count != 1 {
+		t.Fatalf("count=%d, want 1: %s", cli.Count, rec.Body.String())
+	}
+	if cli.Text == "" {
+		t.Fatal("text is empty — the CLI would print nothing")
+	}
+}
+
+// The tool's answer and the HTTP endpoint's text are THE SAME renderer: the
+// issue asks that `memdoor sessions search` and `/search` print the same hits
+// as the tool for the same query (#475 acceptance).
+func TestSessionSearchToolAndEndpointAgree(t *testing.T) {
+	store := testArchive(t)
+	if _, err := store.Add([]archive.TurnRecord{
+		{Session: "agent:coder:main", Project: "/proj/a", Time: recordingTime(), Role: archive.RoleTool,
+			Tool: "bash", Command: "make up", ExitStatus: 0, Text: "gateway restarted"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	in, _ := json.Marshal(map[string]any{"query": "make up", "projects": "/proj/a"})
+	toolOut, err := sessionSearch(in, "/proj/a")
+	if err != nil {
+		t.Fatalf("tool: %v", err)
+	}
+	s := &Server{}
+	rec := httptest.NewRecorder()
+	s.handleSessionSearch(rec, httptest.NewRequest("GET",
+		"/sessions/search?q=make+up&project=%2Fproj%2Fa", nil))
+	if rec.Code != 200 {
+		t.Fatalf("endpoint: %d %s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Text string `json:"text"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &body)
+	if body.Text != toolOut {
+		t.Errorf("endpoint text differs from the tool's for the same query:\nendpoint:\n%s\ntool:\n%s",
+			body.Text, toolOut)
+	}
+}
+
+// By default the tool searches THIS turn's project only: a hit in another
+// project never reaches the model unless it is asked for across projects
+// (#475 acceptance).
+func TestSessionSearchToolIsProjectScopedByDefault(t *testing.T) {
+	store := testArchive(t)
+	if _, err := store.Add([]archive.TurnRecord{
+		{Session: "s1", Project: "/proj/a", Time: recordingTime(), Role: archive.RoleUser,
+			Text: "deploy the gateway with make up"},
+		{Session: "s2", Project: "/proj/b", Time: recordingTime(), Role: archive.RoleUser,
+			Text: "deploy the gateway with make up"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	in, _ := json.Marshal(map[string]any{"query": "deploy gateway"})
+	out, err := sessionSearch(in, "/proj/a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "s2") {
+		t.Errorf("a hit from another project reached the model:\n%s", out)
+	}
+	if !strings.Contains(out, "/proj/a") {
+		t.Errorf("the turn's own project is not in the answer:\n%s", out)
+	}
+	// "*" is a person asking across projects.
+	inAll, _ := json.Marshal(map[string]any{"query": "deploy gateway", "project": "*"})
+	all, err := sessionSearch(inAll, "/proj/a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(all, "s2") {
+		t.Errorf("\"*\" must search every project:\n%s", all)
+	}
+}
+
+// The tool is submitted only when its setting is on: the issue's value gate —
+// "Search stays off by default until it is measured no worse on pass rate".
+func TestSessionSearchToolIsOffUntilTurnedOn(t *testing.T) {
+	testArchive(t)
+	ar := &AgentRuntime{}
+	ct := context.WithValue(context.Background(), sharedctx.BuddyToolsKey, []string{"session_search"})
+	if def := ar.turnSessionSearchTool(ct); def != nil {
+		t.Error("session_search is submitted with the setting unset; the issue's gate says off by default")
+	}
+	t.Setenv("MEMDOOR_SESSION_SEARCH", "on")
+	if def := ar.turnSessionSearchTool(ct); def == nil {
+		t.Error("session_search must be submitted when turned on")
+	}
+}
+
+// recordingTime is a fixed recent instant for a record's timestamp.
+func recordingTime() int64 { return 1_800_000_000 }

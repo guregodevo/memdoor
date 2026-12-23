@@ -196,6 +196,10 @@ func (ar *AgentRuntime) processMessage(ctx context.Context, userMessage string, 
 	// Start tracking execution flow
 	ar.flowTracker.Start(runID, session.ID)
 
+	// Where this turn works: the archive scopes a search to it by default, so
+	// a person's own project's history is what the agent reads back (#475).
+	recordSessionProject(session.ID, turnWorkdir(ctx))
+
 	// Build conversation history from session. Pass ctx so the builder can
 	// size the sliding window from the agent's palette (a codebase agent
 	// carries the whole conversation; a chat agent keeps ten messages).

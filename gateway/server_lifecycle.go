@@ -433,8 +433,11 @@ func Start(ctx context.Context, host string, port int, apiKey string, verbose bo
 	http.Handle("/sessions", adminOnly(server.handleSessions))
 	http.Handle("/sessions/detail", adminOnly(server.handleSessionDetail))
 	http.Handle("/sessions/history", adminOnly(server.handleSessionHistory))
-	http.Handle("/sessions/clear", adminOnly(server.handleSessionClear))   // Clear session conversation
-	http.Handle("/sessions/rewind", adminOnly(server.handleSessionRewind)) // Undo the last N turns of a session
+	http.Handle("/sessions/clear", adminOnly(server.handleSessionClear))                // Clear session conversation
+	http.Handle("/sessions/rewind", adminOnly(server.handleSessionRewind))              // Undo the last N turns of a session
+	http.Handle("/sessions/search", adminOnly(server.handleSessionSearch))              // Search archived turns (issue #475)
+	http.Handle("/sessions/forget", adminOnly(server.handleSessionForget))              // Delete archived turns: a session, a project, a time range
+	http.Handle("/sessions/archive/purge", adminOnly(server.handleSessionArchivePurge)) // sessions clear: the archive goes with it
 	http.Handle("/queue", adminOnly(server.handleQueue))
 	http.Handle("/api/message", authOnly(server.handleAPIMessage))
 	http.Handle("/api/agent", authOnly(server.handleAgentExecution))

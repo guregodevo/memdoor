@@ -159,6 +159,12 @@ func indexLine(body []byte, off, n int64) (indexEntry, bool, error) {
 // index takes the old path. MUST be called with sp.mu held. Returns the
 // marshaled byte count, as marshalAndWriteRecord counts it.
 func (sp *SessionPersistence) writeBatch(path, sessionID string, recs []MessageRecord, compact bool) (int, error) {
+	// EVERY RECORD IS ARCHIVED BEFORE IT IS WRITTEN AND TRIMMED (issue #475):
+	// the trim rule below drops the old tail from the transcript, so a turn
+	// archived here and trimmed later is still findable. Archiving failures
+	// are logged and swallowed — the transcript is the conversation.
+	sp.archiveRecords(sessionID, recs)
+
 	lines := make([][]byte, len(recs))
 	marks := make([]recordMark, len(recs))
 	total := 0

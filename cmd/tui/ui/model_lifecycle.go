@@ -58,7 +58,7 @@ func isNetworkCmd(cmd string) bool {
 	switch cmd {
 	case "/model-search",
 		"/usage", "/meter", "/model", "/update", "/remote", "/share", "/unshare",
-		"/clear", "/fresh", "/compact", "/handoff", "/btw", "/mcp", "/w", "/workflow", "/connect", "/files", "/graph":
+		"/clear", "/fresh", "/compact", "/handoff", "/btw", "/search", "/mcp", "/w", "/workflow", "/connect", "/files", "/graph":
 		return true
 	}
 	return strings.HasPrefix(cmd, "/workflow:")
@@ -237,6 +237,27 @@ func (m *Model) runNetworkCmd(fields []string) tea.Cmd {
 		op, agent, focus := m.compact, m.codeAgent, strings.TrimSpace(strings.Join(fields[1:], " "))
 		m.note("Compacting the conversation …")
 		return func() tea.Msg { s, e := op(agent, focus); return noteResultMsg{summary: s, err: e} }
+	case "/search":
+		// Search what was said and done in past sessions — the archive, not
+		// this conversation (issue #475). The same hits session_search returns
+		// to the agent for the same query, printed as a note of this window.
+		if m.searchOp == nil {
+			m.note("Search isn't available in this build.")
+			return nil
+		}
+		query := strings.TrimSpace(strings.Join(fields[1:], " "))
+		if query == "" {
+			m.note("/search <query>: what was said and done in past sessions of this project.")
+			return nil
+		}
+		op := m.searchOp
+		return func() tea.Msg {
+			text, err := op(query)
+			if err != nil {
+				return noteResultMsg{err: fmt.Errorf("search: %w", err)}
+			}
+			return noteResultMsg{summary: text}
+		}
 	case "/share", "/unshare":
 		// A read-only, end-to-end encrypted link to this conversation
 		// (cmd/cli/cmd/tui_share.go); /unshare deletes them.
