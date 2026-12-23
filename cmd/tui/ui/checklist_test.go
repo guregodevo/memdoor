@@ -34,10 +34,10 @@ func TestChecklistRendersStates(t *testing.T) {
 			t.Errorf("checklist missing %q:\n%s", want, body)
 		}
 	}
-	// The follow-up names the next action and the agent is told not to stop
-	// while one exists — it must survive rendering.
-	if !strings.Contains(body, "→") || !strings.Contains(body, "Fix the bug") {
-		t.Errorf("checklist dropped the follow-up:\n%s", body)
+	// The follow-up is the tool's instruction to the model; the list already
+	// marks the step in progress, so the instruction is not drawn (#463).
+	if strings.Contains(body, "→") || strings.Contains(body, "mark it completed") {
+		t.Errorf("the instruction to the model is drawn:\n%s", body)
 	}
 	// The raw "1. [x]" scaffolding is replaced, not repeated.
 	if strings.Contains(body, "[x]") || strings.Contains(body, "[~]") {
