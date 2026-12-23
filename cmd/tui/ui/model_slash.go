@@ -430,6 +430,10 @@ func formatTranscriptForCopy(msgs []Message) string {
 		case "tool_call":
 			view := viewFor(msg.ToolName)
 			b.WriteString("⏺ " + view.Label(msg.ToolInput, 120) + "\n")
+			// A described command: the command under its description, whole.
+			if line := commandLine(msg.ToolInput, 120, true); line != "" {
+				b.WriteString(plainText(line) + "\n")
+			}
 			// The same rules the SCREEN uses, minus colour. /copy is how
 			// rendering is inspected, and it used to dump raw tool output
 			// instead: the live view said "Read 17 lines" and drew a diff
@@ -441,14 +445,15 @@ func formatTranscriptForCopy(msgs []Message) string {
 			})
 			switch {
 			case msg.ToolError != "":
-				b.WriteString("  Error: " + strings.TrimSpace(msg.ToolError) + "\n")
+				b.WriteString("  Error: " + strings.TrimSpace(tools.ForThePerson(msg.ToolError)) + "\n")
 			case body != "":
 				// The view said what happened — a diff, a summary. The raw
 				// output underneath is the model's working copy (the echoed
 				// file), suppressed on screen and suppressed here too.
 				b.WriteString(plainText(body) + "\n")
 			case strings.TrimSpace(msg.ToolOutput) != "":
-				for _, ln := range strings.Split(strings.TrimSpace(msg.ToolOutput), "\n") {
+				// As on screen: without the sentences written for the model.
+				for _, ln := range strings.Split(strings.TrimSpace(tools.ForThePerson(msg.ToolOutput)), "\n") {
 					b.WriteString("  " + ln + "\n")
 				}
 			}

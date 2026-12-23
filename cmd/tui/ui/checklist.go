@@ -45,7 +45,6 @@ func renderChecklist(out string, expand bool) string {
 	type item struct{ status, text string }
 	var items []item
 	var doneN, totalN int
-	var followup string
 
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimRight(line, " \t\r")
@@ -63,7 +62,6 @@ func renderChecklist(out string, expand bool) string {
 		if m := checklistProgressRE.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
 			fmt.Sscanf(m[1], "%d", &doneN)
 			fmt.Sscanf(m[2], "%d", &totalN)
-			followup = strings.TrimSpace(m[3])
 		}
 	}
 	if len(items) == 0 {
@@ -80,7 +78,6 @@ func renderChecklist(out string, expand bool) string {
 		doneTxt = lipgloss.NewStyle().Foreground(lipgloss.Color(colFaint)).Strikethrough(true)
 		liveTxt = lipgloss.NewStyle().Foreground(lipgloss.Color(colText)).Bold(true)
 		todoTxt = lipgloss.NewStyle().Foreground(lipgloss.Color(colDim))
-		nextTxt = lipgloss.NewStyle().Foreground(lipgloss.Color(colPlan)).Italic(true)
 		dim     = lipgloss.NewStyle().Foreground(lipgloss.Color(colDim)).Italic(true)
 	)
 
@@ -122,10 +119,9 @@ func renderChecklist(out string, expand bool) string {
 		b.WriteString("\n  " + dim.Render(fmt.Sprintf("… %d more (ctrl+o)", len(items)-shown)))
 	}
 
-	// The follow-up is the tool's whole point — it names the next action, and
-	// the agent is told never to stop while one exists. Keep it visible.
-	if followup != "" {
-		b.WriteString("\n  " + nextTxt.Render("→ "+followup))
-	}
+	// The follow-up line is the tool telling the model what to do next
+	// ("finish it, then mark it completed", "STOP — do not call any more
+	// tools"). The list above already marks the step in progress: the
+	// instruction is not drawn (#463).
 	return b.String()
 }
