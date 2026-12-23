@@ -196,6 +196,16 @@ func (ar *AgentRuntime) processMessage(ctx context.Context, userMessage string, 
 	// Start tracking execution flow
 	ar.flowTracker.Start(runID, session.ID)
 
+	// Where this turn works: the archive scopes a search to it by default, so
+	// a person's own project's history is what the agent reads back (#475).
+	//
+	// Under the TRANSCRIPT key, which is what writeBatch archives by: a
+	// channel session's transcript is "<session.ID>:agent:<name>" (transcriptKey),
+	// so recording under session.ID alone left every archived row with an
+	// empty project and a project's own search found nothing (measured: 339
+	// rows, all project='').
+	recordSessionProject(transcriptKeyOf(session), turnWorkdir(ctx))
+
 	// Build conversation history from session. Pass ctx so the builder can
 	// size the sliding window from the agent's palette (a codebase agent
 	// carries the whole conversation; a chat agent keeps ten messages).

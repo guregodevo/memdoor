@@ -1,0 +1,288 @@
+package gateway
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"memdoor/gateway/archive"
+	"memdoor/pkg/llm"
+	sharedctx "memdoor/pkg/shared/context"
+	"memdoor/tools"
+)
+
+// session_search: the agent's way back into what was said and done in past
+// sessions (issue #475) — "how did we fix the flaky upload test last month?",
+// "which command deployed the gateway?".
+//
+// It reads the archive (gateway/archive), which holds every turn a transcript
+// wrote, including the ones the trim rule dropped from the live file. Local
+// only, redacted at the write, and one project at a time unless the caller
+// asks for more.
+const sessionSearchToolName = "session_search"
+
+// sessionSearchParams is the tool's input.
+type sessionSearchParams struct {
+	Query string `json:"query" doc:"What to look for, in your own words: a command, a file, an error, a decision."`
+	// Project narrows to one working directory. Absent = this turn's project;
+	// "*" = every project (only when the person asked across projects).
+	Project   string `json:"project,omitempty" doc:"Working directory to search. Defaults to this turn's project; pass \"*\" for every project."`
+	Since     string `json:"since,omitempty" doc:"Only records newer than this: 30d, 12h, 2026-11-01."`
+	Role      string `json:"role,omitempty" doc:"Only one role: user, assistant, tool."`
+	ToolsOnly bool   `json:"tools_only,omitempty" doc:"Only tool calls, with their command and exit status."`
+	Limit     int    `json:"limit,omitempty" doc:"How many hits to return (default 8, max 25)."`
+}
+
+// turnSessionSearchTool is the session_search tool for THIS turn: it carries
+// the project the turn runs in, which is what a search scopes to by default.
+func (ar *AgentRuntime) turnSessionSearchTool(ctx context.Context) *tools.ToolDefinition {
+	if !ar.paletteHas(ctx, sessionSearchToolName) {
+		return nil
+	}
+	// The archive can be off for this machine or workspace: a tool that can
+	// only answer "nothing" is worse than no tool.
+	if !archiveSettingOn(ar.workspaceSetting) || sessionArchive() == nil {
+		return nil
+	}
+	// AND THE ISSUE'S VALUE GATE: search stays off by default until paired
+	// runs show it no worse on pass rate. The archive records either way (a
+	// setting turns that off), so turning search on later has history to read.
+	if !sessionSearchOn(ar.workspaceSetting) {
+		return nil
+	}
+	workdir, _ := ctx.Value(sharedctx.WorkdirKey).(string)
+	if workdir == "" {
+		workdir = turnWorkdir(ctx)
+	}
+	def := toolsSessionSearchDefinition(workdir)
+	return &def
+}
+
+func toolsSessionSearchDefinition(project string) tools.ToolDefinition {
+	return tools.ToolDefinition{
+		Name: sessionSearchToolName,
+		Description: "Search what was said and done in past sessions of this project — every turn, tool call and its " +
+			"output, including turns since trimmed from the live conversation. Use it when a turn needs something " +
+			"from before: \"how did we fix the flaky upload test last month?\", \"which command deployed the gateway?\". " +
+			"Hits come with the session, the time, and a short window of the turns around each. " +
+			"Searches this project only unless `project` is \"*\". Local only; secrets were redacted on the way in.",
+		InputSchema: llm.ToolInputSchemaParam{
+			Type: "object",
+			Properties: map[string]interface{}{
+				"query": map[string]interface{}{"type": "string",
+					"description": "What to look for: a command, a file, an error message, a decision."},
+				"project": map[string]interface{}{"type": "string",
+					"description": "Working directory to search; defaults to this project, \"*\" for every project."},
+				"since": map[string]interface{}{"type": "string",
+					"description": "Only records newer than this: 30d, 12h, 2026-11-01."},
+				"role": map[string]interface{}{"type": "string",
+					"enum":        []string{"user", "assistant", "tool"},
+					"description": "Only one role."},
+				"tools_only": map[string]interface{}{"type": "boolean",
+					"description": "Only tool calls, with their command and exit status."},
+				"limit": map[string]interface{}{"type": "integer",
+					"description": "How many hits to return (default 8, max 25)."},
+			},
+			Required: []string{"query"},
+		},
+		Function: func(input json.RawMessage) (string, error) {
+			return sessionSearch(input, project)
+		},
+	}
+}
+
+// sessionSearch runs one search and renders it for the model.
+func sessionSearch(input json.RawMessage, project string) (string, error) {
+	var params sessionSearchParams
+	if err := json.Unmarshal(input, &params); err != nil {
+		return "", fmt.Errorf("invalid input: %w", err)
+	}
+	params.Query = strings.TrimSpace(params.Query)
+	if params.Query == "" {
+		return "", fmt.Errorf("query is required: what should I look for in past sessions?")
+	}
+	q := archive.Query{
+		Text:      params.Query,
+		Project:   searchProject(params.Project, project),
+		Role:      strings.TrimSpace(params.Role),
+		ToolsOnly: params.ToolsOnly,
+		Limit:     params.Limit,
+	}
+	if q.Limit <= 0 {
+		q.Limit = archive.DefaultLimit
+	}
+	if q.Limit > 25 {
+		q.Limit = 25
+	}
+	if s := strings.TrimSpace(params.Since); s != "" {
+		since, err := parseSinceTime(s)
+		if err != nil {
+			return "", err
+		}
+		q.Since = since
+	}
+	store := sessionArchive()
+	if store == nil {
+		return "", fmt.Errorf("session search is not available: the archive is off or unreadable")
+	}
+	hits, err := store.Search(q)
+	if err != nil {
+		return "", fmt.Errorf("session search failed: %w", err)
+	}
+	return renderHits(hits), nil
+}
+
+// searchProject decides which project a search covers. Absent means the turn's
+// own project (one project at a time is the rule); "*" means every project,
+// which a person asks for and the model does not choose on its own.
+func searchProject(asked, turnProject string) string {
+	switch strings.TrimSpace(asked) {
+	case "":
+		return turnProject
+	case "*", "all":
+		return ""
+	default:
+		return strings.TrimSpace(asked)
+	}
+}
+
+// parseSinceTime reads "30d", "12h", "45m", or a date (2026-11-01).
+func parseSinceTime(s string) (time.Time, error) {
+	if d, ok := parseDaysDuration(s); ok {
+		return time.Now().Add(-d), nil
+	}
+	for _, layout := range []string{"2006-01-02", time.RFC3339} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("since must be a duration like 30d, 12h or a date like 2026-11-01: %q", s)
+}
+
+// parseDaysDuration reads a Go duration plus the day unit (time.ParseDuration
+// has no "d").
+func parseDaysDuration(s string) (time.Duration, bool) {
+	if strings.HasSuffix(s, "d") {
+		var days float64
+		if _, err := fmt.Sscanf(strings.TrimSuffix(s, "d"), "%g", &days); err == nil && days > 0 {
+			return time.Duration(days*24) * time.Hour, true
+		}
+		return 0, false
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil || d <= 0 {
+		return 0, false
+	}
+	return d, true
+}
+
+// renderHits is one search's hits as the model (and the window) reads them:
+// each hit with its session, time, role and command, then a clipped window of
+// the turns around it. Bounded on purpose — a search that costs more tokens
+// than the turn it saves is not worth running.
+func renderHits(hits *archive.Hits) string {
+	if hits == nil || len(hits.Records) == 0 {
+		msg := "No matching turns in past sessions"
+		if hits != nil && hits.Project != "" {
+			msg += " for " + hits.Project
+		}
+		msg += ". "
+		if hits != nil && hits.TrimmedBefore > 0 {
+			msg += fmt.Sprintf("Records before %s were evicted at the archive's size cap. ",
+				time.Unix(hits.TrimmedBefore, 0).Format("2006-01-02 15:04"))
+		}
+		msg += "Try fewer words, or since:\"90d\"."
+		return msg
+	}
+	var b strings.Builder
+	scope := "every project"
+	if hits.Project != "" {
+		scope = hits.Project
+	}
+	fmt.Fprintf(&b, "%d hit(s) in %s", len(hits.Records), scope)
+	if !hits.FTS5 {
+		b.WriteString(" (ranked by substring match: SQLite here has no FTS5)")
+	}
+	b.WriteString(":\n")
+	if hits.TrimmedBefore > 0 {
+		fmt.Fprintf(&b, "(records before %s were evicted at the archive's size cap)\n",
+			time.Unix(hits.TrimmedBefore, 0).Format("2006-01-02 15:04"))
+	}
+	for i, rec := range hits.Records {
+		fmt.Fprintf(&b, "\n%d. %s · %s · %s", i+1, time.Unix(rec.Time, 0).Format("2006-01-02 15:04"), rec.Role, rec.Session)
+		if rec.Tool != "" {
+			fmt.Fprintf(&b, " · %s", rec.Tool)
+		}
+		if rec.ExitStatus >= 0 {
+			fmt.Fprintf(&b, " · exit %d", rec.ExitStatus)
+		}
+		b.WriteString("\n")
+		if rec.Command != "" {
+			fmt.Fprintf(&b, "   command: %s\n", clipForSearch(rec.Command, 300))
+		}
+		fmt.Fprintf(&b, "   %s\n", clipForSearch(rec.Text, archive.HitTextMax))
+		if len(rec.Window) > 0 {
+			b.WriteString("   around it:\n")
+			for _, w := range rec.Window {
+				fmt.Fprintf(&b, "   - %s: %s\n", w.Role, clipForSearch(archiveOneLine(w), 240))
+			}
+		}
+	}
+	return b.String()
+}
+
+// archiveOneLine is a record's text on one line, with the command first when
+// it has one.
+func archiveOneLine(rec archive.TurnRecord) string {
+	s := rec.Text
+	if rec.Command != "" {
+		s = "$ " + rec.Command
+		if strings.TrimSpace(rec.Text) != "" {
+			s += " → " + rec.Text
+		}
+	}
+	return strings.Join(strings.Fields(s), " ")
+}
+
+// clipForSearch bounds one field of a hit.
+func clipForSearch(s string, max int) string {
+	s = strings.TrimSpace(s)
+	if len(s) <= max {
+		return s
+	}
+	// On a rune boundary: this is rendered into the model's context, and a
+	// torn rune costs tokens and reads as mojibake.
+	head := utf8ClipHead(s, max)
+	return head + fmt.Sprintf(" … (%d more bytes)", len(s)-len(head))
+}
+
+// settingSessionSearch turns the agent's session_search tool ON. It is off
+// until paired runs show it no worse on pass rate — the value gate issue #475
+// asks for ("Search stays off by default until it is measured no worse on pass
+// rate"). The archive records either way, so turning it on later has history
+// to read; `memdoor sessions search` (a person asking) is not gated, because a
+// person asking is the measurement.
+const settingSessionSearch = "session_search"
+
+// sessionSearchOn reports whether the agent's session_search tool is
+// submitted. Explicitly "on" only (1, true, on, yes): an unset setting is off.
+func sessionSearchOn(read func(key string) string) bool {
+	if v := os.Getenv("MEMDOOR_SESSION_SEARCH"); v != "" {
+		return searchSwitchOn(v)
+	}
+	if read == nil {
+		return false
+	}
+	return searchSwitchOn(read(settingSessionSearch))
+}
+
+func searchSwitchOn(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "on", "1", "true", "yes":
+		return true
+	}
+	return false
+}

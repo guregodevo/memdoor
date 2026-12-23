@@ -39,6 +39,7 @@ type Ops struct {
 	Compact        func(agent, focus string) (string, error)        // /compact [focus]: summarize the conversation now
 	Handoff        func(agent string) (string, error)               // /handoff [request]: summarize, then start over from it
 	SideAnswer     func(agent, question string) (string, error)     // /btw <question>: answered beside the turn, nothing saved
+	Search         func(query string) (string, error)               // /search <query>: what was said and done in past sessions (session archive)
 	Route          func(arg string) (string, error)                 // /model (typed forms)
 	ModelCatalog   func(q, provider string) ([]CatalogModel, error) // /model-search: the catalogue (by model name; provider narrows to one host)
 	ModelHosts     func(id string) ([]ModelHost, error)             // a model's hosts
@@ -157,6 +158,7 @@ func NewPage(cfg PageConfig) Model {
 		compact:        cfg.Ops.Compact,
 		handoff:        cfg.Ops.Handoff,
 		sideAnswer:     cfg.Ops.SideAnswer,
+		searchOp:       cfg.Ops.Search,
 		route:          cfg.Ops.Route,
 		modelCatalog:   cfg.Ops.ModelCatalog,
 		modelHosts:     cfg.Ops.ModelHosts,

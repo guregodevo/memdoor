@@ -36,6 +36,11 @@ func TestMain(m *testing.M) {
 		panic("failed to create the test home: " + err.Error())
 	}
 	testHome = home
+	// A test that saves a transcript does not open the process-wide session
+	// archive: it is opened once, in the first test's temp home, and never
+	// closed, so Windows could not remove that directory. testArchive turns
+	// archiving on with a store of its own.
+	os.Setenv(envSessionArchive, "off")
 
 	// Initialize the global logger for handler tests (writes to temp dir)
 	tmpDir, err := os.MkdirTemp("", "gateway-test-logs-*")

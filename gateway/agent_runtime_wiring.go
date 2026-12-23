@@ -88,6 +88,14 @@ const settingEditFormat = "edit_format"
 func (ar *AgentRuntime) SetWorkspaceSettingReader(read func(key string) string) {
 	ar.workspaceSetting = read
 	tools.SetEditFormat(func() string { return read(settingEditFormat) })
+	// The archive's switch lives in the same settings row: without this the
+	// `session_archive` setting is read by the search tool but never by the
+	// save path, so turning it off left turns still being archived
+	// (session_archive.go archiveSettingOn).
+	if ar.persistence != nil {
+		ar.persistence.archiveOn = func() bool { return archiveSettingOn(read) }
+		ar.persistence.projectOf = sessionProject
+	}
 }
 
 // WireSecretTool wires the get_secret tool with the agent secrets repository

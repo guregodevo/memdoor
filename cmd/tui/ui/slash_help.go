@@ -32,6 +32,7 @@ var slashHelp = []struct{ usage, help string }{
 	{"/compact", "Summarize the conversation now; /compact <focus> says what to keep in mind"},
 	{"/handoff", "The model summarizes goals, decisions, progress and next steps; a clean session starts from it"},
 	{"/btw", "Ask a side question: answered from the conversation while a turn runs, and not kept in it"},
+	{"/search", "Search what was said and done in past sessions of this project; /search <query> prints the hits"},
 	{"/agents", "List all configured agents"},
 	{"/copy", "Copy the last interaction (or /copy N, or /copy all) to the clipboard"},
 	{"/clear", "Wipe the agent's memory of this conversation: its next turn starts from nothing"},

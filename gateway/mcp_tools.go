@@ -226,6 +226,11 @@ func (ar *AgentRuntime) turnTools(ctx context.Context) []tools.ToolDefinition {
 	if w := ar.turnWorkflowTool(ctx); w != nil {
 		extra = append(extra, *w)
 	}
+	// session_search carries the project this turn runs in, which is what it
+	// scopes to by default (issue #475).
+	if ss := ar.turnSessionSearchTool(ctx); ss != nil {
+		extra = append(extra, *ss)
+	}
 	if len(extra) == 0 {
 		return ar.tools
 	}

@@ -102,6 +102,17 @@ var builtinToolRouting = map[string]agentToolRouting{
 				Description: "Look something up on the web: current facts, news, documentation or a library this machine does not have.",
 				Tools:       []string{"web_search", "web_fetch", "grep", "jgrep", "jread", "glob"},
 			},
+			// session_search is its OWN family, not a member of the four
+			// above: the issue's acceptance says the tool is ABSENT from turns
+			// that do not need it. In every family it would ride along on every
+			// coder turn's schema; as one family the decision model has to pick
+			// "what was said or done before" for the tool to be submitted at
+			// all (issue #475). The family carries enough to search and read
+			// the answer out of the file a hit names.
+			"recall": {
+				Description: "Answer from what was said or done in an EARLIER session: \"how did we fix the flaky upload test last month?\", \"which command deployed the gateway?\", \"what did we decide about the retry policy?\" — work that is not in this conversation and not in the code.",
+				Tools:       []string{"session_search", "grep", "jgrep", "jread", "glob", "read_file", "web_search", "web_fetch"},
+			},
 		},
 	},
 }

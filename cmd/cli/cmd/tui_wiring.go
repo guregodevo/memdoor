@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"errors"
+	"net/url"
 	"strings"
 
 	"memdoor/cmd/tui/ui"
@@ -154,6 +155,23 @@ func (w *tuiWiring) baseConfig(agent, chID, chName string, page int) ui.PageConf
 					return "", err
 				}
 				return r.line(focus), nil
+			},
+			// /search: what was said and done in past sessions of this
+			// project — the archive, rendered as the session_search tool
+			// renders it (gateway/server_session_archive.go).
+			Search: func(query string) (string, error) {
+				params := url.Values{}
+				params.Set("q", query)
+				if dir := curDir(); dir != "" {
+					params.Set("dir", dir)
+				}
+				var r struct {
+					Text string `json:"text"`
+				}
+				if err := c.GetJSON("/sessions/search?"+params.Encode(), &r); err != nil {
+					return "", err
+				}
+				return r.Text, nil
 			},
 		},
 	}

@@ -289,6 +289,9 @@ var globalSettingKeys = map[string]bool{
 	"tool_guards":     true, // admin-configured tool block rules (gateway/tool_guards.go)
 	settingApprove:    true, // approval mode: "changes" asks before bash, writes, MCP tools (gateway/approval.go)
 	settingEditFormat: true, // patch | hashline (docs/features/HASHLINE.md)
+	// The session archive (#475): archiving off, and the agent's search on.
+	settingSessionArchive: true,
+	settingSessionSearch:  true,
 	// Decision model slot (gateway/decisions.go): which provider answers typed
 	// questions, and each consumer's switch.
 	settingDecisionGate:              true,
