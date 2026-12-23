@@ -50,3 +50,22 @@ func TestARefusedPatchDoesNotShowItsRawInput(t *testing.T) {
 		t.Fatalf("a frame with no body keeps the input line:\n%s", got)
 	}
 }
+
+// /copy follows the window: no advice to the model, and a described command
+// with its command under it.
+func TestCopyLeavesOutTheAdviceToTheModel(t *testing.T) {
+	got := formatTranscriptForCopy([]Message{{
+		Role: "tool_call", ToolName: "bash", ToolDone: true,
+		ToolInput: `{"command":"gofmt -l . && go vet ./...","description":"Format check and vet"}`,
+		ToolOutput: tools.CommandFailedPrefix + "exit status 1): `gofmt -l . && go vet ./...`\nOutput: render.go\n" +
+			"The command line above is exactly what ran — fix IT (wrong subcommand, missing flag, wrong path) and retry; do not repeat it unchanged.",
+	}})
+	for _, want := range []string{"⏺ Format check and vet", "⎿ $ gofmt -l . && go vet ./...", "Command FAILED (exit status 1)", "Output: render.go"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q is missing:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "fix IT") {
+		t.Errorf("the advice to the model is copied:\n%s", got)
+	}
+}
