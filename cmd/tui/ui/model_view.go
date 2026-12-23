@@ -13,7 +13,17 @@ import (
 // Pattern: OpenClaw one-file-per-concern. Same package, same behavior.
 
 // View renders the UI
-func (m Model) View() string {
+func (m Model) View() string { return m.view(true) }
+
+// view draws the window; withHeader is false when the header is on the
+// terminal's top rows (top_rows.go) and not part of the frame.
+func (m Model) view(withHeader bool) string {
+	// Bubble Tea draws again from the cursor's row when the editor returns.
+	// An empty frame leaves that row where the frame began, so the window is
+	// redrawn in place and the old frame is not left above the new one.
+	if m.editing {
+		return ""
+	}
 	if !m.ready {
 		return "\n  Initializing..."
 	}
@@ -122,7 +132,10 @@ func (m Model) View() string {
 	}
 
 	// Return full view
-	out := fmt.Sprintf("%s\n%s%s%s%s%s%s\n%s", header, m.viewport.View(), jumpBar, activityBar, todosBar, autocompleteDropdown, modelPicker, footer)
+	out := fmt.Sprintf("%s%s%s%s%s%s\n%s", m.viewport.View(), jumpBar, activityBar, todosBar, autocompleteDropdown, modelPicker, footer)
+	if withHeader {
+		out = header + "\n" + out
+	}
 
 	return out
 }

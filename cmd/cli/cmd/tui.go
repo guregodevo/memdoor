@@ -229,7 +229,13 @@ func runTUI(opts tuiOptions) error {
 		// terminal applies each repaint atomically — see ui/sync_writer.go.
 		// WithReportFocus: the window learns when it loses focus, so the end of a
 		// turn rings only when nobody is looking (ui/window_title.go).
-		p := tea.NewProgram(app, tea.WithOutput(ui.NewSyncWriter(os.Stdout)), tea.WithReportFocus())
+		// The header stays on the terminal's top rows (ui/top_rows.go, #456).
+		out, top := ui.NewSyncWriter(os.Stdout), (*ui.TopRows)(nil)
+		if ui.HeaderPinned() {
+			out, top = ui.PinTopRows(os.Stdout)
+			app = app.WithTopRows(top)
+		}
+		p := tea.NewProgram(app, tea.WithOutput(out), tea.WithReportFocus())
 		// Goroutine: bubbletea's msgs channel is unbuffered with no reader until
 		// Run() starts, so a direct p.Send here deadlocks before the first render.
 		go p.Send(ui.SetProgramMsg{Program: p})
@@ -238,6 +244,7 @@ func runTUI(opts tuiOptions) error {
 		// (tui_stderr_darwin.go, issue #450).
 		stderrBack := stderrOffTheScreen()
 		final, err := p.Run()
+		top.Close()
 		stderrBack()
 		ui.CmuxClear() // no "Running" left beside the workspace after quitting mid-turn
 		ui.ProgramStatusClear()
