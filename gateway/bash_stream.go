@@ -236,11 +236,13 @@ func runStreamingCommand(ctx context.Context, command, cwd string, limit time.Du
 			left = true
 			go func() {
 				var werr error
+				byItself := true
 				select {
 				case werr = <-exited:
 				case <-turnEnded(ctx):
 					cancel() // the turn is over: so is what it left running
 					werr = <-exited
+					byItself = false
 				}
 				mu.Lock()
 				if logf != nil {
@@ -249,6 +251,11 @@ func runStreamingCommand(ctx context.Context, command, cwd string, limit time.Du
 				}
 				mu.Unlock()
 				cancel()
+				// The window says so (issue #461). Not when the turn stopped
+				// it: nobody is waiting on that.
+				if told := leftEnded(ctx); told != nil && byItself {
+					told(exitWords(werr))
+				}
 			}()
 			return r
 		}
@@ -281,6 +288,20 @@ func runStreamingCommand(ctx context.Context, command, cwd string, limit time.Du
 }
 
 type turnEndKey struct{}
+
+type leftEndedKey struct{}
+
+// withLeftEnded gives ctx the function told how a command a bash call left
+// running ended ("exit 0", "exit 2", "signal: killed"), when it ends by
+// itself while the turn still runs.
+func withLeftEnded(ctx context.Context, told func(how string)) context.Context {
+	return context.WithValue(ctx, leftEndedKey{}, told)
+}
+
+func leftEnded(ctx context.Context) func(how string) {
+	told, _ := ctx.Value(leftEndedKey{}).(func(how string))
+	return told
+}
 
 // withTurnEnd marks ctx with a channel end closes when the turn returns: a
 // command a bash call left running is stopped then (runStreamingCommand).
