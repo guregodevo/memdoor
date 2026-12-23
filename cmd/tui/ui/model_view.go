@@ -659,7 +659,7 @@ func (m Model) renderFooter() string {
 	if text, send := m.hint(); text != "" {
 		m.input.Placeholder = text
 		if send != "" && keys == "" {
-			keys = "tab sends it"
+			keys = "tab takes it"
 		}
 	}
 	help := helpStyle.Render(keys)
