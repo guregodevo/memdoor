@@ -477,7 +477,7 @@ func TestTheRulesSpanTheSameWidth(t *testing.T) {
 		m.viewport = viewport.New(width, 10)
 		m.input.SetWidth(width - 4)
 		widths := map[int]bool{}
-		for _, part := range []string{m.renderHeader(), m.renderFooter()} {
+		for _, part := range []string{m.renderFooter()} {
 			for _, line := range strings.Split(part, "\n") {
 				clean := stripANSI(line)
 				if strings.Count(clean, "─") > 3 {

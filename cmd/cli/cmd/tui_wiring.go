@@ -86,7 +86,7 @@ func (w *tuiWiring) baseConfig(agent, chID, chName string, page int) ui.PageConf
 	c, wsID, curDir := w.c, w.wsID, w.curDir
 	return ui.PageConfig{
 		GatewayAddr: w.wsAddr, Workspace: wsID, ChannelID: chID, Token: c.token, Plan: w.plan, DecisionsOff: w.decisionsOff,
-		Agent: agent, Poster: w.posterFor(chID, chName), Page: page, Paged: true, FS: w.fs,
+		Agent: agent, Poster: w.posterFor(chID, chName), Page: page, Paged: true, FS: w.fs, Version: Version,
 		Ops: ui.Ops{
 			// /model: list + pin the model this conversation runs on.
 			Usage: tuiUsage,

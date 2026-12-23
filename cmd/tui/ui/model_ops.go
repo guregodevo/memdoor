@@ -80,6 +80,9 @@ type PageConfig struct {
 	// runs inside one, so the websocket's messages are tagged with it.
 	Page  int
 	Paged bool
+	// Version is the build the window runs, for the banner: known before the
+	// first status comes back from the gateway.
+	Version string
 	// FS is what the window reads of the project (sessiondir.go): nil reads
 	// this machine; the command wires the gateway's /api/fs when the project
 	// is on the gateway's machine, and Dir is that directory there.
@@ -188,6 +191,9 @@ func NewPage(cfg PageConfig) Model {
 		showAutocomplete:  false,
 		autocompleteIndex: 0,
 		filteredCommands:  []string{},
+	}
+	if m.status.Version == "" {
+		m.status.Version = cfg.Version
 	}
 	if len(cfg.Resume.History) > 0 {
 		// After the welcome, not before it: the transcript reads oldest-first

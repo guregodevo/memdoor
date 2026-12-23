@@ -47,7 +47,7 @@ func (m Model) liveBudget() int {
 	if m.height <= 0 {
 		return 0 // no size yet — nothing to measure against, so flush nothing
 	}
-	b := m.height - lipgloss.Height(m.renderHeader()) - lipgloss.Height(m.renderFooter()) - 2 - headroom
+	b := m.height - lipgloss.Height(m.renderFooter()) - 1 - headroom
 	if b < 1 {
 		b = 1
 	}

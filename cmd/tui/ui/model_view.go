@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"github.com/charmbracelet/x/ansi"
 	"strings"
 	"time"
 
@@ -13,11 +14,10 @@ import (
 // Pattern: OpenClaw one-file-per-concern. Same package, same behavior.
 
 // View renders the UI
-func (m Model) View() string { return m.view(true) }
-
-// view draws the window; withHeader is false when the header is on the
-// terminal's top rows (top_rows.go) and not part of the frame.
-func (m Model) view(withHeader bool) string {
+//
+// The header is not part of the frame: it is printed once above the
+// transcript (renderBanner, pages.go).
+func (m Model) View() string {
 	// Bubble Tea draws again from the cursor's row when the editor returns.
 	// An empty frame leaves that row where the frame began, so the window is
 	// redrawn in place and the old frame is not left above the new one.
@@ -27,9 +27,6 @@ func (m Model) view(withHeader bool) string {
 	if !m.ready {
 		return "\n  Initializing..."
 	}
-
-	// Header
-	header := m.renderHeader()
 
 	// Activity bar (sticky at bottom, above footer)
 	// Shows when: thinking, tools executing, or subagents running
@@ -105,7 +102,7 @@ func (m Model) view(withHeader bool) string {
 	extras := strings.Count(activityBar, "\n") + strings.Count(todosBar, "\n") +
 		strings.Count(autocompleteDropdown, "\n") + strings.Count(modelPicker, "\n") +
 		strings.Count(jumpBar, "\n")
-	vpHeight := m.height - lipgloss.Height(header) - lipgloss.Height(footer) - 2 - extras - headroom
+	vpHeight := m.height - lipgloss.Height(footer) - 1 - extras - headroom
 	// Outside the altscreen the view is not a screen, it is a block drawn at the
 	// bottom of the terminal and repainted in place. Sizing it to the full
 	// terminal height would repaint every line on every frame — exactly what
@@ -133,9 +130,6 @@ func (m Model) view(withHeader bool) string {
 
 	// Return full view
 	out := fmt.Sprintf("%s%s%s%s%s%s\n%s", m.viewport.View(), jumpBar, activityBar, todosBar, autocompleteDropdown, modelPicker, footer)
-	if withHeader {
-		out = header + "\n" + out
-	}
 
 	return out
 }
@@ -158,85 +152,45 @@ func (m *Model) setTitle(text string) {
 	m.title = title
 }
 
-// renderHeader renders the header bar
-func (m Model) renderHeader() string {
-	// Determine connection status (plain text label, color-coded)
-	var statusDot string
-	var statusColor string
-	if m.connected {
-		statusDot = "live"
-		statusColor = "10" // Green
-	} else {
-		statusDot = "offline"
-		statusColor = "9" // Red
-	}
-
-	// Apply color to status dot
-	coloredDotStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color(statusColor))
-
-	// Session key style
-	sessionStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color(colDim)). // Gray
-		PaddingLeft(2)
-
-	// Header left: status · channel · mode — always visible so the user
-	// knows where they are and which permission mode is active.
-	// The channel UUID used to sit here. It identified the session to the
-	// gateway and told the reader nothing; the TITLE — what you asked for —
-	// is what a person recognises a conversation by.
-	scopeStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(colRecall)).Bold(true)
-	titleStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(colText)).Bold(true)
-	title := m.title
-	if title == "" {
-		title = lipgloss.NewStyle().Foreground(lipgloss.Color(colDim)).Italic(true).Render("new session")
-	} else {
-		title = titleStyle.Render(title)
-	}
-	// THE VERSION, next to live (#90): in the footer it came last and a
-	// terminal under 150 columns cut it (v1.794.0, a tmux check at 120 and
-	// 100); here it is near the start and only the title can run out.
-	status := coloredDotStyle.Render(statusDot)
+// renderBanner is the window's first lines: the agent, the build, the project
+// and, for a conversation picked up again, its title. It is printed once above
+// the transcript and scrolls away with it; nothing in it changes after. What
+// does change is in the status row under the input (contextUse, Status.line).
+func (m Model) renderBanner() string {
+	dim := lipgloss.NewStyle().Foreground(lipgloss.Color(colDim))
+	parts := []string{lipgloss.NewStyle().Foreground(lipgloss.Color(colText)).Bold(true).Render(m.codeAgent)}
 	if m.status.Version != "" {
-		status += " " + lipgloss.NewStyle().Foreground(lipgloss.Color(colDim)).Render(m.status.Version)
+		parts = append(parts, dim.Render(m.status.Version))
 	}
-	left := sessionStyle.Render(fmt.Sprintf("%s · %s · %s · %s",
-		status, scopeStyle.Render(m.scopeLabel()), title, m.modeLabel()))
+	parts = append(parts, lipgloss.NewStyle().Foreground(lipgloss.Color(colRecall)).Bold(true).Render(m.scopeLabel()))
+	if m.title != "" {
+		parts = append(parts, lipgloss.NewStyle().Foreground(lipgloss.Color(colText)).Render(m.title))
+	}
+	line := " " + strings.Join(parts, dim.Render(" · "))
+	if m.width > 0 {
+		line = ansi.Truncate(line, m.width, "…")
+	}
+	return line + "\n"
+}
 
-	// Right: persistent context-window usage (Claude-style), color-graded by
-	// utilization so it warns as the window fills.
-	var right string
-	if m.contextTokens > 0 {
-		usage := formatTokensShort(m.contextTokens)
-		color := "245" // dim
-		if m.contextLimit > 0 {
-			pct := float64(m.contextTokens) / float64(m.contextLimit) * 100
-			usage = fmt.Sprintf("%s/%s · %.0f%%", formatTokensShort(m.contextTokens), formatTokensShort(m.contextLimit), pct)
-			switch {
-			case pct >= 90:
-				color = "9" // red
-			case pct >= 70:
-				color = "11" // yellow
-			}
+// contextUse is how full the model's context window is, for the status row:
+// "12.8k/200k · 6% ctx", graded as it fills. "" before the first turn.
+func (m Model) contextUse() string {
+	if m.contextTokens <= 0 {
+		return ""
+	}
+	usage, colour := formatTokensShort(m.contextTokens), colDim
+	if m.contextLimit > 0 {
+		pct := float64(m.contextTokens) / float64(m.contextLimit) * 100
+		usage = fmt.Sprintf("%s/%s · %.0f%%", formatTokensShort(m.contextTokens), formatTokensShort(m.contextLimit), pct)
+		switch {
+		case pct >= 90:
+			colour = colErr
+		case pct >= 70:
+			colour = colWarn
 		}
-		right = lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(usage + " ctx")
 	}
-
-	headerLine := left
-	if right != "" && m.width > 0 {
-		gap := m.width - lipgloss.Width(left) - lipgloss.Width(right) - 2
-		if gap < 1 {
-			gap = 1
-		}
-		headerLine = left + strings.Repeat(" ", gap) + right
-	}
-
-	return lipgloss.NewStyle().
-		Width(m.width).
-		BorderStyle(lipgloss.NormalBorder()).
-		BorderBottom(true).
-		BorderForeground(lipgloss.Color(colRule)).
-		Render(headerLine)
+	return lipgloss.NewStyle().Foreground(lipgloss.Color(colour)).Render(usage + " ctx")
 }
 
 // formatTokensShort renders a compact token count for the header: "12.8k", "950".
@@ -709,7 +663,25 @@ func (m Model) renderFooter() string {
 		}
 	}
 	help := helpStyle.Render(keys)
-	if status := m.status.line(); status != "" {
+	status := m.status.line()
+	sep := lipgloss.NewStyle().Foreground(lipgloss.Color(colDim)).Render("  ·  ")
+	if use := m.contextUse(); use != "" {
+		// First on the row: the row is cut at the window's edge, and how full
+		// the context is must not be what is cut.
+		if status != "" {
+			use += sep
+		}
+		status = use + status
+	}
+	// The header said live or offline; a gateway that went away is said here.
+	if m.everConnected && !m.connected {
+		off := lipgloss.NewStyle().Foreground(lipgloss.Color(colErr)).Render("offline")
+		if status != "" {
+			off += sep
+		}
+		status = off + status
+	}
+	if status != "" {
 		line := lipgloss.NewStyle().PaddingLeft(2).Render(status)
 		help = line + "\n" + help
 	}

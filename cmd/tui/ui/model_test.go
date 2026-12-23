@@ -153,15 +153,21 @@ func TestEnterEmptyDoesNothing(t *testing.T) {
 	}
 }
 
-// TestContextHeaderShowsTokens: the persistent token usage indicator.
-func TestContextHeaderShowsTokens(t *testing.T) {
+// TestContextUseIsInTheStatusRow: the persistent token usage indicator,
+// first on the row under the input.
+func TestContextUseIsInTheStatusRow(t *testing.T) {
 	m := NewModel("", "", "", "", nil)
 	m.width = 120
 	m.contextTokens = 12800
 	m.contextLimit = 28672
 
-	got := m.renderHeader()
-	if !strings.Contains(got, "ctx") || !strings.Contains(got, "12.8k") || !strings.Contains(got, "45%") {
-		t.Errorf("header = %q; want '12.8k/28.7k · 45%% ctx'", got)
+	got := stripANSI(m.renderFooter())
+	if !strings.Contains(got, "12.8k/28.7k · 45% ctx") {
+		t.Errorf("footer = %q; want '12.8k/28.7k · 45%% ctx'", got)
+	}
+	m.status.Branch = "main"
+	row := stripANSI(m.renderFooter())
+	if strings.Index(row, "ctx") > strings.Index(row, "⎇ main") {
+		t.Errorf("context use comes first on the row, the row is cut at the edge: %q", row)
 	}
 }
