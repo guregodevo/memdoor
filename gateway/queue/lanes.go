@@ -70,6 +70,12 @@ func (sl *SessionLane) Dequeue() *AgentJob {
 	defer sl.mu.Unlock()
 
 	if len(sl.queue) == 0 {
+		// The lane is closed HERE, under the same lock that found the queue
+		// empty. Clearing active after Dequeue returned left a gap the size of
+		// a lock: an EnqueueJob in it appended its job and saw active==true, so
+		// the lane was never handed to a global lane again and the job sat in
+		// the queue with no worker left to run it.
+		sl.active = false
 		return nil
 	}
 
@@ -348,11 +354,10 @@ func (qm *QueueManager) processSessionLane(sessionLane *SessionLane, globalLane 
 		// Dequeue next job
 		job := sessionLane.Dequeue()
 		if job == nil {
-			// No more jobs in session lane
-			sessionLane.mu.Lock()
-			sessionLane.active = false
-			sessionLane.mu.Unlock()
-
+			// Dequeue closed the lane under the lock that found the queue
+			// empty (see SessionLane.Dequeue): clearing active here would
+			// reopen the gap it closed, and could unset a flag a job that
+			// arrived in between had just set.
 			qm.log.Debug("Session lane complete",
 				slog.String("session", sessionLane.sessionKey))
 			return

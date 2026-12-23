@@ -61,7 +61,7 @@ func viewFor(tool string) ToolView {
 		return workflowView{}
 	case "jgrep", "jread", "jlogs":
 		return judgedView{tool: strings.ToLower(tool)}
-	case "apply_patch", "edit", "edit_file", "write", "write_file", "create_file", "str_replace":
+	case "apply_patch", "edit", "edit_file", "write", "write_file", "create_file", "str_replace", "search_replace":
 		return writeView{tool: tool}
 	case "todo_write", "todo_read", "exit_plan_mode":
 		return planView{tool: tool}
