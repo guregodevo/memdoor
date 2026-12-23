@@ -266,6 +266,28 @@ func noWorkspaceErrorMessage(topName string) error {
 		topName)
 }
 
+// whoAmI is the signed-in account and its workspace, as the gateway says.
+type whoAmI struct {
+	User struct {
+		Email       string `json:"email"`
+		WorkspaceID string `json:"workspace_id"`
+	} `json:"user"`
+	Slug string `json:"workspace_slug"`
+}
+
+// owns reports whether ws names the account's workspace, by slug or id.
+func (w whoAmI) owns(ws string) bool { return ws == w.Slug || ws == w.User.WorkspaceID }
+
+// accountWorkspace asks the gateway who is signed in; false when it does not
+// answer or the slug it gives is not one.
+func accountWorkspace(c *Client) (whoAmI, bool) {
+	var who whoAmI
+	if err := c.GetJSON("/api/auth/whoami", &who); err != nil || !slugShape.MatchString(who.Slug) {
+		return whoAmI{}, false
+	}
+	return who, true
+}
+
 // ownWorkspace is the workspace a person's turns run in: their own. One
 // account has one workspace (2026-10-20) and the gateway closes a window's
 // socket on any other (2026-10-30), so a pin naming another — a
@@ -279,17 +301,11 @@ func ownWorkspace(c *Client, ws string) string {
 	if pinned && (source.kind == "flag" || source.kind == "env") {
 		return ws
 	}
-	var who struct {
-		User struct {
-			Email       string `json:"email"`
-			WorkspaceID string `json:"workspace_id"`
-		} `json:"user"`
-		Slug string `json:"workspace_slug"`
-	}
-	if err := c.GetJSON("/api/auth/whoami", &who); err != nil || !slugShape.MatchString(who.Slug) {
+	who, ok := accountWorkspace(c)
+	if !ok {
 		return ws
 	}
-	if ws == who.Slug || ws == who.User.WorkspaceID {
+	if who.owns(ws) {
 		return ws
 	}
 	if ws != "" && pinned {

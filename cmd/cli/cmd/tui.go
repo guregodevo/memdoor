@@ -117,7 +117,10 @@ func runTUI(opts tuiOptions) error {
 		// gateway builds carries it.
 		ws := workspaceSlug
 		if opts.workspace != "" {
-			ws = opts.workspace
+			var werr error
+			if ws, werr = resumeWorkspace(c, opts.workspace, opts.resumeChannelID); werr != nil {
+				return werr
+			}
 		} else {
 			ws = ownWorkspace(c, ws)
 		}

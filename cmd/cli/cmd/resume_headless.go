@@ -82,6 +82,11 @@ func resumeHeadless(r sessionRecord, limit int, follow bool) error {
 		return err
 	}
 	c := NewClient()
+	ws, err := resumeWorkspace(c, r.Workspace, r.ChannelID)
+	if err != nil {
+		return err
+	}
+	r.Workspace = ws
 	params := url.Values{}
 	params.Set("limit", strconv.Itoa(limit))
 	var result struct {
