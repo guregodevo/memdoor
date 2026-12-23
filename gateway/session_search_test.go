@@ -253,3 +253,14 @@ func TestClipDoesNotTearRunes(t *testing.T) {
 		t.Errorf("utf8ClipHead produced invalid UTF-8: %q", head)
 	}
 }
+
+// The archive's two settings are read by the gateway, so the settings PUT
+// must take them: unwritable, "one setting turns archiving off" was only the
+// environment variable (found driving the window, 2026-12-24).
+func TestSessionArchiveSettingsAreWritable(t *testing.T) {
+	for _, k := range []string{settingSessionArchive, settingSessionSearch} {
+		if !globalSettingKeys[k] {
+			t.Errorf("%q is read by the gateway and cannot be written", k)
+		}
+	}
+}

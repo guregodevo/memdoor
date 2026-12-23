@@ -198,7 +198,7 @@ func renderHits(hits *archive.Hits) string {
 		return msg
 	}
 	var b strings.Builder
-	scope := "this project"
+	scope := "every project"
 	if hits.Project != "" {
 		scope = hits.Project
 	}
