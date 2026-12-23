@@ -119,21 +119,50 @@ type commandView struct{}
 
 func (commandView) Colour() string { return colRun }
 
+// Label is what the call says it does, when it says so (the shell tool's
+// description); else the command itself.
 func (commandView) Label(input string, width int) string {
+	if d := commandDescription(input); d != "" {
+		return cutTo(d, width-6)
+	}
 	if cmd := stringField(input, "command"); cmd != "" {
-		max := width - 15 // room for "Bash()" and the margins
-		if max < 40 {
-			max = 40
-		}
-		if len(cmd) > max {
-			cmd = cmd[:max-3] + "..."
-		}
-		return fmt.Sprintf("Bash(%s)", cmd)
+		return fmt.Sprintf("Bash(%s)", cutTo(cmd, width-15)) // room for "Bash()" and the margins
 	}
 	return genericLabel(displayName("bash"), input, width)
 }
 
 func (commandView) Body(ToolRender) string { return "" }
+
+// commandLine is the command, drawn under a line that describes it; "" when
+// the call's line is the command already. It is not the view's Body: a body
+// stands in for the result, and a command's result is still drawn.
+func commandLine(input string, width int, expand bool) string {
+	cmd := stringField(input, "command")
+	if cmd == "" || commandDescription(input) == "" {
+		return ""
+	}
+	if !expand {
+		cmd = cutTo(strings.Join(strings.Fields(cmd), " "), width-9)
+	}
+	return lipgloss.NewStyle().Foreground(lipgloss.Color(colDim)).Render("  ⎿ $ " + cmd)
+}
+
+// commandDescription is the one line a shell call gives for the person
+// watching, or "" when it gives none.
+func commandDescription(input string) string {
+	return strings.Join(strings.Fields(stringField(input, "description")), " ")
+}
+
+// cutTo shortens s to max characters, never under 40, with an ellipsis.
+func cutTo(s string, max int) string {
+	if max < 40 {
+		max = 40
+	}
+	if r := []rune(s); len(r) > max {
+		return string(r[:max-3]) + "..."
+	}
+	return s
+}
 
 // ---- reading and searching --------------------------------------------------
 

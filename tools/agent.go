@@ -308,6 +308,9 @@ const bashDescription = "Run ONE shell command and return its output. You are AL
 
 type BashInput struct {
 	Command string `json:"command" jsonschema_description:"A SINGLE bash command to run in the working directory (e.g. \"go build ./...\", \"go test ./...\", \"ls\"). Chain with && only when the steps are inseparable. Do not cd to the project root — you are already there."`
+	// Description is for the person watching: the window draws it as the
+	// call's line, with the command under it.
+	Description string `json:"description,omitempty" jsonschema_description:"What this command does, in one short plain line for the person watching (e.g. \"Run the unit tests\", \"List the Go files that changed\"). No trailing period."`
 	// Cwd is HARNESS-INJECTED (coder-workdir confinement), not model-facing.
 	//
 	// `json:"-"` keeps it out of the GENERATED SCHEMA — the tag it carried until
