@@ -400,3 +400,16 @@ func TestATurnNotDoneEndsOnARecap(t *testing.T) {
 		t.Errorf("cron body = %q", got)
 	}
 }
+
+func TestNotShownDoneIsReadByThePerson(t *testing.T) {
+	got := notShownDone(1, 16_000, 0)
+	if want := "\n\n⚠ I could not confirm this is done after 1 more round (16k tokens). Say continue, or what to do instead."; got != want {
+		t.Fatalf("no budget set:\n got %q\nwant %q", got, want)
+	}
+	if got := notShownDone(3, 52_000, 50_000); !strings.Contains(got, "after 3 more rounds (52k tokens)") || !strings.Contains(got, "turn_token_budget, 50k") {
+		t.Fatalf("a spent budget is named: %q", got)
+	}
+	if got := notShownDone(0, 0, 0); strings.Contains(got, "more round") {
+		t.Fatalf("no extra round, none claimed: %q", got)
+	}
+}

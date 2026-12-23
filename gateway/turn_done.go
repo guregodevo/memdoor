@@ -666,3 +666,18 @@ func (v *turnVerdict) exitZeroFailed(ctx context.Context, command, output string
 		slog.Float64("p_failed", res.Answers["failed"].ProbabilityTrue), slog.Bool("failed", failed))
 	return failed
 }
+
+// notShownDone ends an answer whose turn the checks do not show finished and
+// which may not go on alone any more. It is read by the person: no setting's
+// name unless a budget was set and spent.
+func notShownDone(rounds int, spent, budget int64) string {
+	tried := ""
+	if rounds > 0 {
+		tried = fmt.Sprintf(" after %d more round%s (%s tokens)", rounds, plural(rounds), approxTokens(spent))
+	}
+	limit := ""
+	if budget > 0 {
+		limit = fmt.Sprintf(" The budget for going on alone is spent (turn_token_budget, %s).", approxTokens(budget))
+	}
+	return fmt.Sprintf("\n\n⚠ I could not confirm this is done%s.%s Say continue, or what to do instead.", tried, limit)
+}

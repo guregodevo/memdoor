@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"memdoor/tools"
 	"regexp"
 	"sort"
 	"strings"
@@ -213,8 +214,10 @@ func (m Model) renderMessage(msg Message) string {
 			case msg.ToolError != "":
 				errorStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(colErr))
 				dimStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(colDim))
-				output.WriteString(errorStyle.Render(toolErrorLines(msg.ToolError, m.width)))
-				if msg.ToolInput != "" {
+				output.WriteString(errorStyle.Render(toolErrorLines(tools.ForThePerson(msg.ToolError), m.width)))
+				// The raw input, for a call whose frame does not show it
+				// already: a command is in its line, a patch in its diff.
+				if msg.ToolInput != "" && viewBody == "" && !isCommand {
 					output.WriteString("\n")
 					output.WriteString(dimStyle.Render(toolErrorInput(msg.ToolInput, m.width)))
 				}
@@ -231,7 +234,7 @@ func (m Model) renderMessage(msg Message) string {
 				// Tool frames are EXPANDABLE (ctrl+o) — an 8-line cap hides exactly
 				// what the babysitting user needs (a question's context, the todo
 				// honesty note, a long build error).
-				body := m.formatToolOutput(msg.ToolName, msg.ToolOutput)
+				body := m.formatToolOutput(msg.ToolName, tools.ForThePerson(msg.ToolOutput))
 				if quietShell(msg) {
 					// Drawn expanded (ctrl+o), or as the newest call of a
 					// running turn: what a done command printed is

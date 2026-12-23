@@ -594,11 +594,25 @@ func bashFailedOutput(command, output, task string, err error) string {
 		if body == "" {
 			body = "(no output)"
 		}
-		return body + fmt.Sprintf("\n\n(%s. In a command that only reads this is a result, not a broken command: "+
-			"grep found no match, or a path it names (ls, cat, head) does not exist.)", err.Error())
+		return body + fmt.Sprintf("\n\n(%s"+commandReadNote, err.Error())
 	}
 	logs.New("Agent").WithError(err).Error("Bash command failed", slog.String("command", command))
-	return fmt.Sprintf(CommandFailedPrefix+"%s): `%s`\nOutput: %s\nThe command line above is exactly what ran — fix IT (wrong subcommand, missing flag, wrong path) and retry; do not repeat it unchanged.", err.Error(), command, output)
+	return fmt.Sprintf(CommandFailedPrefix+"%s): `%s`\nOutput: %s"+commandFailedAdvice, err.Error(), command, output)
+}
+
+// What a command's result says to the model about its exit status. The
+// window leaves these out (ForThePerson): they are advice on the next call.
+const (
+	commandFailedAdvice = "\nThe command line above is exactly what ran — fix IT (wrong subcommand, missing flag, wrong path) and retry; do not repeat it unchanged."
+	commandReadNote     = ". In a command that only reads this is a result, not a broken command: " +
+		"grep found no match, or a path it names (ls, cat, head) does not exist.)"
+)
+
+// ForThePerson is a tool result as the window draws it: the same text
+// without the sentences written for the model.
+func ForThePerson(result string) string {
+	result = strings.ReplaceAll(result, commandFailedAdvice, "")
+	return strings.ReplaceAll(result, commandReadNote, ")")
 }
 
 // CommandFailedPrefix opens the result of a command that exited non-zero. The
