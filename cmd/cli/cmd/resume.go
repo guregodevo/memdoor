@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"memdoor/pkg/shared"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -215,6 +216,28 @@ every one.`,
 			dir:             resumeDir,
 		})
 	},
+}
+
+// resumeWorkspace is the workspace a recorded conversation opens in. The
+// record names the workspace it was started in; when that is no longer the
+// account's (the workspace was removed, or the account moved), the gateway
+// closes the socket on it. A conversation the account can still read opens
+// in the account's own workspace; one the gateway no longer has is an error
+// that says so, before a window opens on a refused socket.
+func resumeWorkspace(c *Client, recorded, channelID string) (string, error) {
+	who, ok := accountWorkspace(c)
+	if !ok || who.owns(recorded) {
+		return recorded, nil
+	}
+	email := strings.Map(dropControl, who.User.Email)
+	var page struct{}
+	if err := c.GetJSON("/api/channels/"+url.PathEscape(channelID)+"/messages?limit=1", &page); err != nil {
+		return "", fmt.Errorf("conversation %s was recorded in workspace %q, and this gateway no longer has it for %s (workspace %q): %v. `memdoor resume --all` lists the others",
+			shortID(channelID), recorded, email, who.Slug, err)
+	}
+	fmt.Fprintf(os.Stderr, "Conversation %s was recorded in workspace %q: opening it in %s's, %q.\n",
+		shortID(channelID), recorded, email, who.Slug)
+	return who.Slug, nil
 }
 
 // shortIDLen is how much of a conversation's id the window prints at exit
