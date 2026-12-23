@@ -97,7 +97,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg.(type) {
 	case assistantThinkingMsg, assistantStreamingMsg, assistantResponseMsg,
 		toolCallStartMsg, toolCallCompleteMsg, questionMsg, planProposalMsg, contextUpdateMsg,
-		toolProgressMsg, subagentWorkMsg, modelWaitMsg,
+		toolProgressMsg, subagentWorkMsg, modelWaitMsg, backgroundEndedMsg,
 		subagentStartMsg, subagentEndMsg, runCompleteMsg:
 		m.lastEventAt = time.Now()
 	}
@@ -1191,6 +1191,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.viewport.SetContent(m.renderMessages())
 		m.refreshFollow()
 		return m, nil
+
+	case backgroundEndedMsg:
+		m.note(backgroundEndedLine(msg.input, msg.how))
 
 	case toolProgressMsg:
 		// The tool is still running. Nothing to render in the transcript —

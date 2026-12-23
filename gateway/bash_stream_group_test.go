@@ -115,3 +115,45 @@ func TestTheCoderIsToldACommandWentOn(t *testing.T) {
 	}
 	os.Remove(logPath[1])
 }
+
+// A command left running that ends by itself says how it ended (#461); one
+// the turn stopped says nothing.
+func TestACommandLeftRunningSaysWhenItEnds(t *testing.T) {
+	for _, c := range []struct {
+		name, command, want string
+	}{
+		{"exit 0", "sleep 0.8", "exit 0"},
+		{"a failure", "sleep 0.8; exit 3", "exit 3"},
+	} {
+		told := make(chan string, 1)
+		ctx, endTurn := withTurnEnd(context.Background())
+		ctx = withLeftEnded(ctx, func(how string) { told <- how })
+		r := runStreamingCommand(ctx, c.command, "", 200*time.Millisecond, nil)
+		if !r.running {
+			endTurn()
+			t.Fatalf("%s: result %+v, want left running", c.name, r)
+		}
+		select {
+		case how := <-told:
+			if how != c.want {
+				t.Errorf("%s: told %q, want %q", c.name, how, c.want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Errorf("%s: nothing said when the command ended", c.name)
+		}
+		endTurn()
+		os.Remove(r.log)
+	}
+
+	told := make(chan string, 1)
+	ctx, endTurn := withTurnEnd(context.Background())
+	ctx = withLeftEnded(ctx, func(how string) { told <- how })
+	r := runStreamingCommand(ctx, "sleep 30", "", 200*time.Millisecond, nil)
+	defer os.Remove(r.log)
+	endTurn()
+	select {
+	case how := <-told:
+		t.Fatalf("the turn stopped the command and it was announced: %q", how)
+	case <-time.After(1500 * time.Millisecond):
+	}
+}

@@ -125,7 +125,7 @@ func NewAgentExecutorAdapter(runtime *AgentRuntime, routes sessionLookup) *Agent
 		// the broadcaster directly.
 		if agentEvent.Stream == infra.EventStreamTool {
 			switch agentEvent.Data["event"] {
-			case toolEventProgress, subagentEvent:
+			case toolEventProgress, subagentEvent, backgroundEndedEvent:
 				return
 			}
 		}

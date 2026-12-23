@@ -35,6 +35,10 @@ const (
 	// this file emits, beside the existing "start" / "complete".
 	toolEventProgress = "progress"
 	subagentEvent     = "subagent"
+	// backgroundEndedEvent says a command a bash call left running has ended
+	// (bash_stream.go): its call's input, and how it ended in "state". The
+	// call returned long before, so no tool frame can carry it.
+	backgroundEndedEvent = "background"
 )
 
 // modelWaitEvent is the beat sent while a model call is in flight. A local

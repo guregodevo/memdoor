@@ -125,6 +125,9 @@ func (a *TUIEventAdapter) handleToolUpdate(event *consumer.ProcessedEvent) {
 		case "progress":
 			a.program.Send(toolProgressMsg{toolName: data.Tool, seconds: data.Seconds})
 			return
+		case "background":
+			a.program.Send(backgroundEndedMsg{input: data.Input, how: data.State})
+			return
 		case "subagent":
 			a.program.Send(subagentWorkMsg{sessionID: data.Session, agent: data.Agent, tool: data.Tool, seconds: data.Seconds, done: data.State == "done"})
 			return

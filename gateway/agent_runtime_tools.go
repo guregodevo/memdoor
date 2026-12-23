@@ -692,6 +692,15 @@ func (ar *AgentRuntime) executeToolUnredacted(ctx context.Context, toolUse *llm.
 		// event name would be dropped: the TUI's live path is
 		// OnAgentEvent -> consumer.ProcessEvent -> handleToolUpdate.
 		var sofar strings.Builder
+		// A command the call leaves running says when it ends (#461).
+		ctx := withLeftEnded(ctx, func(how string) {
+			ar.events.EmitEvent(runID, infra.EventStreamTool, sessionID, map[string]interface{}{
+				"event": backgroundEndedEvent,
+				"tool":  toolUse.Name,
+				"input": secrets.RedactText(string(toolUse.Input)),
+				"state": how,
+			})
+		})
 		out, err := streamer.Stream(ctx, toolUse.Input, func(chunk string) {
 			sofar.WriteString(chunk)
 			// The same cleaning the result gets: a `cat` of a binary file
