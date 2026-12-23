@@ -138,7 +138,6 @@ type Model struct {
 	mentionStart      int                          // where the @ being completed sits in the input
 	expandTools       bool                         // ctrl+o: show tool frames untruncated
 	editing           bool                         // the files panel's editor has the terminal
-	top               *TopRows                     // the header on the terminal's top rows; nil draws it in the frame
 	autocompleteIndex int                          // Selected autocomplete index
 	filteredCommands  []string                     // Filtered commands for autocomplete
 	codeAgent         string                       // agent a coding turn is dispatched to (the coder)

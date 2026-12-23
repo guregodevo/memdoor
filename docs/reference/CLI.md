@@ -875,19 +875,6 @@ unattended: once the decision model judges a turn unfinished by its receipts,
 the turn continues on the model's own "next" until it is shown done or the
 budget is spent ([DECIDE.md](../features/DECIDE.md), settings).
 
-### The window's header (`MEMDOOR_HEADER`)
-
-The window keeps its header on the first rows of the terminal, and the
-transcript scrolls under it into the terminal's own history.
-
-| Value | Header |
-|---|---|
-| unset | On the terminal's top rows (macOS, Linux). |
-| `inline` | Drawn with the frame, above the live messages. Windows always uses this. |
-
-A resize can leave one copy of the header in the history: the terminal moves
-the rows before the window is told.
-
 ### Approval mode (workspace setting `approve`, or `MEMDOOR_APPROVE`)
 
 Memdoor is always-auto; a company that forbids "the default yolo mode"

@@ -239,7 +239,6 @@ func (m *Model) filesLoadPreview() {
 // updateFilesPanel takes every key while the panel is open.
 func (m *Model) updateFilesPanel(msg tea.Msg) (handled bool, cmd tea.Cmd) {
 	if done, ok := msg.(filesEditorDoneMsg); ok {
-		m.top.Resume()
 		m.editing = false
 		if done.err != nil {
 			m.note("The editor returned: " + done.err.Error())
@@ -338,7 +337,6 @@ func (m *Model) updateFilesPanel(msg tea.Msg) (handled bool, cmd tea.Cmd) {
 		// (tui_stderr_darwin.go).
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stdout
-		m.top.Pause() // the editor has the whole terminal
 		m.editing = true
 		return true, tea.ExecProcess(c, func(err error) tea.Msg { return filesEditorDoneMsg{err: err} })
 	case tea.KeyBackspace:

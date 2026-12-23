@@ -140,18 +140,8 @@ type App struct {
 	// newPage opens the page at index page for an agent: a fresh channel,
 	// a poster bound to it, the model with its ops (cmd/cli builds it).
 	newPage func(agent string, page int) (Model, error)
-	// top draws the strip and the header on the terminal's first rows; nil
-	// leaves them in the frame.
-	top *TopRows
-}
-
-// WithTopRows keeps the strip and the header on the terminal's top rows.
-func (a App) WithTopRows(t *TopRows) App {
-	a.top = t
-	for i := range a.pages {
-		a.pages[i].top = t
-	}
-	return a
+	// bannered: the header was printed, once, above the transcript.
+	bannered bool
 }
 
 // NewApp starts with one page open. The factory is required: an App that
@@ -182,6 +172,10 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		a.width, a.height = t.Width, t.Height
 		var cmds []tea.Cmd
+		if !a.bannered {
+			a.bannered = true
+			cmds = append(cmds, tea.Println(a.pages[a.cur].renderBanner()))
+		}
 		for i := range a.pages {
 			cmds = append(cmds, a.updatePage(i, a.pageSize()))
 		}
@@ -248,7 +242,6 @@ func (a App) switchPage(n int) (tea.Model, tea.Cmd) {
 			panic("App: the page factory must build with PageConfig{Paged: true, Page: <index given>}")
 		}
 		m.background = true
-		m.top = a.top
 		a.pages = append(a.pages, m)
 		a.agents = append(a.agents, agent)
 		a.unseen = append(a.unseen, false)
@@ -329,10 +322,13 @@ func (a App) renderStrip() string {
 	return strings.Join(parts, "") + stripHint.Render("  ctrl+t switches")
 }
 
+// View is the page's frame. The header is not in it: it is printed once,
+// above the transcript, and scrolls away with it (banner). The strip is drawn
+// only when there is another page to switch to.
 func (a App) View() string {
-	if a.top.pinning() {
-		a.top.Set(strings.Split(a.renderStrip()+"\n"+a.pages[a.cur].renderHeader(), "\n"))
-		return a.pages[a.cur].view(false)
+	page := a.pages[a.cur].View()
+	if len(pageAgents()) < 2 {
+		return page
 	}
-	return fmt.Sprintf("%s\n%s", a.renderStrip(), a.pages[a.cur].View())
+	return fmt.Sprintf("%s\n%s", a.renderStrip(), page)
 }
