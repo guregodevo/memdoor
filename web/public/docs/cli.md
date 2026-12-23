@@ -211,7 +211,8 @@ file walked up from the current directory → `workspace_id` in
 
 One workspace per account. A `.memdoor/workspace` file or the config naming
 another: the window, `memdoor run` and `memdoor acp` open yours and say so
-in one line. `memdoor workspace use <slug>` updates the pin. A workspace
+in one line. `memdoor workspace use <slug>` updates a project's `.memdoor/workspace`
+pin; a stale `workspace_id` in `~/.memdoor/config.json` is rewritten in place. A workspace
 named with `-w` or `$MEMDOOR_WORKSPACE` is used as given.
 
 ## Next

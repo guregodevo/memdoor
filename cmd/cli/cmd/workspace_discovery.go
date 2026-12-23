@@ -293,12 +293,38 @@ func ownWorkspace(c *Client, ws string) string {
 		return ws
 	}
 	if ws != "" && pinned {
-		fmt.Fprintf(os.Stderr, "Workspace %q (%s) is not %s's: opening theirs, %q. `memdoor workspace use %s` updates the pin.\n",
-			ws, source, strings.Map(dropControl, who.User.Email), who.Slug, who.Slug)
+		// A stale install default (~/.memdoor/config.json) is this machine's
+		// pin, not a project's, and `memdoor workspace use` never rewrites it
+		// (it writes ./.memdoor/workspace): the line named a command that left
+		// the pin alone, so it came back from every directory. Rewrite the
+		// default here and say the one thing that happened.
+		if source.kind == "config" && isHomeConfig(source.loc) {
+			if err := config.SetWorkspaceID(source.loc, who.Slug); err != nil {
+				fmt.Fprintf(os.Stderr, "Workspace %q (%s) is not %s's: opening theirs, %q. Could not update %s: %v\n",
+					ws, source, strings.Map(dropControl, who.User.Email), who.Slug, source.loc, err)
+			} else {
+				fmt.Fprintf(os.Stderr, "Workspace %q (%s) is not %s's: opening theirs, %q, and %s now names it.\n",
+					ws, source, strings.Map(dropControl, who.User.Email), who.Slug, source.loc)
+			}
+		} else {
+			fmt.Fprintf(os.Stderr, "Workspace %q (%s) is not %s's: opening theirs, %q. `memdoor workspace use %s` updates the pin.\n",
+				ws, source, strings.Map(dropControl, who.User.Email), who.Slug, who.Slug)
+		}
 	}
 	workspaceSlug = who.Slug
 	c.workspaceSlug = who.Slug
 	return who.Slug
+}
+
+// isHomeConfig reports whether path is the install's config
+// (~/.memdoor/config.json), the one pin `memdoor workspace use` cannot
+// update from a project directory.
+func isHomeConfig(path string) bool {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return false
+	}
+	return sameDir(filepath.Dir(path), filepath.Join(home, shared.MemdoorDirName))
 }
 
 // slugShape is a workspace slug as the gateway's routes accept one
