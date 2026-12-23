@@ -224,8 +224,9 @@ func (m Model) renderMessage(msg Message) string {
 				// honesty note, a long build error).
 				body := m.formatToolOutput(msg.ToolName, msg.ToolOutput)
 				if quietShell(msg) {
-					// Only drawn expanded (ctrl+o): what a done command
-					// printed is secondary text (shell_run.go).
+					// Drawn expanded (ctrl+o), or as the newest call of a
+					// running turn: what a done command printed is
+					// secondary text (shell_run.go).
 					body = dimLines(body)
 				}
 				output.WriteString(resultBlock(body, 8, m.expandTools))

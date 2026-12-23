@@ -12,6 +12,10 @@ import (
 // are one line of the transcript ("Ran 3 shell commands"); ctrl+o draws each
 // with its command and its output, in grey (issue #455). A call that failed
 // keeps its frame.
+//
+// The newest call of a running turn keeps its frame too, until something
+// follows it: a command that takes no time would otherwise never be on screen,
+// only counted.
 
 // quietShell reports whether msg is a shell call that finished and succeeded.
 func quietShell(msg Message) bool {
@@ -22,10 +26,16 @@ func quietShell(msg Message) bool {
 	return shell && toolState(msg) == toolSucceeded
 }
 
+// shellHeld reports whether message i is the shell call a running turn has
+// just finished: the last message, still shown with its command and output.
+func (m Model) shellHeld(i int) bool {
+	return i == len(m.messages)-1 && m.busy() && quietShell(m.messages[i])
+}
+
 // shellRun returns the run of quiet shell calls message i belongs to: where
 // it starts and how many it holds. n is 0 when i is not one.
 func (m Model) shellRun(i int) (start, n int) {
-	if i < 0 || i >= len(m.messages) || !quietShell(m.messages[i]) {
+	if i < 0 || i >= len(m.messages) || !quietShell(m.messages[i]) || m.shellHeld(i) {
 		return i, 0
 	}
 	// What is printed to scrollback is frozen: a run does not reach back
@@ -40,15 +50,15 @@ func (m Model) shellRun(i int) (start, n int) {
 		start--
 	}
 	end := i + 1
-	for end < len(m.messages) && quietShell(m.messages[end]) {
+	for end < len(m.messages) && quietShell(m.messages[end]) && !m.shellHeld(end) {
 		end++
 	}
 	return start, end - start
 }
 
 // shellRunOpen reports whether the run that starts at start and holds n calls
-// can still grow: a shell call right after it is still running, or the run
-// ends the transcript while a turn runs. An open run is not printed to
+// can still grow: a shell call right after it is still running or still held,
+// or the run ends the transcript while a turn runs. An open run is not printed to
 // scrollback, where its count could not change.
 func (m Model) shellRunOpen(start, n int) bool {
 	end := start + n
@@ -57,7 +67,7 @@ func (m Model) shellRunOpen(start, n int) bool {
 	}
 	next := m.messages[end]
 	_, shell := viewFor(next.ToolName).(commandView)
-	return next.Role == "tool_call" && shell && !next.toolSettled()
+	return next.Role == "tool_call" && shell && (!next.toolSettled() || m.shellHeld(end))
 }
 
 // shellRunLine is the one line a run of n quiet shell calls leaves.
