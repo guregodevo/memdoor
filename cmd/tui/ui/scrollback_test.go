@@ -174,7 +174,15 @@ func TestEveryMessageIsPrintedExactlyOnce(t *testing.T) {
 	}
 
 	all := printed.String() + m.renderMessages()
+	// A finished shell call is one line with no output (shell_run.go): each
+	// of the 13 is counted by that line.
+	if n := strings.Count(stripANSI(all), "Ran 1 shell command"); n != 13 {
+		t.Errorf("%d shell-call lines across scrollback+viewport, want 13", n)
+	}
 	for i := 0; i < 40; i++ {
+		if i%3 == 1 {
+			continue
+		}
 		if n := strings.Count(all, marker(i)); n != 1 {
 			t.Errorf("message %d appears %d times across scrollback+viewport, want 1", i, n)
 		}

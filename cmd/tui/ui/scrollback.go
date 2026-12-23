@@ -79,6 +79,11 @@ func (m Model) settledCount() int {
 		if !settled(m.messages[i]) || m.spawnLive(m.messages[i]) {
 			break
 		}
+		// A run of shell calls that can still grow is one line whose count
+		// is not final (shell_run.go).
+		if start, n := m.shellRun(i); n > 0 && !m.expandTools && m.shellRunOpen(start, n) {
+			break
+		}
 		final = i + 1
 	}
 	if final <= m.printedThrough {
@@ -89,7 +94,12 @@ func (m Model) settledCount() int {
 	// line the join puts between them.
 	budget, keep := m.liveBudget(), 0
 	for i := len(m.messages) - 1; i >= 0; i-- {
-		budget -= lipgloss.Height(m.renderBlock(i, m.messages[i])) + 1
+		block := m.renderBlock(i, m.messages[i])
+		if block == "" {
+			keep++ // drawn by the head of its run: no rows of its own
+			continue
+		}
+		budget -= lipgloss.Height(block) + 1
 		if budget < 0 && keep >= minLive {
 			break
 		}

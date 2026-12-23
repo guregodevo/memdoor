@@ -60,6 +60,16 @@ func blockKey(msg Message, width int, expanded bool, live string) uint64 {
 // renderBlock returns the rendered message, from cache when nothing about it
 // has changed.
 func (m Model) renderBlock(i int, msg Message) string {
+	// A run of finished shell calls is one line, drawn by its first call
+	// (shell_run.go). Not cached: the line follows the run's length.
+	if !m.expandTools {
+		if start, n := m.shellRun(i); n > 0 {
+			if start != i {
+				return ""
+			}
+			return shellRunLine(n)
+		}
+	}
 	// A frame that is still running draws a spinner whose glyph comes from the
 	// clock: caching it would freeze the animation.
 	if msg.Role == "tool_call" && !msg.toolSettled() {

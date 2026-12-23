@@ -37,7 +37,7 @@ func TestBashLiveTailRendersThenCollapses(t *testing.T) {
 		t.Errorf("Took must not appear while still running:\n%s", running)
 	}
 
-	// Completion collapses the pane and shows Took.
+	// Completion leaves one line; ctrl+o shows the frame with Took.
 	// (Make the elapsed non-zero so Took renders.)
 	for i := range m.messages {
 		if m.messages[i].Role == "tool_call" && m.messages[i].ToolName == "bash" {
@@ -47,6 +47,11 @@ func TestBashLiveTailRendersThenCollapses(t *testing.T) {
 	step(toolCallCompleteMsg{toolName: "bash", toolOutput: "line 1\nline 2\nline 3\n"})
 
 	done := stripANSI(m.renderMessages())
+	if !strings.Contains(done, "Ran 1 shell command") || strings.Contains(done, "line 3") || strings.Contains(done, "live · ") {
+		t.Errorf("a finished command is one line, its output gone:\n%s", done)
+	}
+	m.expandTools = true
+	done = stripANSI(m.renderMessages())
 	if strings.Contains(done, "live · ") {
 		t.Errorf("live pane should be gone after completion:\n%s", done)
 	}
