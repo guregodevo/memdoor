@@ -17,6 +17,9 @@ func testArchive(t *testing.T) *archive.Store {
 		t.Fatalf("open archive: %v", err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
+	// TestMain turns archiving off for the package; a test of the archive
+	// clears that, so the default (on) and the workspace setting decide.
+	t.Setenv(envSessionArchive, "")
 	prev := SetSessionArchive(s)
 	t.Cleanup(func() { SetSessionArchive(prev) })
 	return s
@@ -32,7 +35,7 @@ func TestArchivedBeforeTheTrimDropsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	const sessionID = "agent:archive-trim:main"
-	recordSessionProject(sessionID, "/proj/trim")
+	recordSessionProject(sessionID, filepath.Clean("/proj/trim"))
 	t.Cleanup(func() { archiveProjects.Delete(sessionID) })
 
 	first := "the very first turn: how did we fix the flaky upload test"
@@ -63,7 +66,7 @@ func TestArchivedBeforeTheTrimDropsIt(t *testing.T) {
 	if strings.Contains(string(raw), first) {
 		t.Fatal("the test needs the transcript trimmed; the first turn is still in the file")
 	}
-	hits, err := store.Search(archive.Query{Text: "flaky upload test", Project: "/proj/trim"})
+	hits, err := store.Search(archive.Query{Text: "flaky upload test", Project: filepath.Clean("/proj/trim")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +157,7 @@ func TestArchivedToolCallCarriesCommandAndStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	const sessionID = "agent:archive-tool:main"
-	recordSessionProject(sessionID, "/proj/tool")
+	recordSessionProject(sessionID, filepath.Clean("/proj/tool"))
 	t.Cleanup(func() { archiveProjects.Delete(sessionID) })
 
 	if err := sp.SaveMessages(sessionID, []llm.MessageParam{
@@ -163,7 +166,7 @@ func TestArchivedToolCallCarriesCommandAndStatus(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	hits, err := store.Search(archive.Query{Text: "make up", Project: "/proj/tool", ToolsOnly: true})
+	hits, err := store.Search(archive.Query{Text: "make up", Project: filepath.Clean("/proj/tool"), ToolsOnly: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,3 +195,48 @@ func itoaTest(n int) string {
 
 // readAllRecordsFile is the transcript's bytes, for asserting the trim ran.
 func readAllRecordsFile(path string) ([]byte, error) { return os.ReadFile(path) }
+
+// A channel session's TRANSCRIPT key is "<session.ID>:agent:<name>", and that
+// is the key writeBatch archives by — so the project has to be recorded under
+// it. Recorded under session.ID alone, every archived row carried an empty
+// project and a project's own search found nothing (measured in the live
+// archive: 339 rows, all project=”).
+func TestArchivedProjectIsRecordedUnderTheTranscriptKey(t *testing.T) {
+	store := testArchive(t)
+	sp, err := NewSessionPersistence(nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What a channel session looks like: the session key, and the transcript
+	// key derived from it by transcriptKeyOf (agent_runtime_fit.go).
+	const sessionID = "workspace:ws1:channel:chan-1"
+	sess := &Session{ID: sessionID,
+		Metadata: map[string]interface{}{"transcript_agent": "coder"}}
+	transcript := transcriptKeyOf(sess)
+	if transcript == sessionID {
+		t.Fatalf("the test needs a channel session's derived key; got %q", transcript)
+	}
+	// The turn records the project under the SESSION key (what processMessage
+	// used before the fix) while the save archives under the transcript key:
+	// the lookup has to find it either way, or every archived row carries an
+	// empty project (339 of them in the live archive) and a project's own
+	// search finds nothing.
+	recordSessionProject(sessionID, filepath.Clean("/proj/channel"))
+	t.Cleanup(func() { archiveProjects.Delete(sessionID) })
+
+	if err := sp.SaveMessages(transcript, []llm.MessageParam{
+		llm.NewUserMessage(llm.NewTextBlock("a channel turn about the flaky upload test")),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	hits, err := store.Search(archive.Query{Text: "flaky upload", Project: filepath.Clean("/proj/channel")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits.Records) == 0 {
+		t.Fatal("a channel session's turn archived with no project: a project's own search finds nothing")
+	}
+	if hits.Records[0].Project != filepath.Clean("/proj/channel") {
+		t.Errorf("project = %q, want /proj/channel", hits.Records[0].Project)
+	}
+}

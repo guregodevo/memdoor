@@ -88,7 +88,10 @@ type Store struct {
 	// capBytes is the size ceiling for the database: past it the oldest
 	// records go first.
 	capBytes int64
-	mu       sync.Mutex
+	// path is the database file, read by the size test to compare the cap
+	// with what is on disk.
+	path string
+	mu   sync.Mutex
 }
 
 // Options configure a store. Zero values take the defaults.
@@ -114,7 +117,7 @@ func Open(dbPath string, opts Options) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("configure archive: %w", err)
 	}
-	s := &Store{db: db, log: log, capBytes: opts.CapBytes}
+	s := &Store{db: db, log: log, capBytes: opts.CapBytes, path: dbPath}
 	if s.capBytes <= 0 {
 		s.capBytes = DefaultCapBytes
 	}
@@ -453,11 +456,10 @@ func scanRecords(rows *sql.Rows) ([]TurnRecord, error) {
 	return out, rows.Err()
 }
 
-// windowAround is the short stretch of the same session around a hit: a
-// record either side, so a hit reads as the work it was part of.
-// windowAroundLocked is windowAround with s.mu held: the window is read in the
-// same snapshot as the search that found the hit. MUST be called with s.mu
-// held (Search holds it for the whole read).
+// windowAroundLocked is the short stretch of the same session around a hit: a
+// record either side, so a hit reads as the work it was part of. The window is
+// read in the same snapshot as the search that found the hit. MUST be called
+// with s.mu held (Search holds it for the whole read).
 func (s *Store) windowAroundLocked(hit TurnRecord) []TurnRecord {
 	rows, err := s.db.Query(`
 		SELECT id, session, project, ts, role, tool, command, exit_status, text, 0
@@ -551,16 +553,33 @@ func (s *Store) Count() (int64, error) {
 	return n, s.db.QueryRow(`SELECT COUNT(*) FROM session_turns`).Scan(&n)
 }
 
-// sizeBytes is the database's size on disk.
+// sizeBytes is the space the records actually take: the database's live
+// pages, which is what a cap on the archive's contents means.
+//
+// Not the file's size on disk, for two reasons. The journal is WAL (Open),
+// so the file lags behind what was written — a record just added lives in
+// the -wal until a checkpoint. And deleting rows does not shrink the file:
+// the freed pages stay in the file's freelist for reuse, so a file-size
+// measure stays high after a trim, the next save sees it over the cap again,
+// and the archive evicts every record it has and never gets back under
+// (measured: 400 records trimmed to 0 left a 135 KB file at a 128 KB cap).
+// page_count minus freelist_count is the data kept, and it falls when rows
+// go — so the cap settles and the archive keeps what fits.
 func (s *Store) sizeBytes() int64 {
-	var pages, pageSize int64
+	var pages, free, pageSize int64
 	if err := s.db.QueryRow(`PRAGMA page_count`).Scan(&pages); err != nil {
+		return 0
+	}
+	if err := s.db.QueryRow(`PRAGMA freelist_count`).Scan(&free); err != nil {
 		return 0
 	}
 	if err := s.db.QueryRow(`PRAGMA page_size`).Scan(&pageSize); err != nil {
 		return 0
 	}
-	return pages * pageSize
+	if pages <= free {
+		return 0
+	}
+	return (pages - free) * pageSize
 }
 
 // enforceCapLocked drops the oldest records until the database is back under
@@ -570,7 +589,8 @@ func (s *Store) enforceCapLocked() error {
 		return nil
 	}
 	// Drop a tenth at a time: one eviction per record written would otherwise
-	// delete in a loop as the archive hovered at the cap.
+	// delete in a loop as the archive hovered at the cap. sizeBytes falls as
+	// the rows go (freelist_count rises with them), so this settles.
 	for s.sizeBytes() > s.capBytes {
 		var victim int64
 		var cut int64
@@ -592,22 +612,45 @@ func (s *Store) enforceCapLocked() error {
 			Scan(&lastID, &lastTS); err != nil {
 			lastID, lastTS = victim, cut
 		}
-		if s.fts {
-			if _, err := s.db.Exec(`DELETE FROM session_turns_fts WHERE rowid IN
-				(SELECT id FROM session_turns WHERE id <= ?)`, lastID); err != nil {
-				return err
-			}
-		}
-		if _, err := s.db.Exec(`DELETE FROM session_turns WHERE id <= ?`, lastID); err != nil {
+		// The evicted rows' tool_calls mappings go with them, as they do in
+		// deleteWhere: a mapping left behind outlives its row, so a late tool
+		// result updates nothing while still reporting that it wrote, and the
+		// table grows without bound under the cap.
+		if err := s.deleteUpTo(lastID); err != nil {
 			return err
 		}
 		if err := s.setTrimmedBefore(lastTS); err != nil {
 			return err
 		}
-		// Reclaim the space so the ceiling is a real one on disk.
-		s.db.Exec(`VACUUM`)
+		// No VACUUM here: it rewrites the whole database, and this runs on
+		// the save path with the store's lock held. The freed pages are
+		// reused by later writes, and sizeBytes already discounts them.
 	}
 	return nil
+}
+
+// deleteUpTo removes every record up to and including id, with its index
+// entry and its tool_calls mapping, in one transaction.
+func (s *Store) deleteUpTo(id int64) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if s.fts {
+		if _, err := tx.Exec(`DELETE FROM session_turns_fts WHERE rowid IN
+			(SELECT id FROM session_turns WHERE id <= ?)`, id); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(`DELETE FROM tool_calls WHERE row_id IN
+		(SELECT id FROM session_turns WHERE id <= ?)`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM session_turns WHERE id <= ?`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // setTrimmedBefore records the moment the size cap cut the archive to.

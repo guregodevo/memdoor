@@ -253,7 +253,10 @@ func clipForSearch(s string, max int) string {
 	if len(s) <= max {
 		return s
 	}
-	return s[:max] + fmt.Sprintf(" … (%d more bytes)", len(s)-max)
+	// On a rune boundary: this is rendered into the model's context, and a
+	// torn rune costs tokens and reads as mojibake.
+	head := utf8ClipHead(s, max)
+	return head + fmt.Sprintf(" … (%d more bytes)", len(s)-len(head))
 }
 
 // settingSessionSearch turns the agent's session_search tool ON. It is off

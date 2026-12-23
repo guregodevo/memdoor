@@ -389,6 +389,13 @@ Examples:
 
 		params := url.Values{}
 		params.Set("q", query)
+		// Which directory this command was run from: the gateway is a daemon
+		// and cannot know it, so a bare search is scoped to this project the
+		// way the agent's session_search scopes to its own (issue #475: the
+		// same hits). --project names another one, `all`/`*` every one.
+		if dir, err := os.Getwd(); err == nil {
+			params.Set("dir", dir)
+		}
 		if project != "" {
 			params.Set("project", project)
 		}

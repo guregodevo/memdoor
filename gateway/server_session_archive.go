@@ -9,7 +9,12 @@ import (
 	"memdoor/gateway/archive"
 )
 
-// handleSessionSearch is GET /sessions/search?q=…&project=…&since=…&role=…&tools=1&limit=N
+// handleSessionSearch is GET /sessions/search?q=…&project=…&dir=…&since=…&role=…&tools=1&limit=N
+//
+// `dir` is the directory the caller is asking from — the CLI's cwd, the
+// window's curDir. It is what an absent `project` scopes to, so a bare
+// `memdoor sessions search "flaky upload"` searches this project like the
+// agent's session_search does, not every project on the machine.
 //
 // The same hits session_search returns to the model (renderHits), so a
 // person's `memdoor sessions search` and `/search` print what the agent would
@@ -29,7 +34,7 @@ func (s *Server) handleSessionSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	search := archive.Query{
 		Text:      text,
-		Project:   strings.TrimSpace(q.Get("project")),
+		Project:   endpointProject(q.Get("project"), q.Get("dir")),
 		Session:   strings.TrimSpace(q.Get("session")),
 		Role:      strings.TrimSpace(q.Get("role")),
 		ToolsOnly: q.Get("tools") == "1" || q.Get("tools") == "true",
@@ -137,4 +142,25 @@ func jsonError(msg string) string {
 		return `{"error":"internal"}`
 	}
 	return string(b)
+}
+
+// endpointProject decides which project a search over the endpoint covers,
+// with the same rules the agent's tool uses (searchProject,
+// session_search_tool.go): "*" or "all" is every project, a named directory
+// is that one, and ABSENT is the caller's own project — never every project.
+//
+// The gateway is a daemon and cannot know the person's directory, so the
+// caller says it: the CLI sends its cwd, the window sends curDir. With
+// neither a project nor a directory the search covers every project.
+func endpointProject(asked, callerDir string) string {
+	switch strings.TrimSpace(asked) {
+	case "*", "all":
+		return ""
+	case "":
+		// The caller did not name one; keep it to the project it reported
+		// rather than widening the search to every project on the machine.
+		return strings.TrimSpace(callerDir)
+	default:
+		return strings.TrimSpace(asked)
+	}
 }

@@ -176,7 +176,11 @@ func TestForgetRemovesAndSearchFindsNothing(t *testing.T) {
 // The window says when the size cap evicted the oldest records, instead of
 // pretending the archive is complete (#475 acceptance).
 func TestSizeCapEvictsOldestFirstAndSaysSo(t *testing.T) {
-	s := openTest(t, Options{CapBytes: 64 << 10})
+	// The empty schema is ~60 KB on disk, so the cap has to sit above that or
+	// every record is evicted the moment one is written and there is nothing
+	// left to search for. 128 KB leaves room for the records below and still
+	// makes the cap bite (400 of them take ~196 KB).
+	s := openTest(t, Options{CapBytes: 128 << 10})
 	base := time.Now().Add(-2 * time.Hour).Unix()
 	for i := 0; i < 400; i++ {
 		if _, err := s.Add([]TurnRecord{{
@@ -298,4 +302,81 @@ func TestSearchAndSaveRunConcurrently(t *testing.T) {
 	writers.Wait()
 	close(stop)
 	readers.Wait()
+}
+
+// Eviction takes the evicted rows' tool_calls mappings with them: a mapping
+// left behind outlives its row, so a late tool result updates nothing while
+// still reporting that it wrote, and the table grows under the cap.
+func TestSizeCapEvictionAlsoDropsToolCallsMappings(t *testing.T) {
+	// The cap has to bite: at 256 KB the 400 records below all fit and
+	// nothing was evicted, so the orphan count was 0 either way and the
+	// test proved nothing (caught by disabling the delete and re-running).
+	s := openTest(t, Options{CapBytes: 128 << 10})
+	base := time.Now().Add(-2 * time.Hour).Unix()
+	for i := 0; i < 400; i++ {
+		useID := "tu-" + itoa(i)
+		if _, err := s.Add([]TurnRecord{{
+			Session: "s1", Project: "/proj/a", Time: base + int64(i*10),
+			Role: RoleTool, Tool: "bash", Command: "build " + itoa(i),
+			ExitStatus: ExitUnknown, ToolUseID: useID,
+		}}); err != nil {
+			t.Fatalf("add %d: %v", i, err)
+		}
+	}
+	// Every mapping must point at a row that still exists.
+	var orphans int64
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM tool_calls c
+		WHERE NOT EXISTS (SELECT 1 FROM session_turns t WHERE t.id = c.row_id)`).Scan(&orphans); err != nil {
+		t.Fatal(err)
+	}
+	if orphans != 0 {
+		t.Errorf("%d tool_calls mappings outlived the rows evicted under them", orphans)
+	}
+}
+
+// The size the cap is compared against is the DATA KEPT: the file's size on
+// disk is not it. Deleting rows does not shrink the file (the pages go to
+// the freelist for reuse), so a file-size measure stays over the cap after a
+// trim and the archive evicts every record it has and never recovers —
+// measured: 400 records trimmed to 0 left a 135 KB file at a 128 KB cap.
+func TestSizeCapMeasuresDataKeptNotTheFile(t *testing.T) {
+	cap := int64(128 << 10)
+	s := openTest(t, Options{CapBytes: cap})
+	base := time.Now().Add(-2 * time.Hour).Unix()
+	for i := 0; i < 400; i++ {
+		if _, err := s.Add([]TurnRecord{{
+			Session: "s1", Project: "/proj/a", Time: base + int64(i*10),
+			Role: RoleUser, Text: "record number " + itoa(i) + " with enough text to take space",
+		}}); err != nil {
+			t.Fatalf("add %d: %v", i, err)
+		}
+	}
+	// Records were evicted (the cap bit) and some were kept: the archive
+	// settled at the cap instead of emptying itself.
+	n, err := s.Count()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n == 0 {
+		t.Fatal("every record was evicted: the cap never settles once the file has grown")
+	}
+	if n >= 400 {
+		t.Fatalf("count = %d, the cap did not evict anything", n)
+	}
+	if got := s.sizeBytes(); got > cap {
+		t.Errorf("sizeBytes() = %d, still over the %d cap after trimming", got, cap)
+	}
+	// The file on disk is allowed to be larger than the live data.
+	if fi, err := os.Stat(s.path); err == nil && fi.Size() < s.sizeBytes() {
+		t.Errorf("sizeBytes() = %d, more than the file's own %d", s.sizeBytes(), fi.Size())
+	}
+	// A second save at the same cap does not keep evicting: it settles.
+	n2, err := s.Add([]TurnRecord{{Session: "s1", Project: "/proj/a",
+		Time: base + 9999, Role: RoleUser, Text: "one more record"}})
+	if err != nil || n2 != 1 {
+		t.Fatalf("add after trim: n=%d err=%v", n2, err)
+	}
+	if after, _ := s.Count(); after == 0 {
+		t.Error("the next save emptied the archive again")
+	}
 }

@@ -163,7 +163,7 @@ func (w *tuiWiring) baseConfig(agent, chID, chName string, page int) ui.PageConf
 				params := url.Values{}
 				params.Set("q", query)
 				if dir := curDir(); dir != "" {
-					params.Set("project", dir)
+					params.Set("dir", dir)
 				}
 				var r struct {
 					Text string `json:"text"`

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"memdoor/gateway/archive"
 	"memdoor/gateway/logs"
@@ -322,7 +323,35 @@ func clipForArchive(s string) string {
 		return s
 	}
 	half := archiveToolResultMax / 2
-	return s[:half] + fmt.Sprintf("\n… (%d bytes cut) …\n", len(s)-archiveToolResultMax) + s[len(s)-half:]
+	// Cut on rune boundaries: a tool result holds UTF-8 (a passed test's
+	// output, a commit message), and a byte cut tears a rune in half.
+	head, tail := utf8ClipHead(s, half), utf8ClipTail(s, half)
+	return head + fmt.Sprintf("\n… (%d bytes cut) …\n", len(s)-len(head)-len(tail)) + tail
+}
+
+// utf8ClipHead is the first n bytes of s, stopping at a rune boundary so the
+// last rune is not left half-written.
+func utf8ClipHead(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
+}
+
+// utf8ClipTail is the last n bytes of s, starting at a rune boundary so the
+// first rune is not left half-written.
+func utf8ClipTail(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	start := len(s) - n
+	for start < len(s) && !utf8.RuneStart(s[start]) {
+		start++
+	}
+	return s[start:]
 }
 
 // sessionWorkdirKey is the session metadata key holding the directory a
@@ -346,10 +375,24 @@ func recordSessionProject(sessionID, dir string) {
 
 // sessionProject is the directory a session's records belong to, "" when none
 // was recorded.
+//
+// A channel session is known by two keys: its own ("workspace:X:channel:Y")
+// and the transcript's ("workspace:X:channel:Y:agent:<name>"), and the turn
+// and the archive do not always name the same one. Looking up both keeps a
+// project recorded under either — recorded under only one of them, every
+// archived row carried an empty project (339 of them in the live archive)
+// and a project's own search found nothing.
 func sessionProject(sessionID string) string {
 	if v, ok := archiveProjects.Load(sessionID); ok {
 		if s, _ := v.(string); s != "" {
 			return s
+		}
+	}
+	if base, _, ok := strings.Cut(sessionID, ":agent:"); ok {
+		if v, ok := archiveProjects.Load(base); ok {
+			if s, _ := v.(string); s != "" {
+				return s
+			}
 		}
 	}
 	return ""
