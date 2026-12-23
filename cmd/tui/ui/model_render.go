@@ -235,10 +235,10 @@ func (m Model) renderMessage(msg Message) string {
 				// what the babysitting user needs (a question's context, the todo
 				// honesty note, a long build error).
 				body := m.formatToolOutput(msg.ToolName, tools.ForThePerson(msg.ToolOutput))
-				if quietShell(msg) {
+				if quietKind(msg) != runNone {
 					// Drawn expanded (ctrl+o), or as the newest call of a
-					// running turn: what a done command printed is
-					// secondary text (shell_run.go).
+					// running turn: what a done command or search printed
+					// is secondary text (shell_run.go).
 					body = dimLines(body)
 				}
 				output.WriteString(resultBlock(body, 8, m.expandTools))
