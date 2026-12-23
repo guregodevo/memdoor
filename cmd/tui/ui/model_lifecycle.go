@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -57,7 +58,7 @@ func isNetworkCmd(cmd string) bool {
 	switch cmd {
 	case "/model-search",
 		"/usage", "/meter", "/model", "/update", "/remote", "/share", "/unshare",
-		"/clear", "/fresh", "/compact", "/handoff", "/mcp", "/w", "/workflow", "/connect", "/files", "/graph":
+		"/clear", "/fresh", "/compact", "/handoff", "/btw", "/mcp", "/w", "/workflow", "/connect", "/files", "/graph":
 		return true
 	}
 	return strings.HasPrefix(cmd, "/workflow:")
@@ -199,6 +200,28 @@ func (m *Model) runNetworkCmd(fields []string) tea.Cmd {
 		op, agent, task := m.handoff, m.codeAgent, strings.TrimSpace(strings.Join(fields[1:], " "))
 		m.note("Writing a handoff of this conversation …")
 		return func() tea.Msg { h, e := op(agent); return freshMsg{task: task, err: e, handoff: h} }
+	case "/btw":
+		// A side question (session_compact.go on the gateway): answered from
+		// the conversation with no tools, beside a turn that keeps running,
+		// and saved nowhere. The answer is a note of this window only.
+		if m.sideAnswer == nil {
+			m.note("/btw isn't available in this build.")
+			return nil
+		}
+		question := strings.TrimSpace(strings.Join(fields[1:], " "))
+		if question == "" {
+			m.note("/btw <question>: a side question, answered while a turn runs and not kept in the conversation.")
+			return nil
+		}
+		op, agent := m.sideAnswer, m.codeAgent
+		m.note("btw · answering beside the conversation …")
+		return func() tea.Msg {
+			answer, err := op(agent, question)
+			if err != nil {
+				return noteResultMsg{err: fmt.Errorf("btw · no answer: %w", err)}
+			}
+			return noteResultMsg{summary: "btw · " + answer + "\n(not kept in the conversation)"}
+		}
 	case "/compact":
 		// Summarize the conversation now (session_compact.go on the gateway):
 		// superseded tool output stubbed, all but the recent messages

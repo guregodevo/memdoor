@@ -113,3 +113,44 @@ func (s *Server) handleSessionHandoff(w http.ResponseWriter, r *http.Request) {
 		slog.String("session", key), slog.String("agent", in.Agent), slog.Int("bytes", len(handoff)))
 	_ = json.NewEncoder(w).Encode(map[string]any{"handoff": handoff})
 }
+
+// handleSessionSideAnswer is POST /api/sessions/btw {workspace, channel_id,
+// agent, question}: /btw in the TUI. The model answers a question about the
+// conversation; neither is saved. A turn that is running is left to run.
+func (s *Server) handleSessionSideAnswer(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, `{"error": "POST"}`, http.StatusMethodNotAllowed)
+		return
+	}
+	var in struct {
+		Workspace string `json:"workspace"`
+		ChannelID string `json:"channel_id"`
+		Agent     string `json:"agent"`
+		Question  string `json:"question"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		http.Error(w, `{"error": "bad json"}`, http.StatusBadRequest)
+		return
+	}
+	in.Agent = strings.ToLower(strings.TrimSpace(in.Agent))
+	in.Question = strings.TrimSpace(in.Question)
+	scope := strings.TrimSpace(in.Workspace)
+	if scope == "" || in.ChannelID == "" || in.Agent == "" || in.Question == "" {
+		http.Error(w, `{"error": "workspace, channel_id, agent and question are required"}`, http.StatusBadRequest)
+		return
+	}
+	key := shared.NewChannelSessionID(scope, in.ChannelID)
+	if !s.conversationAllowed(w, r, key) {
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	answer, err := s.agent.SideAnswer(r.Context(), transcriptKey(key, in.Agent), in.Agent, in.Question)
+	if err != nil {
+		w.WriteHeader(http.StatusBadGateway)
+		_ = json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
+		return
+	}
+	logs.New("Session").Info("side question answered, nothing saved",
+		slog.String("session", key), slog.String("agent", in.Agent), slog.Bool("turn_running", s.runActive(key)))
+	_ = json.NewEncoder(w).Encode(map[string]any{"answer": answer})
+}

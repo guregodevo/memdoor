@@ -407,6 +407,16 @@ const handoffInstructions = `Write a handoff for a fresh session that will conti
 // no tools. Tool output is clipped: the summary is of the work, not of what
 // a tool printed.
 func (ar *AgentRuntime) writeSummary(ctx context.Context, agent string, msgs []llm.MessageParam, instructions string) (string, error) {
+	return ar.writeAbout(ctx, agent, summarySystem, "summary", msgs, instructions)
+}
+
+// summarySystem is the system prompt of a summary or a handoff.
+const summarySystem = "You write summaries of a coding conversation so that the work can continue without it."
+
+// writeAbout is one utility call about msgs, no tools, on the first rung:
+// system says what the model is doing, instructions follow the conversation,
+// and what names the reply in an error ("summary", "answer").
+func (ar *AgentRuntime) writeAbout(ctx context.Context, agent, system, what string, msgs []llm.MessageParam, instructions string) (string, error) {
 	if ar.clientFactory == nil {
 		return "", fmt.Errorf("no model client")
 	}
@@ -423,7 +433,7 @@ func (ar *AgentRuntime) writeSummary(ctx context.Context, agent string, msgs []l
 	defer cancel()
 	resp, err := client.Messages().New(ctx, llm.MessageNewParams{
 		Model:     llm.Model(providers.ModelName),
-		System:    []llm.TextBlockParam{{Type: "text", Text: "You write summaries of a coding conversation so that the work can continue without it."}},
+		System:    []llm.TextBlockParam{{Type: "text", Text: system}},
 		Messages:  []llm.MessageParam{llm.NewUserMessage(llm.NewTextBlock(conversationText(msgs) + "\n\n---\n\n" + instructions))},
 		MaxTokens: maxOutputTokens(model),
 		Agent:     agent,
@@ -440,9 +450,9 @@ func (ar *AgentRuntime) writeSummary(ctx context.Context, agent string, msgs []l
 	text := strings.TrimSpace(b.String())
 	if text == "" {
 		if resp.StopReason == llm.StopReasonMaxTokens {
-			return "", fmt.Errorf("the model used its whole reply on reasoning and wrote no summary")
+			return "", fmt.Errorf("the model used its whole reply on reasoning and wrote no %s", what)
 		}
-		return "", fmt.Errorf("the model wrote no summary")
+		return "", fmt.Errorf("the model wrote no %s", what)
 	}
 	return text, nil
 }
@@ -489,6 +499,29 @@ func (ar *AgentRuntime) Handoff(ctx context.Context, transcript, agent string) (
 	}
 	conv, _ = compaction.ElideSpent(conv)
 	return ar.writeSummary(ctx, agent, conv, handoffInstructions)
+}
+
+// sideAnswerSystem is the system prompt of /btw.
+const sideAnswerSystem = "You answer a side question about a coding conversation that is still going on. You have no tools: you cannot read a file, run a command or change anything. Answer from the conversation you are given; when it does not say, say that it does not. Be brief."
+
+// SideAnswer is /btw: the answer to a question about the conversation as last
+// saved, in one utility call with no tools. Nothing is saved: the
+// conversation does not hold the question or the answer, and a turn that is
+// running is not touched.
+func (ar *AgentRuntime) SideAnswer(ctx context.Context, transcript, agent, question string) (string, error) {
+	if ar.persistence == nil {
+		return "", fmt.Errorf("no transcript store")
+	}
+	conv, err := ar.persistence.LoadRecentMessages(transcript, wholeTranscript)
+	if err != nil {
+		return "", err
+	}
+	conv, _ = compaction.ElideSpent(conv)
+	ask := "Side question from the person, to answer now: " + question
+	if len(conv) == 0 {
+		ask = "(The conversation has no messages yet.)\n\n" + ask
+	}
+	return ar.writeAbout(ctx, agent, sideAnswerSystem, "answer", conv, ask)
 }
 
 // handoffHead opens the first message of a session started by /handoff.
