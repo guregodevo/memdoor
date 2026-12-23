@@ -79,6 +79,10 @@ func (m Model) settledCount() int {
 		if !settled(m.messages[i]) || m.spawnLive(m.messages[i]) {
 			break
 		}
+		// The held call becomes part of a run's line when something follows.
+		if !m.expandTools && m.shellHeld(i) {
+			break
+		}
 		// A run of shell calls that can still grow is one line whose count
 		// is not final (shell_run.go).
 		if start, n := m.shellRun(i); n > 0 && !m.expandTools && m.shellRunOpen(start, n) {
