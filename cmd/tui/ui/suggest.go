@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"regexp"
 	"strings"
 )
 
@@ -121,9 +120,56 @@ func (m *Model) passOver(sent string) {
 	m.passedOver[text] = true
 }
 
-// committed matches a shell command that records or publishes the change, so
-// committing is no longer the next thing.
-var committed = regexp.MustCompile(`\b(git\s+(-\S+\s+\S+\s+)*(commit|push)|gh\s+pr\s+create)\b`)
+// committed reports whether a shell command records or publishes the change,
+// so committing is no longer the next thing. A regex could not tell a git flag
+// that takes a value (git -C dir commit) from one that does not (git --no-pager
+// commit): the first word of each command in the line is checked instead, and
+// the flags before the subcommand are stepped over.
+func committed(command string) bool {
+	for _, cmd := range splitCommands(command) {
+		fields := strings.Fields(cmd)
+		if len(fields) == 0 {
+			continue
+		}
+		switch fields[0] {
+		case "git":
+			if sub := gitSubcommand(fields[1:]); sub == "commit" || sub == "push" {
+				return true
+			}
+		case "gh":
+			if len(fields) > 2 && fields[1] == "pr" && fields[2] == "create" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// gitSubcommand is the git subcommand in args: the first word that is not a
+// flag or a flag's value.
+func gitSubcommand(args []string) string {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "-C" || a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace":
+			i++ // its value is the next word
+		case strings.HasPrefix(a, "-"):
+			// a flag, with its value attached (--git-dir=.git) or without one
+			// (--no-pager, --no-verify)
+		default:
+			return a
+		}
+	}
+	return ""
+}
+
+// splitCommands breaks a shell line at the separators that start a new command
+// in it: &&, ||, ;, a newline and a pipe.
+func splitCommands(command string) []string {
+	return strings.FieldsFunc(command, func(r rune) bool {
+		return r == '&' || r == '|' || r == ';' || r == '\n'
+	})
+}
 
 // sinceLastAsk reports whether the turn since the person last spoke changed
 // code and left the change uncommitted, and whether it answered at all.
@@ -141,13 +187,15 @@ func (m Model) sinceLastAsk() (changed, replied bool) {
 	for _, msg := range m.messages[start:] {
 		switch msg.Role {
 		case "tool_call":
-			if msg.ToolName == "apply_patch" || msg.ToolName == "search_replace" || msg.ToolName == "write_file" {
+			// Any tool the window draws as a write: the table of them lives in
+			// one place (viewFor), and naming three here missed edit_file.
+			if _, write := viewFor(msg.ToolName).(writeView); write {
 				changed = true
 			}
 			// The turn committed, pushed or opened a pull request after
 			// its edits: there is nothing left to suggest committing.
 			if _, shell := viewFor(msg.ToolName).(commandView); shell && toolState(msg) == toolSucceeded &&
-				committed.MatchString(stringField(msg.ToolInput, "command")) {
+				committed(stringField(msg.ToolInput, "command")) {
 				changed = false
 			}
 		case "assistant":
