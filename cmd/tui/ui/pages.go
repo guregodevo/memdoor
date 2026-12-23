@@ -140,6 +140,18 @@ type App struct {
 	// newPage opens the page at index page for an agent: a fresh channel,
 	// a poster bound to it, the model with its ops (cmd/cli builds it).
 	newPage func(agent string, page int) (Model, error)
+	// top draws the strip and the header on the terminal's first rows; nil
+	// leaves them in the frame.
+	top *TopRows
+}
+
+// WithTopRows keeps the strip and the header on the terminal's top rows.
+func (a App) WithTopRows(t *TopRows) App {
+	a.top = t
+	for i := range a.pages {
+		a.pages[i].top = t
+	}
+	return a
 }
 
 // NewApp starts with one page open. The factory is required: an App that
@@ -236,6 +248,7 @@ func (a App) switchPage(n int) (tea.Model, tea.Cmd) {
 			panic("App: the page factory must build with PageConfig{Paged: true, Page: <index given>}")
 		}
 		m.background = true
+		m.top = a.top
 		a.pages = append(a.pages, m)
 		a.agents = append(a.agents, agent)
 		a.unseen = append(a.unseen, false)
@@ -317,5 +330,9 @@ func (a App) renderStrip() string {
 }
 
 func (a App) View() string {
+	if a.top.pinning() {
+		a.top.Set(strings.Split(a.renderStrip()+"\n"+a.pages[a.cur].renderHeader(), "\n"))
+		return a.pages[a.cur].view(false)
+	}
 	return fmt.Sprintf("%s\n%s", a.renderStrip(), a.pages[a.cur].View())
 }
