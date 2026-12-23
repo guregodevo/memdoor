@@ -142,12 +142,21 @@ func (m Model) renderMessage(msg Message) string {
 		toolCall := view.Label(msg.ToolInput, m.width)
 		nameStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(view.Colour())).Bold(true)
 		styledCall := toolStyle.Render(toolCall)
-		if i := strings.Index(toolCall, "("); i > 0 {
+		_, isCommand := view.(commandView)
+		if described := isCommand && commandDescription(msg.ToolInput) != ""; described {
+			// A description is a sentence, not Name(args): one colour.
+			styledCall = nameStyle.Render(toolCall)
+		} else if i := strings.Index(toolCall, "("); i > 0 {
 			styledCall = nameStyle.Render(toolCall[:i]) + toolStyle.Render(toolCall[i:])
 		}
 
 		var output strings.Builder
 		output.WriteString(marker + " " + styledCall)
+		if isCommand {
+			if line := commandLine(msg.ToolInput, m.width, m.expandTools); line != "" {
+				output.WriteString("\n" + line)
+			}
+		}
 
 		// STREAMING TOOL (bash): while it runs, show a fixed-height, auto-following
 		// tail of its live output (newest lines pinned to the bottom, older ones
