@@ -239,6 +239,8 @@ func (m *Model) filesLoadPreview() {
 // updateFilesPanel takes every key while the panel is open.
 func (m *Model) updateFilesPanel(msg tea.Msg) (handled bool, cmd tea.Cmd) {
 	if done, ok := msg.(filesEditorDoneMsg); ok {
+		m.top.Resume()
+		m.editing = false
 		if done.err != nil {
 			m.note("The editor returned: " + done.err.Error())
 		}
@@ -330,9 +332,14 @@ func (m *Model) updateFilesPanel(msg tea.Msg) (handled bool, cmd tea.Cmd) {
 		parts := strings.Fields(editor)
 		full := filepath.Join(p.root, filepath.FromSlash(p.matches[p.index].path))
 		c := exec.Command(parts[0], append(parts[1:], full)...)
-		// The window's stderr is a file while it draws (tui_stderr_darwin.go);
-		// the editor's goes to the terminal, as its stdout does.
+		// The editor writes to the terminal itself: the window's output is a
+		// wrapper, which exec would reach through a pipe ("Vim: Warning: Output
+		// is not to a terminal"), and its stderr is a file while it draws
+		// (tui_stderr_darwin.go).
+		c.Stdout = os.Stdout
 		c.Stderr = os.Stdout
+		m.top.Pause() // the editor has the whole terminal
+		m.editing = true
 		return true, tea.ExecProcess(c, func(err error) tea.Msg { return filesEditorDoneMsg{err: err} })
 	case tea.KeyBackspace:
 		if r := []rune(p.query); len(r) > 0 {
