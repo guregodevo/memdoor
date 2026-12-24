@@ -168,3 +168,14 @@ func RenderDecisionResult(res decision.Result) map[string]any {
 		"result": map[string]any{"answers": answers, "provider": res.Provider, "model": res.Model},
 	}
 }
+
+// DecisionModelAvailable reports whether a decision model would answer now.
+// A fake service that does not say is taken as available.
+func DecisionModelAvailable() bool {
+	svc := decisionService()
+	if svc == nil {
+		return false
+	}
+	a, ok := svc.(decision.Availability)
+	return !ok || a.Available("")
+}

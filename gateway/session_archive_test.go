@@ -10,7 +10,7 @@ import (
 	"memdoor/pkg/llm"
 )
 
-func testArchive(t *testing.T) *archive.Store {
+func testArchive(t testing.TB) *archive.Store {
 	t.Helper()
 	s, err := archive.Open(filepath.Join(t.TempDir(), "archive.sqlite"), archive.Options{})
 	if err != nil {

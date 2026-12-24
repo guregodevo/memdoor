@@ -169,6 +169,7 @@ single 503 upstream reset turned a whole turn's tool output UNJUDGED).
 | `jgrep` | grep's walk (`grepWalk`) | matching hunks that matter for the task, ranked | coder |
 | `jread` | the file, split into ≤40-line sections | the sections that matter, in file order | coder |
 | `jlogs` | `agent_log`'s query | the log events that matter, in time order | none (2026-09-29: it reads Memdoor's own gateway log, not the project's; jgrep and jread read any log file) |
+| `session_search` | the archive's hits for a query (up to 25) | the hits that hold what was asked for, best first (#479) | coder, with `session_search` on |
 | `decision_evaluate` | — | raw typed answers for any state | none yet |
 
 `jgrep` and `jread` are inside the coder's workdir fence

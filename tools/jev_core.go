@@ -122,3 +122,23 @@ func JudgeProjectSections(ctx context.Context, task string, sections []string) (
 		Purpose:  "project_instructions",
 	}, sections)
 }
+
+// JudgeSessionHits scores each hit of a past-session search against what the
+// agent is looking for (issue #479): the same judging as a file read, so only
+// the hits that answer the query reach the model that writes code. An error
+// when no decision model is configured or it fails; the caller then returns
+// the hits as the archive ranked them.
+func JudgeSessionHits(ctx context.Context, query string, hits []string) ([]float64, error) {
+	return judgeRelevance(ctx, decisionService(), relevanceSpec{
+		Task:     "Find in the record of past sessions: " + query,
+		Framing:  "Each question shows one record from past sessions of this project: something a person or the agent said, or a tool call with its command and output.",
+		Question: "Does this record hold what the agent is looking for?",
+		True:     "The record states or shows it: the command that was run, the fix, the decision, the error or the answer asked about.",
+		False:    "The record only shares words with the query, or is about something else.",
+		Purpose:  "session_search",
+	}, hits)
+}
+
+// SessionHitKeep is the probability at or above which a judged hit is kept,
+// the same as a judged read's.
+const SessionHitKeep = jevKeep

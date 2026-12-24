@@ -92,6 +92,12 @@ type Store struct {
 	// with what is on disk.
 	path string
 	mu   sync.Mutex
+
+	// The write queue (queue.go): a save hands its records over and returns.
+	qmu    sync.RWMutex
+	queue  chan addJob
+	done   chan struct{}
+	closed bool
 }
 
 // Options configure a store. Zero values take the defaults.
@@ -125,6 +131,7 @@ func Open(dbPath string, opts Options) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	s.startQueue()
 	return s, nil
 }
 
@@ -188,6 +195,7 @@ func (s *Store) Close() error {
 	if s == nil || s.db == nil {
 		return nil
 	}
+	s.stopQueue()
 	return s.db.Close()
 }
 
@@ -327,6 +335,7 @@ func (s *Store) Search(q Query) (*Hits, error) {
 	if s == nil {
 		return nil, fmt.Errorf("no archive")
 	}
+	s.Flush()
 	limit := q.Limit
 	if limit <= 0 {
 		limit = DefaultLimit
@@ -484,6 +493,7 @@ func (s *Store) Forget(q Query) (int64, error) {
 	if s == nil {
 		return 0, fmt.Errorf("no archive")
 	}
+	s.Flush()
 	var where []string
 	var args []any
 	if q.Session != "" {
@@ -513,6 +523,7 @@ func (s *Store) Purge() (int64, error) {
 	if s == nil {
 		return 0, fmt.Errorf("no archive")
 	}
+	s.Flush()
 	return s.deleteWhere("1 = 1")
 }
 
@@ -547,6 +558,7 @@ func (s *Store) Count() (int64, error) {
 	if s == nil {
 		return 0, nil
 	}
+	s.Flush()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var n int64

@@ -1342,6 +1342,8 @@ Manage sessions via RPC.
 - `clear` - Wipe an agent's conversation history (memory + persistence)
 - `rewind` - Undo the last N turns of a session (keep the rest)
 - `export` - Export local sessions as JSONL (for evals / datasets)
+- `search` - Search what was said and done in past sessions
+- `forget` - Delete archived turns: a session, a project or a time range
 
 **Note**: Requires gateway to be running.
 
@@ -1431,6 +1433,63 @@ tool outputs verbatim — review before sharing anywhere.
 memdoor sessions export                          # all sessions
 memdoor sessions export --agent coder --out coder.jsonl
 memdoor sessions export --workspace hackernews
+```
+
+#### sessions search
+
+Every turn the gateway saves is also written to an archive on this host
+(`~/.memdoor/data/sessions-archive.sqlite`): what was said, each tool call
+with its command, its output and its exit status. A turn trimmed from the
+live conversation stays in the archive. Secrets are redacted before a record
+is written. Nothing is uploaded.
+
+**Usage**:
+```bash
+memdoor sessions search "flaky upload test"          # this project
+memdoor sessions search deploy --tools --since 30d   # tool calls only, last 30 days
+memdoor sessions search deploy --project all         # every project
+```
+
+| Flag | |
+|---|---|
+| `--project` | a working directory; `.` is here (the default), `all` is every project |
+| `--since` | `30d`, `12h` or a date (`2026-11-01`) |
+| `--role` | `user`, `assistant` or `tool` |
+| `--tools` | tool calls only |
+| `--limit` | hits to print (default 8, max 25) |
+
+`/search <words>` in the window prints the same hits.
+
+The archive holds 256 MiB. Past that the oldest records are removed, and a
+search says so: `records before <time> were evicted at the archive's size cap`.
+
+| Setting | Variable | Default | |
+|---|---|---|---|
+| `session_archive` | `MEMDOOR_SESSION_ARCHIVE` | on | `off` writes nothing to the archive |
+| `session_search` | `MEMDOOR_SESSION_SEARCH` | off | `on` gives the coder the `session_search` tool |
+
+The variable wins over the workspace setting.
+
+With `session_search` on, the coder searches the archive itself on a turn
+that needs something from before. When a decision model is available its
+hits are judged against the query, as a file read is: the records that hold
+what was asked for are kept, best first, and the result says `kept 2 of 3
+hits`. With no decision model the hits come back in the archive's own order.
+A person's own search (`sessions search`, `/search`) is never judged.
+
+A save does not wait for the archive: records are handed to one writer and
+written in order. A search waits for what is queued.
+
+#### sessions forget
+
+Delete from the archive. The live conversation is not touched;
+`sessions clear` clears both.
+
+**Usage**:
+```bash
+memdoor sessions forget --session "workspace:<ws>:channel:<ch>:agent:coder"
+memdoor sessions forget --project .
+memdoor sessions forget --until 2026-11-01
 ```
 
 ### channels
