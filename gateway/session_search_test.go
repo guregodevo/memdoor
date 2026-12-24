@@ -11,6 +11,7 @@ import (
 	"memdoor/gateway/archive"
 	"memdoor/pkg/llm"
 	sharedctx "memdoor/pkg/shared/context"
+	"memdoor/tools"
 )
 
 // `memdoor sessions search` decodes the payload into its own struct; the
@@ -115,18 +116,30 @@ func TestSessionSearchToolIsProjectScopedByDefault(t *testing.T) {
 	}
 }
 
-// The tool is submitted only when its setting is on: the issue's value gate —
-// "Search stays off by default until it is measured no worse on pass rate".
+// Unset, the tool follows the decision model: on with one, off without. The
+// variable and the setting win either way (#479).
 func TestSessionSearchToolIsOffUntilTurnedOn(t *testing.T) {
 	testArchive(t)
 	ar := &AgentRuntime{}
 	ct := context.WithValue(context.Background(), sharedctx.BuddyToolsKey, []string{"session_search"})
+	tools.SetDecisionService(nil)
 	if def := ar.turnSessionSearchTool(ct); def != nil {
-		t.Error("session_search is submitted with the setting unset; the issue's gate says off by default")
+		t.Error("session_search is submitted with the setting unset and no decision model")
 	}
 	t.Setenv("MEMDOOR_SESSION_SEARCH", "on")
 	if def := ar.turnSessionSearchTool(ct); def == nil {
 		t.Error("session_search must be submitted when turned on")
+	}
+	// With a decision model it is on unless turned off (#479).
+	t.Setenv("MEMDOOR_SESSION_SEARCH", "")
+	tools.SetDecisionService(hitJudge{})
+	t.Cleanup(func() { tools.SetDecisionService(nil) })
+	if def := ar.turnSessionSearchTool(ct); def == nil {
+		t.Error("session_search is on by default when a decision model is available")
+	}
+	t.Setenv("MEMDOOR_SESSION_SEARCH", "off")
+	if def := ar.turnSessionSearchTool(ct); def != nil {
+		t.Error("off turns it off with a decision model too")
 	}
 }
 
@@ -262,5 +275,30 @@ func TestSessionArchiveSettingsAreWritable(t *testing.T) {
 		if !globalSettingKeys[k] {
 			t.Errorf("%q is read by the gateway and cannot be written", k)
 		}
+	}
+}
+
+// An archive with no record says so once; a miss in an archive that holds
+// records still offers other words (#479).
+func TestSessionSearchSaysTheArchiveIsEmpty(t *testing.T) {
+	store := testArchive(t)
+	in, _ := json.Marshal(map[string]any{"query": "deploy gateway"})
+	out, err := sessionSearch(in, "/proj/a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != sessionArchiveEmpty {
+		t.Errorf("an empty archive: %q", out)
+	}
+	if _, err := store.Add([]archive.TurnRecord{{Session: "s1", Project: "/proj/a", Time: recordingTime(),
+		Role: archive.RoleUser, Text: "rotate the signing key"}}); err != nil {
+		t.Fatal(err)
+	}
+	out, err = sessionSearch(in, "/proj/a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out == sessionArchiveEmpty || !strings.Contains(out, "No matching turns") {
+		t.Errorf("a miss in an archive with records: %q", out)
 	}
 }

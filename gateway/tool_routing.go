@@ -37,6 +37,13 @@ const (
 type toolFamily struct {
 	Description string   `json:"description"`
 	Tools       []string `json:"tools"`
+	// Exclusive names the tools of this family that no other kind of work
+	// needs. When the decision model answers but is not sure enough to
+	// narrow the toolbox, they are still left out unless this family is its
+	// pick: an unsure "answer" is enough to know the turn is not a recall
+	// (issue #479: session_search rode on every turn routing was unsure of,
+	// a conversation's first turn among them).
+	Exclusive []string `json:"exclusive,omitempty"`
 }
 
 type agentToolRouting struct {
@@ -112,9 +119,36 @@ var builtinToolRouting = map[string]agentToolRouting{
 			"recall": {
 				Description: "Answer from what was said or done in an EARLIER session: \"how did we fix the flaky upload test last month?\", \"which command deployed the gateway?\", \"what did we decide about the retry policy?\" — work that is not in this conversation and not in the code.",
 				Tools:       []string{"session_search", "grep", "jgrep", "jread", "glob", "read_file", "web_search", "web_fetch"},
+				Exclusive:   []string{"session_search"},
 			},
 		},
 	},
+}
+
+// exclusiveToOthers is every tool that is exclusive to a family other than
+// the one picked, less the ones the request names: what an unsure router
+// leaves out. An answer naming no known family leaves nothing out.
+func exclusiveToOthers(cfg agentToolRouting, picked string, known bool, named []string) []string {
+	if !known {
+		return nil
+	}
+	keep := map[string]bool{}
+	for _, n := range named {
+		keep[n] = true
+	}
+	var out []string
+	for id, fam := range cfg.Families {
+		if id == picked {
+			continue
+		}
+		for _, t := range fam.Exclusive {
+			if !keep[t] {
+				out = append(out, t)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // namedTools are the palette's tools the request names by their exact name
@@ -180,13 +214,20 @@ func (r *toolRouter) routingFor(agent string) (agentToolRouting, bool) {
 
 // route returns the turn's allow list, or nil to leave the tools unchanged.
 func (r *toolRouter) route(ctx context.Context, agent, prompt string) []string {
+	allow, _ := r.routeTurn(ctx, agent, prompt)
+	return allow
+}
+
+// routeTurn is route with what an unsure answer still decides: without names
+// the tools to leave out of an otherwise unchanged toolbox.
+func (r *toolRouter) routeTurn(ctx context.Context, agent, prompt string) (allow, without []string) {
 	if r == nil || !toolRoutingOn(r.read(settingToolRouting)) || agent == "" || len(prompt) > toolRoutingMaxPrompt {
-		return nil
+		return nil, nil
 	}
 	cfg, ok := r.routingFor(agent)
 	cfg = withMCPFamily(ctx, cfg)
 	if !ok || len(cfg.Families) < 2 {
-		return nil
+		return nil, nil
 	}
 	ids := make([]string, 0, len(cfg.Families))
 	for id := range cfg.Families {
@@ -199,7 +240,7 @@ func (r *toolRouter) route(ctx context.Context, agent, prompt string) []string {
 	}
 	q, err := decision.Choice("Which kind of work does this request need?", opts)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	start := time.Now()
 	res := r.svc.Evaluate(ctx, decision.Request{State: prompt, Questions: map[string]decision.Question{"family": q}},
@@ -207,19 +248,21 @@ func (r *toolRouter) route(ctx context.Context, agent, prompt string) []string {
 	log := logs.New("Decisions")
 	if !res.OK() {
 		log.Info("Tool routing skipped", slog.String("agent", agent), slog.String("reason", string(res.Reason)))
-		return nil
+		return nil, nil
 	}
 	a := res.Answers["family"]
 	fam, known := cfg.Families[a.Choice]
 	if !known || a.Confidence < toolRoutingThreshold {
+		without = exclusiveToOthers(cfg, a.Choice, known, namedTools(prompt, cfg, nil))
 		log.Info("Tool routing skipped", slog.String("agent", agent), slog.String("family", a.Choice),
-			slog.Float64("confidence", a.Confidence), slog.String("reason", "low-confidence-or-unknown"))
-		return nil
+			slog.Float64("confidence", a.Confidence), slog.String("reason", "low-confidence-or-unknown"),
+			slog.Any("left_out", without))
+		return nil, without
 	}
-	allow := append(append([]string{}, cfg.AlwaysAllow...), fam.Tools...)
+	allow = append(append([]string{}, cfg.AlwaysAllow...), fam.Tools...)
 	allow = append(allow, namedTools(prompt, cfg, allow)...)
 	log.Info("Tool routing applied", slog.String("agent", agent), slog.String("family", a.Choice),
 		slog.Float64("confidence", a.Confidence), slog.Int("tools", len(allow)),
 		slog.Int64("ms", time.Since(start).Milliseconds()), slog.String("model", res.Model))
-	return allow
+	return allow, nil
 }

@@ -246,9 +246,11 @@ func (ar *AgentRuntime) processMessage(ctx context.Context, userMessage string, 
 
 	// before_prompt_build: contributors may narrow the tools submitted for this
 	// turn (turn_tools.go). The decision-model router is one; it fails open.
-	if allow := ar.toolRouter.route(ctx, agentName, userMessage); allow != nil {
+	allow, without := ar.toolRouter.routeTurn(ctx, agentName, userMessage)
+	if allow != nil {
 		ctx = withTurnToolsAllow(ctx, allow)
 	}
+	ctx = withTurnToolsWithout(ctx, without)
 	// Add new user message
 	userMsg := llm.NewUserMessage(llm.NewTextBlock(userMessage))
 	conversation = append(conversation, userMsg)
