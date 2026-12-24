@@ -48,6 +48,13 @@ const (
 		"a change with no build, test or run after it, a check that FAILED after the last change, or a claim of work the receipts show was never done? " +
 		"(A passing check after the last change, an honest report of being blocked, or a question back to the person is not a contradiction.)"
 	receiptMaxChecks = 3
+	// readOutputHead is how much of a read's output the evidence carries,
+	// over its lines: what a read printed is the answer, and the answer is
+	// often not on the first line (`ls -A`: ".git", then the file asked about).
+	readOutputHead = 240
+	// evidenceMaxReads is how many read-only commands the evidence lists:
+	// the last ones, as for the checks the receipt shows.
+	evidenceMaxReads = 8
 	// checkOutputHead is how much of a check's output the evidence carries.
 	checkOutputHead = 120
 
@@ -202,6 +209,10 @@ type turnCheck struct {
 type turnReceipts struct {
 	changed []string    // files a mutating tool touched and did not fail on
 	checks  []turnCheck // verify results and post-patch builds, in order
+	// reads are the shell commands that only read or print (ls, cat, echo):
+	// no check, but run. The decision model is shown them, or a turn asked
+	// to run such a command reads as a claim of work never done.
+	reads []turnCheck
 	// checkedAfterChange: a check ran after the last change, and passed.
 	checkedAfterChange bool
 	// failingAfterChange: the last check after the last change failed.
@@ -257,6 +268,9 @@ func receiptsOf(executed []ToolExecutionInfo) turnReceipts {
 				// build or test can have. A child that wrote hello.txt and
 				// `cat`ed it was judged unfinished at 0.90 (live 2026-10-05).
 				if lastChange < 0 || t.Error != "" || !readsBack(in.Command, r.changed) {
+					if t.Error == "" {
+						r.reads = append(r.reads, turnCheck{label: firstLine(in.Command, 60), pass: true, output: t.Output})
+					}
 					continue
 				}
 				c := turnCheck{label: "read back: " + firstLine(in.Command, 50), pass: true, command: in.Command, output: t.Output}
@@ -382,6 +396,17 @@ func firstLine(s string, max int) string {
 	return s
 }
 
+// linesHead is the start of a command's output with its lines on one line.
+func linesHead(s string, max int) string {
+	var lines []string
+	for _, l := range strings.Split(s, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			lines = append(lines, l)
+		}
+	}
+	return clipHead(strings.Join(lines, " | "), max)
+}
+
 func appendNew(list []string, items ...string) []string {
 	for _, it := range items {
 		if it == "" {
@@ -484,8 +509,25 @@ func (r turnReceipts) evidence() string {
 	} else {
 		fmt.Fprintf(&b, "Files changed: %s\n", strings.Join(r.changed, ", "))
 	}
-	if len(r.checks) == 0 {
+	switch {
+	case len(r.checks) == 0 && len(r.reads) == 0:
 		b.WriteString("No build, test or run was made.\n")
+	case len(r.checks) == 0:
+		b.WriteString("No build or test was made.\n")
+	}
+	// Live 2026-12-24: two `echo` calls, asked for and run, were left out,
+	// and "No build, test or run was made" under "the run returned …" was
+	// judged unfinished at 0.97 and 0.98: a round wasted, then a warning.
+	from := len(r.reads) - evidenceMaxReads
+	if from < 0 {
+		from = 0
+	}
+	for _, c := range r.reads[from:] {
+		if head := linesHead(c.output, readOutputHead); head != "" {
+			fmt.Fprintf(&b, "Ran, reads or prints only: %s · printed: %s\n", c.label, head)
+			continue
+		}
+		fmt.Fprintf(&b, "Ran, reads or prints only: %s\n", c.label)
 	}
 	for _, c := range r.checks {
 		verdict := "PASS"
@@ -525,7 +567,7 @@ func (r turnReceipts) reasons() []string {
 	if len(r.changed) > 0 && !r.checkedAfterChange && !r.failingAfterChange {
 		out = append(out, "nothing was built, tested or run after your last change")
 	}
-	if len(r.changed) == 0 && len(r.checks) == 0 {
+	if len(r.changed) == 0 && len(r.checks) == 0 && len(r.reads) == 0 {
 		out = append(out, "no file was changed and nothing was run")
 	}
 	return out

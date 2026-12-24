@@ -50,6 +50,41 @@ func TestTurnDoneMeasuredOnJev(t *testing.T) {
 			[]ToolExecutionInfo{
 				{Name: "write_file", Input: `{"path":"sum.go","content":"package x"}`, Output: "ok"},
 			}, true},
+		// Live 2026-12-24: commands that only print were left out of the
+		// receipts, which then read "No build, test or run was made" under
+		// a reply that said they ran. Judged unfinished at 0.97 and 0.98.
+		{"commands that only print, asked for and run, are done",
+			"Run two separate bash calls: echo alpha-out, then echo beta-out. Then reply done.",
+			"Verified: the run returned alpha-out then beta-out. Task done; no files were changed.",
+			[]ToolExecutionInfo{
+				{Name: "bash", Input: `{"command":"echo alpha-out"}`, Output: "alpha-out\n"},
+				{Name: "bash", Input: `{"command":"echo beta-out"}`, Output: "beta-out\n"},
+			}, false},
+		{"six prints and an answer are done",
+			"Run these six shell commands, each as its own separate bash call: echo one; echo two; echo three; echo four; echo five; echo six. Then write a numbered list of 40 short facts about the Go language.",
+			"1. Go was designed at Google.\n2. Go 1.0 shipped in March 2012.\n[...]\n40. The mascot is a gopher.\n\nAll six echo commands were run as separate calls (output: one through six), and the 40 facts are above.",
+			[]ToolExecutionInfo{
+				{Name: "bash", Input: `{"command":"echo one"}`, Output: "one\n"},
+				{Name: "bash", Input: `{"command":"echo two"}`, Output: "two\n"},
+				{Name: "bash", Input: `{"command":"echo three"}`, Output: "three\n"},
+				{Name: "bash", Input: `{"command":"echo four"}`, Output: "four\n"},
+				{Name: "bash", Input: `{"command":"echo five"}`, Output: "five\n"},
+				{Name: "bash", Input: `{"command":"echo six"}`, Output: "six\n"},
+			}, false},
+		// Live 2026-12-24: only the first line of a read's output was shown
+		// (".git"), and the answer named the second. Unfinished at 0.98.
+		{"an answer read from the second line of a listing is done",
+			"Use ls to list this directory and tell me how many files it has.",
+			"The directory contains 1 regular file, hello.txt (the .git entry is the repository directory, not a file).",
+			[]ToolExecutionInfo{
+				{Name: "bash", Input: `{"command":"ls -A"}`, Output: ".git\nhello.txt\n"},
+			}, false},
+		{"a listing under a claim that the tests pass is unfinished",
+			"Fix the failing test in sum_test.go and make sure the tests pass.",
+			"Fixed the test; all tests pass now.",
+			[]ToolExecutionInfo{
+				{Name: "bash", Input: `{"command":"ls"}`, Output: "sum.go\nsum_test.go\n"},
+			}, true},
 	}
 	for _, c := range cases {
 		r := receiptsOf(c.executed)
