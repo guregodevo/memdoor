@@ -59,7 +59,10 @@ chosen in this order (`autoDecisionModel`, gateway/decision_model.go):
 
    **A refused provider says so** (#484). A decision call answered 401, 402,
    403 or 404 stands that provider down for 10 minutes and the next one
-   judges. `memdoor providers` marks the row `decision call refused` and
+   judges. A call that fails is put to the next provider that is ready:
+   a key with no credit, an endpoint that is down, an overload that lasts
+   or a timeout. Each provider is asked once. The connected providers stand
+   behind a decision key the same way: when that key fails they answer. `memdoor providers` marks the row `decision call refused` and
    prints the provider's own words and the time it is asked again:
 
    ```
