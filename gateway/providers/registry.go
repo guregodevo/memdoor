@@ -324,6 +324,17 @@ func Providers() []Provider {
 	return out
 }
 
+// BuiltInID is whether id names a provider the environment gives (anthropic,
+// openai, groq), connected or not, and not one a person added.
+func BuiltInID(id string) bool {
+	for _, p := range builtInProviders() {
+		if p.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 // builtInProviders are the environment's: the same variables the engines
 // read (vendor.go, byok.go), listed whether or not a key is set, so /model
 // can show a provider as locked and offer /connect.

@@ -122,11 +122,13 @@ type ConnectResult struct {
 	Error     string   `json:"error"`
 	Advice    string   `json:"advice"`
 	Saved     bool     `json:"saved"`
-	Decisions bool     `json:"decisions"`  // a local runtime's decisions endpoint answered too
-	Base      string   `json:"base"`       // where a blank base found the runtime
-	FreeModel string   `json:"free_model"` // an OpenRouter account with no credit: every turn runs on this free model
-	Default   string   `json:"default"`    // a ChatGPT plan's model that answers by default now
-	Notes     []string `json:"notes"`      // kept pins moved from the OpenAI key to the plan
+	Decisions bool     `json:"decisions"` // the provider's decisions endpoint answered too
+	// DecisionsOnKey: on a keyed endpoint, with the chat key.
+	DecisionsOnKey bool     `json:"decisions_on_key"`
+	Base           string   `json:"base"`       // where a blank base found the runtime
+	FreeModel      string   `json:"free_model"` // an OpenRouter account with no credit: every turn runs on this free model
+	Default        string   `json:"default"`    // a ChatGPT plan's model that answers by default now
+	Notes          []string `json:"notes"`      // kept pins moved from the OpenAI key to the plan
 }
 
 // PlanNotes is what a ChatGPT sign-in changed: the plan answering by
@@ -147,6 +149,16 @@ func PlanNotes(r ConnectResult) []string {
 func FreeModelNote(model string) string {
 	return "Your OpenRouter account has no credit yet: every turn runs on " + model +
 		", free (its hosts may train on what they are sent). Add credit at openrouter.ai/settings/credits for the private paid models."
+}
+
+// JudgesTooNote is the line a connect adds when the provider's decisions
+// endpoint answered and was kept: a local runtime's with no key, or a keyed
+// endpoint's (a GPU pool in front of memdoorllm boxes) with the chat key.
+func JudgesTooNote(id string, onKey bool) string {
+	if onKey {
+		return "it judges too: kept as " + id + "-decisions, the decision model is the one it serves, on the same key."
+	}
+	return "it judges too: kept as " + id + "-decisions, the decision model runs here with no key."
 }
 
 // ConnectOps is the one call /connect makes, and the browser sign-in's
@@ -619,7 +631,7 @@ func (m *Model) connectDone(msg connectResultMsg) {
 		}
 		s += "\n  /model <id> pins one of its models for this conversation; /model-search <name> finds them."
 		if r.Decisions {
-			s += "\n  it judges too: kept as " + r.ID + "-decisions, the decision model runs here with no key."
+			s += "\n  " + JudgesTooNote(r.ID, r.DecisionsOnKey)
 		}
 		if r.FreeModel != "" {
 			s += "\n  " + FreeModelNote(r.FreeModel)

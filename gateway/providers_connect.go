@@ -133,9 +133,12 @@ type connectResult struct {
 	Advice    string            `json:"advice,omitempty"`
 	Saved     bool              `json:"saved"`
 	Headers   map[string]string `json:"headers,omitempty"`
-	Decisions bool              `json:"decisions,omitempty"`  // a local runtime's decisions endpoint answered and was kept as <id>-decisions
-	Base      string            `json:"base,omitempty"`       // the address a blank base resolved to (a local runtime found on this machine)
-	FreeModel string            `json:"free_model,omitempty"` // an OpenRouter account with no credit: every turn runs on this free model
+	Decisions bool              `json:"decisions,omitempty"` // the provider's decisions endpoint answered and was kept as <id>-decisions
+	// DecisionsOnKey: that endpoint is a keyed one (a GPU pool in front of
+	// memdoorllm boxes), kept with the chat key, not a local runtime's.
+	DecisionsOnKey bool   `json:"decisions_on_key,omitempty"`
+	Base           string `json:"base,omitempty"`       // the address a blank base resolved to (a local runtime found on this machine)
+	FreeModel      string `json:"free_model,omitempty"` // an OpenRouter account with no credit: every turn runs on this free model
 }
 
 // handleProvidersConnect is POST /api/providers/connect and DELETE
@@ -353,19 +356,41 @@ func connectProvider(ctx context.Context, req connectRequest) connectResult {
 			res.Saved = true
 			logs.New("Providers").Info("provider connected", "id", req.ID, "api", api, "base", req.Base, "models", len(list), "key_source", source)
 		}
-		if req.Keyless {
+		switch {
+		case req.Keyless:
 			// A local runtime that also judges (memdoorllm serve answers
 			// /v1/systemone): its decisions are kept as <id>-decisions, so
 			// the decision model runs on this machine with no key. A runtime
 			// without the endpoint (Ollama, llama.cpp) is simply chat.
 			d := connectDecisions(ctx, connectRequest{ID: req.ID + decisionsSuffix, Name: req.Name + " (decisions)", API: providers.APIDecisions, Base: strings.TrimSuffix(req.Base, "/v1"), Keyless: true, Probe: req.Probe}, "", providers.KeySourceNone)
 			res.Decisions = d.OK
+		case judgesOnItsKey(p):
+			// An endpoint in front of memdoorllm boxes (a GPU pool) carries
+			// the same route on the chat key: kept as <id>-decisions with
+			// that key. An endpoint without it answers 404 and is chat only.
+			d := connectDecisions(ctx, connectRequest{ID: req.ID + decisionsSuffix, Name: req.Name + " (decisions)", API: providers.APIDecisions, Base: strings.TrimSuffix(req.Base, "/v1"), Key: req.Key, Probe: req.Probe}, key, source)
+			res.Decisions, res.DecisionsOnKey = d.OK, d.OK
 		}
 		return res
 	}
 	res.Error = oneLine(lastErr, 200)
 	res.Advice = connectAdvice(lastErr, apis[len(apis)-1])
 	return res
+}
+
+// judgesOnItsKey is whether a keyed provider is asked for a decision model
+// at its own origin: one a person added on the chat shape (an endpoint in
+// front of memdoorllm boxes serves memdoorllm's /v1/systemone). A built-in
+// provider is not asked: the ones that serve a decision model say where
+// (Provider.Decisions), and the others document none.
+func judgesOnItsKey(p providers.Provider) bool {
+	if p.Keyless || p.API != providers.APIChat {
+		return false
+	}
+	if _, own := p.Decisions(); own {
+		return false
+	}
+	return !providers.BuiltInID(p.ID)
 }
 
 // probeCall is the one-token test: a reply, any reply, proves the URL, the

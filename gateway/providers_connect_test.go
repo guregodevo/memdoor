@@ -456,3 +456,74 @@ func TestATestedModelTheRouteCannotPinIsNotKept(t *testing.T) {
 		t.Fatalf("the connection result stands: %+v", res)
 	}
 }
+
+// An endpoint in front of memdoorllm boxes (a GPU pool) is connected by key
+// and serves memdoorllm's decisions route on that key: the connect asks for
+// it and keeps it as <id>-decisions with the key. A keyed endpoint without
+// the route stays chat only, and a built-in provider is not asked.
+func TestConnectAKeyedEndpointThatJudges(t *testing.T) {
+	testenv.SetHome(t, t.TempDir())
+	judges := true
+	var decideAuth []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer pool-key" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		switch r.URL.Path {
+		case "/v1/models":
+			_, _ = io.WriteString(w, `{"data":[{"id":"Qwen4-35B-A3B-4bit-text"}]}`)
+		case "/v1/systemone":
+			decideAuth = append(decideAuth, r.Header.Get("Authorization"))
+			if !judges {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			_, _ = io.WriteString(w, `{"model":"Qwen4-35B-A3B-4bit-text","answers":{"q":{"type":"noul","noul":0.9,"confidence":0.9}}}`)
+		case "/v1/chat/completions":
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(w, "data: {\"id\":\"c\",\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ok\"},\"finish_reason\":null}]}\n\n")
+			_, _ = io.WriteString(w, "data: {\"id\":\"c\",\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1}}\n\n")
+			_, _ = io.WriteString(w, "data: [DONE]\n\n")
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	res := connectProvider(context.Background(), connectRequest{ID: "pool", Name: "GPU pool", API: providers.APIChat, Base: srv.URL + "/v1", Key: "pool-key"})
+	if !res.OK || !res.Saved || !res.Decisions || !res.DecisionsOnKey {
+		t.Fatalf("a keyed endpoint that judges, decisions kept: %+v", res)
+	}
+	if len(decideAuth) != 1 || decideAuth[0] != "Bearer pool-key" {
+		t.Fatalf("the decisions route was asked once, on the chat key: %q", decideAuth)
+	}
+	dp, ok := providers.DecisionProvider()
+	if !ok || dp.ID != "pool-decisions" || dp.Keyless || dp.Key != "pool-key" || dp.Base != srv.URL {
+		t.Fatalf("the endpoint's decisions are the decision provider, on its key and origin: %+v %v", dp, ok)
+	}
+
+	judges = false
+	res = connectProvider(context.Background(), connectRequest{ID: "plain", Name: "Plain", API: providers.APIChat, Base: srv.URL + "/v1", Key: "pool-key"})
+	if !res.OK || !res.Saved || res.Decisions || res.DecisionsOnKey {
+		t.Fatalf("a keyed endpoint without the route is chat only: %+v", res)
+	}
+	if _, ok := providers.FindProvider("plain-decisions"); ok {
+		t.Fatal("no decisions provider is kept for an endpoint without the route")
+	}
+
+	for _, c := range []struct {
+		p    providers.Provider
+		want bool
+	}{
+		{providers.Provider{ID: "pool", API: providers.APIChat, Base: srv.URL + "/v1", Key: "k"}, true},
+		{providers.Provider{ID: "groq", API: providers.APIChat, Base: srv.URL + "/v1", Key: "k"}, false},            // built in: documents none
+		{providers.Provider{ID: "corp", API: providers.APIResponses, Base: srv.URL + "/v1", Key: "k"}, false},       // not the chat shape
+		{providers.Provider{ID: "local", API: providers.APIChat, Base: srv.URL + "/v1", Keyless: true}, false},      // a local runtime's own branch
+		{providers.Provider{ID: "or2", API: providers.APIOpenRouter, Base: srv.URL + "/v1", Key: "sk-or-x"}, false}, // says where itself
+	} {
+		if got := judgesOnItsKey(c.p); got != c.want {
+			t.Fatalf("judgesOnItsKey(%s, %s) = %v, want %v", c.p.ID, c.p.API, got, c.want)
+		}
+	}
+}

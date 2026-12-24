@@ -637,6 +637,21 @@ connect handler calls it after a decisions provider is kept or removed), so
 it judges from the next turn, no gateway start. `--remove local` drops
 both. A runtime without the endpoint stays chat-only.
 
+**A decision model on a keyed endpoint.** An endpoint in front of memdoorllm
+hosts (a GPU pool) serves the same `POST /v1/systemone` on the chat key.
+A connect asks for it and keeps it as `<id>-decisions` with that key:
+
+| Provider connected | Asked for `/v1/systemone` | Kept as |
+|---|---|---|
+| A local runtime, no key | yes | `<id>-decisions`, keyless |
+| One you added by key, chat shape | yes, on the same key | `<id>-decisions`, same key |
+| A built-in (`openai`, `groq`, ...) | no: it says where it serves one, or documents none | its own route |
+| One you added on the `responses` shape | no | nothing |
+
+An endpoint that answers 404 stays chat-only. `--remove <id>` drops both.
+Code: `judgesOnItsKey`, `gateway/providers_connect.go`. Test:
+`TestConnectAKeyedEndpointThatJudges`.
+
 **Minimum friction (the maintainer, 2026-10-25: "minimum friction for install and
 quick getting started")**: a blank base on `connect local` finds the runtime
 on the gateway's machine (`findLocalRuntime`, `localRuntimeBases`: memdoorllm

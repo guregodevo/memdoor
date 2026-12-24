@@ -449,20 +449,21 @@ a wrong URL or token fails here, in words. Kept in ~/.memdoor/providers.json
 		probe, _ := cmd.Flags().GetBool("probe")
 		fmt.Println("Probing …")
 		var res struct {
-			OK        bool     `json:"ok"`
-			ID        string   `json:"id"`
-			API       string   `json:"api"`
-			Models    int      `json:"models"`
-			Sample    []string `json:"sample"`
-			Tested    string   `json:"tested"`
-			Answer    string   `json:"answer"`
-			Error     string   `json:"error"`
-			Advice    string   `json:"advice"`
-			Saved     bool     `json:"saved"`
-			Decisions bool     `json:"decisions"`
-			Base      string   `json:"base"`
-			FreeModel string   `json:"free_model"`
-			Selected  string   `json:"selected"`
+			OK             bool     `json:"ok"`
+			ID             string   `json:"id"`
+			API            string   `json:"api"`
+			Models         int      `json:"models"`
+			Sample         []string `json:"sample"`
+			Tested         string   `json:"tested"`
+			Answer         string   `json:"answer"`
+			Error          string   `json:"error"`
+			Advice         string   `json:"advice"`
+			Saved          bool     `json:"saved"`
+			Decisions      bool     `json:"decisions"`
+			DecisionsOnKey bool     `json:"decisions_on_key"`
+			Base           string   `json:"base"`
+			FreeModel      string   `json:"free_model"`
+			Selected       string   `json:"selected"`
 		}
 		err := NewClient().PostJSON("/api/providers/connect", map[string]any{
 			"id": id, "name": pick.Name, "api": pick.API, "base": base, "key": strings.TrimSpace(key), "model": model, "probe": probe, "keyless": pick.Keyless,
@@ -497,7 +498,7 @@ a wrong URL or token fails here, in words. Kept in ~/.memdoor/providers.json
 		}
 		fmt.Println("  /model <id> in the window pins one of its models; memdoor model search <name> finds them.")
 		if res.Decisions {
-			fmt.Printf("  it judges too: kept as %s-decisions, the decision model runs here with no key.\n", res.ID)
+			fmt.Println("  " + ui.JudgesTooNote(res.ID, res.DecisionsOnKey))
 		}
 		return nil
 	},
