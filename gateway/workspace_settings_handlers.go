@@ -304,4 +304,12 @@ var globalSettingKeys = map[string]bool{
 	settingResultAcceptanceThreshold: true,
 	settingTaskDecision:              true,
 	settingTaskDecisionThreshold:     true,
+	// Documented in DECIDE.md and read each turn, and refused here with a
+	// 400 until 2026-12-24: the turn-done check, the ask gate and the budget
+	// for running on could not be set at all.
+	settingTurnDone:          true,
+	settingTurnDoneThreshold: true,
+	settingAskGate:           true,
+	settingAskGateThreshold:  true,
+	settingTurnBudget:        true,
 }
