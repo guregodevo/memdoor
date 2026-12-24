@@ -49,9 +49,8 @@ func (ar *AgentRuntime) turnSessionSearchTool(ctx context.Context) *tools.ToolDe
 	if !archiveSettingOn(ar.workspaceSetting) || sessionArchive() == nil {
 		return nil
 	}
-	// AND THE ISSUE'S VALUE GATE: search stays off by default until paired
-	// runs show it no worse on pass rate. The archive records either way (a
-	// setting turns that off), so turning search on later has history to read.
+	// The switch: on with a decision model unless turned off, off without one
+	// unless turned on (settingSessionSearch).
 	if !sessionSearchOn(ar.workspaceSetting) {
 		return nil
 	}
@@ -134,9 +133,20 @@ func sessionSearch(input json.RawMessage, project string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("session search failed: %w", err)
 	}
+	// An archive with no record answers once and says so: "try fewer words"
+	// had the coder search an empty archive four times (#479).
+	if len(hits.Records) == 0 {
+		if n, cerr := store.Count(); cerr == nil && n == 0 {
+			return sessionArchiveEmpty, nil
+		}
+	}
 	ps, note := judgeSessionHits(params.Query, hits)
 	return renderJudgedHits(hits, ps, note), nil
 }
+
+// sessionArchiveEmpty is the tool's answer when nothing was ever archived.
+const sessionArchiveEmpty = "The session archive holds no record yet: no earlier session was recorded on this host. " +
+	"Another search will find nothing. Answer from this conversation and the project's files."
 
 // sessionHitJudgeTimeout bounds the judging of one search's hits.
 const sessionHitJudgeTimeout = 20 * time.Second
@@ -335,24 +345,34 @@ func clipForSearch(s string, max int) string {
 	return head + fmt.Sprintf(" … (%d more bytes)", len(s)-len(head))
 }
 
-// settingSessionSearch turns the agent's session_search tool ON. It is off
-// until paired runs show it no worse on pass rate — the value gate issue #475
-// asks for ("Search stays off by default until it is measured no worse on pass
-// rate"). The archive records either way, so turning it on later has history
-// to read; `memdoor sessions search` (a person asking) is not gated, because a
-// person asking is the measurement.
+// settingSessionSearch is the switch for the agent's session_search tool: "on"
+// or "off". Unset, the tool is on when a decision model is available and off
+// when none is.
+//
+// The value gate of issue #475 ("off by default until it is measured no worse
+// on pass rate") was measured on 2026-12-24 (issue #479): on recall tasks,
+// with Jev judging, search passed 8 of 8 against 5 of 8 without it, on 39
+// model calls against 105; the control tasks were the same. That run had a
+// decision model, which is also what keeps the tool off the turns that do not
+// need it (tool_routing.go, the recall family). With no decision model there
+// is no router: the tool would ride on every turn's schema, unmeasured, so it
+// stays off there until asked for. `memdoor sessions search` (a person
+// asking) is never gated.
 const settingSessionSearch = "session_search"
 
 // sessionSearchOn reports whether the agent's session_search tool is
-// submitted. Explicitly "on" only (1, true, on, yes): an unset setting is off.
+// submitted: the variable, else the workspace setting, else whether a
+// decision model is available.
 func sessionSearchOn(read func(key string) string) bool {
 	if v := os.Getenv("MEMDOOR_SESSION_SEARCH"); v != "" {
 		return searchSwitchOn(v)
 	}
-	if read == nil {
-		return false
+	if read != nil {
+		if v := strings.TrimSpace(read(settingSessionSearch)); v != "" {
+			return searchSwitchOn(v)
+		}
 	}
-	return searchSwitchOn(read(settingSessionSearch))
+	return tools.DecisionModelAvailable()
 }
 
 func searchSwitchOn(v string) bool {

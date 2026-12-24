@@ -37,8 +37,34 @@ func withTurnToolsAllow(ctx context.Context, allow []string) context.Context {
 	return context.WithValue(ctx, ctxKeyTurnToolsAllow{}, next)
 }
 
+type ctxKeyTurnToolsWithout struct{}
+
+// withTurnToolsWithout leaves the named tools out of what the turn submits,
+// whatever else is submitted. It is how an unsure router still keeps a tool
+// that only one kind of work needs off a turn of another kind (tool_routing.go,
+// toolFamily.Exclusive).
+func withTurnToolsWithout(ctx context.Context, names []string) context.Context {
+	if len(names) == 0 {
+		return ctx
+	}
+	without := make(map[string]bool, len(names))
+	for _, n := range names {
+		without[n] = true
+	}
+	return context.WithValue(ctx, ctxKeyTurnToolsWithout{}, without)
+}
+
 // submittedTools applies the turn's narrowing, if any, to the agent's tools.
 func submittedTools(ctx context.Context, all []tools.ToolDefinition) []tools.ToolDefinition {
+	if without, ok := ctx.Value(ctxKeyTurnToolsWithout{}).(map[string]bool); ok {
+		kept := make([]tools.ToolDefinition, 0, len(all))
+		for _, t := range all {
+			if !without[t.Name] {
+				kept = append(kept, t)
+			}
+		}
+		all = kept
+	}
 	allow, ok := ctx.Value(ctxKeyTurnToolsAllow{}).(map[string]bool)
 	if !ok {
 		return all

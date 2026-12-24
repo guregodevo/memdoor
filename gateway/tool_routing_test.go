@@ -235,3 +235,47 @@ func TestTheWorkflowToolIsAlwaysInTheCodersToolbox(t *testing.T) {
 		}
 	}
 }
+
+// A router that answers but is not sure leaves the toolbox as it is, less the
+// tools that belong to another kind of work alone: session_search rode on
+// every such turn, a conversation's first among them (#479).
+func TestAnUnsureRouterStillLeavesOutAnotherFamilysOwnTools(t *testing.T) {
+	read := func(k string) string { return map[string]string{settingToolRouting: "on"}[k] }
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name, choice, prompt string
+		conf                 float64
+		down                 bool
+		without              string
+	}{
+		{"unsure, not a recall", "answer", "what does this function do?", 0.5, false, "session_search"},
+		{"unsure, a recall", "recall", "how did we fix it last month?", 0.5, false, ""},
+		{"unsure, the tool is named", "answer", "use session_search to find the deploy command", 0.5, false, ""},
+		{"an unknown family", "dance", "x", 0.99, false, ""},
+		{"no decision model", "answer", "x", 0.9, true, ""},
+	} {
+		r := &toolRouter{svc: &familyDecider{choice: tc.choice, conf: tc.conf, down: tc.down}, read: read}
+		allow, without := r.routeTurn(ctx, "coder", tc.prompt)
+		if allow != nil || strings.Join(without, ",") != tc.without {
+			t.Errorf("%s: allow %v, without %v, want nil and %q", tc.name, allow, without, tc.without)
+		}
+	}
+	// Sure of another family: the allow list already leaves it out.
+	r := &toolRouter{svc: &familyDecider{choice: "answer", conf: 0.9}, read: read}
+	if allow, without := r.routeTurn(ctx, "coder", "what does this do?"); hasTool(allow, "session_search") || without != nil {
+		t.Errorf("sure: %v %v", allow, without)
+	}
+}
+
+// What the turn submits has the left-out tools removed, with or without an
+// allow list.
+func TestSubmittedToolsLeavesOutWhatTheTurnNames(t *testing.T) {
+	all := []tools.ToolDefinition{{Name: "bash"}, {Name: "session_search"}, {Name: "grep"}}
+	ctx := withTurnToolsWithout(context.Background(), []string{"session_search"})
+	if got := submittedTools(ctx, all); len(got) != 2 || got[0].Name != "bash" || got[1].Name != "grep" {
+		t.Fatalf("got %v", got)
+	}
+	if got := submittedTools(withTurnToolsWithout(context.Background(), nil), all); len(got) != 3 {
+		t.Fatalf("nothing named: %v", got)
+	}
+}
