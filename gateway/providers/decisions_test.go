@@ -1,6 +1,10 @@
 package providers
 
-import "testing"
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
 
 // Each provider says where it serves a decision model (#480).
 func TestProviderDecisions(t *testing.T) {
@@ -30,6 +34,26 @@ func TestProviderDecisions(t *testing.T) {
 		got, ok := tc.p.Decisions()
 		if ok != tc.ok || got.Wire != tc.wire || got.Base != tc.base || got.Model != tc.model {
 			t.Errorf("%s: got %+v %v, want {%s %s %s} %v", tc.name, got, ok, tc.wire, tc.base, tc.model, tc.ok)
+		}
+	}
+}
+
+// Each provider's list marks its decision models its own way (#484).
+func TestDecisionModelsReadFromTheList(t *testing.T) {
+	for _, tc := range []struct{ id, body, want string }{
+		{VendorVercel, `{"data":[{"id":"openai/gpt-6","type":"language"},{"id":"typesafe-ai/jev","type":"evaluation"}]}`, "typesafe-ai/jev"},
+		{VendorAIMLAPI, `{"data":[{"id":"gpt-6","type":"openai/chat-completions"},{"id":"typesafe/jev","type":"internal/decisions"}]}`, "typesafe/jev"},
+		{VendorEURouter, `{"data":[{"id":"glm-5","architecture":{"output_modalities":["text"]}},{"id":"clef-flash","architecture":{"output_modalities":["decisions"]}}]}`, "clef-flash"},
+		{"baseten", `{"data":[{"id":"deepseek-ai/DeepSeek-V4"},{"id":"decision-models/baseten-elephant-9b-latest"}]}`, "decision-models/baseten-elephant-9b-latest"},
+		{"openai", `{"data":[{"id":"gpt-6-luna","object":"model"}]}`, ""},
+	} {
+		var l decisionModelList
+		if err := json.Unmarshal([]byte(tc.body), &l); err != nil {
+			t.Fatal(err)
+		}
+		got := strings.Join(l.decisionModels(tc.id), ",")
+		if got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.id, got, tc.want)
 		}
 	}
 }

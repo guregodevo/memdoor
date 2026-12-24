@@ -87,8 +87,9 @@ type Client struct {
 	parallel int
 	log      Logger
 
-	mu        sync.Mutex
-	refusedAt time.Time
+	mu         sync.Mutex
+	refusedAt  time.Time
+	refusedWhy string
 }
 
 // New validates the config and returns the provider. Fail-fast on a base URL
@@ -148,10 +149,21 @@ func (c *Client) Ready() bool {
 
 // refused stands the client down for RefusalHold and says so once, so the
 // judged tools leaving the toolbox can be read in the log.
+// Refusal says the client is standing down, why, and until when.
+func (c *Client) Refusal() (decision.Refusal, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.refusedAt.IsZero() || time.Since(c.refusedAt) > RefusalHold {
+		return decision.Refusal{}, false
+	}
+	return decision.Refusal{Why: c.refusedWhy, Until: c.refusedAt.Add(RefusalHold)}, true
+}
+
 func (c *Client) refused(why string) {
 	c.mu.Lock()
 	wasUp := c.refusedAt.IsZero() || time.Since(c.refusedAt) > RefusalHold
 	c.refusedAt = time.Now()
+	c.refusedWhy = why
 	c.mu.Unlock()
 	if wasUp && c.log != nil {
 		c.log.Warn("decision model stood down: judged reads off until it is asked again",
@@ -166,7 +178,22 @@ func (c *Client) Origin() string { return c.origin }
 func (c *Client) Endpoint() string { return c.base }
 
 // Model is the model asked when a request names none.
-func (c *Client) Model() string { return c.model }
+func (c *Client) Model() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.model
+}
+
+// SetModel replaces the model asked when a request names none: the gateway
+// sets the one the provider's own list names when the built-in id is gone.
+func (c *Client) SetModel(model string) {
+	if model == "" {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.model = model
+}
 
 // Wire shapes, per docs.typesafe.ai/api.
 type wireQuestion struct {
@@ -273,7 +300,7 @@ func fromWire(req decision.Request, resp wireResponse) (map[string]decision.Answ
 // capacity, a timeout is the deadline, anything else is a provider error.
 func (c *Client) Evaluate(ctx context.Context, model string, req decision.Request) (decision.Result, error) {
 	if model == "" {
-		model = c.model
+		model = c.Model()
 	}
 	body, err := json.Marshal(toWire(model, req))
 	if err != nil {
@@ -327,7 +354,7 @@ func (c *Client) Evaluate(ctx context.Context, model string, req decision.Reques
 		// No credits (402), a key with no access to the model (401/403), no
 		// such route (404), or a broker with no decision key (501): nothing to
 		// retry until someone sets it up, so the client stands down a while.
-		c.refused(fmt.Sprintf("HTTP %d", resp.StatusCode))
+		c.refused(decision.RefusalWhy(resp.StatusCode, raw))
 		return decision.Unavailable(decision.ReasonNotConfigured, httpDetail(resp.StatusCode, raw)), nil
 	case resp.StatusCode/100 != 2:
 		return decision.Unavailable(decision.ReasonProviderError, httpDetail(resp.StatusCode, raw)), nil

@@ -87,6 +87,16 @@ func (m Model) offer() (text, send string) {
 		// it's not we should have a hint for users to connect"). Decisions
 		// need no OpenRouter account: a TypeSafe key works with any
 		// provider. Information only: Tab sends nothing.
+		// A PROVIDER THAT REFUSED THE CALL IS NAMED (#484): "connect typesafe"
+		// under a refused Vercel key told the person nothing about the key
+		// they already have.
+		if m.decisionsWhy != "" {
+			refused := "Decisions are off · " + clipHint(m.decisionsWhy, 110) + " · memdoor providers says when it is asked again"
+			if m.passedOver[refused] {
+				return "", ""
+			}
+			return refused, ""
+		}
 		const connect = "Decisions are off · memdoor connect typesafe turns them on with any provider (cheaper reads, a stop when stuck)"
 		if m.passedOver[connect] {
 			return "", ""
@@ -205,4 +215,13 @@ func (m Model) sinceLastAsk() (changed, replied bool) {
 		}
 	}
 	return changed, replied
+}
+
+// clipHint bounds a hint's variable part on a rune boundary.
+func clipHint(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max]) + "…"
 }

@@ -816,6 +816,24 @@ OpenRouter refused a bogus code ("HTTP 400: Invalid code"); a refused Codex
 key fell through to the sign-in offer; the window's sign-in started and Esc
 cancelled it. Not yet: one complete sign-in with a real new account.
 
+## Which provider answers decisions (2026-12-24)
+
+A connected provider that serves a decision model judges, on the key you
+gave that provider. The order, first match wins:
+
+| # | Source |
+|---|---|
+| 1 | a decision key or a decisions provider (`MEMDOOR_SYSTEMONE_API_KEY`, `memdoor connect typesafe`, a local decisions runtime) |
+| 2 | the OpenRouter key you code with, when OpenRouter is the engine |
+| 3 | the engine's own provider, when it serves a decision model |
+| 4 | the other connected providers that serve one, in the order `memdoor providers` prints them |
+| 5 | an OpenRouter key set next to a vendor key |
+
+A provider whose decision call was refused stands down for 10 minutes and
+the next in the order judges. `memdoor providers` marks the row that judges
+and the rows that were refused. The routes, the models and a comparison of
+them are in [DECIDE.md](DECIDE.md#setup).
+
 ## A Memdoor box (2026-12-15, off by default)
 
 A box is a provider like any other: gpudoor's gateway on memdoor.ai, an

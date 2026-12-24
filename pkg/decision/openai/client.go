@@ -60,8 +60,9 @@ type Client struct {
 	httpc    *http.Client
 	log      Logger
 
-	mu        sync.Mutex
-	refusedAt time.Time
+	mu         sync.Mutex
+	refusedAt  time.Time
+	refusedWhy string
 }
 
 // New fails fast on a missing id, key, model or base: none has a default,
@@ -93,7 +94,22 @@ func (c *Client) ID() string { return c.id }
 func (c *Client) Endpoint() string { return c.endpoint }
 
 // Model is the model asked when a request names none.
-func (c *Client) Model() string { return c.model }
+func (c *Client) Model() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.model
+}
+
+// SetModel replaces the model asked when a request names none: the gateway
+// sets the one the provider's own list names when the built-in id is gone.
+func (c *Client) SetModel(model string) {
+	if model == "" {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.model = model
+}
 
 // Ready is network-free: a key, and not refused recently.
 func (c *Client) Ready() bool {
@@ -102,10 +118,21 @@ func (c *Client) Ready() bool {
 	return c.refusedAt.IsZero() || time.Since(c.refusedAt) > RefusalHold
 }
 
+// Refusal says the client is standing down, why, and until when.
+func (c *Client) Refusal() (decision.Refusal, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.refusedAt.IsZero() || time.Since(c.refusedAt) > RefusalHold {
+		return decision.Refusal{}, false
+	}
+	return decision.Refusal{Why: c.refusedWhy, Until: c.refusedAt.Add(RefusalHold)}, true
+}
+
 func (c *Client) refused(why string) {
 	c.mu.Lock()
 	wasUp := c.refusedAt.IsZero() || time.Since(c.refusedAt) > RefusalHold
 	c.refusedAt = time.Now()
+	c.refusedWhy = why
 	c.mu.Unlock()
 	if wasUp && c.log != nil {
 		c.log.Warn("decision model stood down: judged reads off until it is asked again",
@@ -281,7 +308,7 @@ func fromWire(req decision.Request, ids []string, resp wireResponse) (map[string
 // deadline, anything else is a provider error.
 func (c *Client) Evaluate(ctx context.Context, model string, req decision.Request) (decision.Result, error) {
 	if model == "" {
-		model = c.model
+		model = c.Model()
 	}
 	ids := make([]string, 0, len(req.Questions))
 	for id := range req.Questions {
@@ -314,7 +341,7 @@ func (c *Client) Evaluate(ctx context.Context, model string, req decision.Reques
 	case code == http.StatusTooManyRequests || code == http.StatusServiceUnavailable || code == 529:
 		return decision.Unavailable(decision.ReasonOverloaded, httpDetail(code, raw)), nil
 	case code == http.StatusUnauthorized || code == http.StatusPaymentRequired || code == http.StatusForbidden || code == http.StatusNotFound:
-		c.refused(fmt.Sprintf("HTTP %d", code))
+		c.refused(decision.RefusalWhy(code, raw))
 		return decision.Unavailable(decision.ReasonNotConfigured, httpDetail(code, raw)), nil
 	case code/100 != 2:
 		return decision.Unavailable(decision.ReasonProviderError, httpDetail(code, raw)), nil

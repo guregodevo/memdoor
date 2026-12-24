@@ -162,12 +162,46 @@ func connectedDecisionProviders(direct decision.Provider) []decision.Provider {
 			model = gemini.DefaultModel
 		}
 		dlog().Info("decision provider registered", slog.String("provider", p.ID), slog.String("endpoint", endpoint), slog.String("model", model))
+		if s, ok := c.(interface{ SetModel(string) }); ok && listDecisionModels != nil {
+			go confirmDecisionModel(p, route.Model, s)
+		}
 		out = append(out, c)
 	}
 	if len(out) == 0 {
 		dlog().Info("no decision model: no connected provider serves one. `memdoor connect typesafe`, or a key for OpenAI, Gemini, OpenRouter, AI/ML API, EUrouter, Baseten, LLM Gateway or Vercel AI Gateway turns it on")
 	}
 	return out
+}
+
+// listDecisionModels reads the decision models a provider's own list names;
+// a var so the package's tests reach no network.
+var listDecisionModels = providers.DecisionModels
+
+// decisionModelListTimeout bounds that one read. It runs beside the first
+// turns, never in front of them.
+const decisionModelListTimeout = 10 * time.Second
+
+// confirmDecisionModel checks the built-in decision model against the
+// provider's own list (#484: a model id is data, the constant is the
+// fallback). A list that names decision models and not the built-in one means
+// the provider renamed or retired it: the first one it lists is asked
+// instead. No list, an unreadable one, or one that marks no decision model
+// leaves the built-in id.
+func confirmDecisionModel(p providers.Provider, builtIn string, c interface{ SetModel(string) }) {
+	ctx, cancel := context.WithTimeout(context.Background(), decisionModelListTimeout)
+	defer cancel()
+	ids, err := listDecisionModels(ctx, p)
+	if err != nil || len(ids) == 0 {
+		return
+	}
+	for _, id := range ids {
+		if id == builtIn {
+			return
+		}
+	}
+	c.SetModel(ids[0])
+	dlog().Warn("the decision model is not in the provider's list; asking the first it lists",
+		slog.String("provider", p.ID), slog.String("was", builtIn), slog.String("now", ids[0]))
 }
 
 // noRedirectDecisionClient answers a redirect as it is instead of following

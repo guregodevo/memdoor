@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"strings"
+	"time"
 
 	"memdoor/gateway/providers"
 	"memdoor/pkg/decision"
@@ -21,6 +22,51 @@ type decisionJudge struct {
 	// Off says nothing judges. The field is always sent, so a client can
 	// tell "off" from a gateway that predates it.
 	Off bool `json:"off,omitempty"`
+	// Refused lists the providers standing down after a refused decision
+	// call (#484): who, in the provider's own words why, and until when.
+	Refused []decisionRefusal `json:"refused,omitempty"`
+}
+
+// decisionRefusal is one provider's refused decision call.
+type decisionRefusal struct {
+	Provider string    `json:"provider,omitempty"`
+	Why      string    `json:"why"`
+	Until    time.Time `json:"until"`
+}
+
+// decisionRefusalsOf reads the refusals from the service, each under its
+// registry id.
+func decisionRefusalsOf(svc decision.Service) []decisionRefusal {
+	r, ok := svc.(decision.Refusals)
+	if !ok {
+		return nil
+	}
+	endpoints := map[string]string{}
+	if ps, ok := svc.(decision.Providers); ok {
+		for _, p := range ps.Providers() {
+			if e, ok := p.(interface{ Endpoint() string }); ok {
+				endpoints[p.ID()] = e.Endpoint()
+			}
+		}
+	}
+	var out []decisionRefusal
+	for _, ref := range r.Refusals() {
+		out = append(out, decisionRefusal{Provider: judgeProviderID(ref.ID, endpoints[ref.ID]), Why: ref.Why, Until: ref.Until})
+	}
+	return out
+}
+
+// firstRefusal is the one line the window's hint shows: "vercel: HTTP 403: …".
+func firstRefusal(svc decision.Service) string {
+	refs := decisionRefusalsOf(svc)
+	if len(refs) == 0 {
+		return ""
+	}
+	who := refs[0].Provider
+	if who == "" {
+		who = "the decision key"
+	}
+	return who + ": " + refs[0].Why
 }
 
 // decisionJudgeOf reads it from the service: the provider the coder's next
