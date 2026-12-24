@@ -676,8 +676,16 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.gotoBottom() // start at the latest, not at line 0 of the transcript
 			m.ready = true
 		} else {
+			following := m.viewport.AtBottom()
 			m.viewport.Width = msg.Width
 			m.viewport.Height = msg.Height - verticalMarginHeight
+			// The live transcript was wrapped for the old width: left as it
+			// was, a narrower window cut every line at its right edge and a
+			// wider one kept the old margin, until the next message.
+			m.viewport.SetContent(m.renderMessages())
+			if following || m.viewport.AtBottom() {
+				m.gotoBottom()
+			}
 		}
 
 		m.input.SetWidth(msg.Width - 4)
