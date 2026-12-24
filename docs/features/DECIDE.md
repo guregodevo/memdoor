@@ -28,20 +28,33 @@ chosen in this order (`autoDecisionModel`, gateway/decision_model.go):
    (`OPENROUTER_API_KEY`). On by default: nothing
    to configure. The log says `System One decision provider registered
    endpoint=… own_openrouter_key=true`.
-3. **A Gemini key, as the vendor engine** (`GEMINI_API_KEY`, no `GEMINI_BASE_URL`):
-   `gemini-decision-1` on Google's Decisions API
-   (`POST generativelanguage.googleapis.com/v1beta/decisions`,
-   `pkg/decision/gemini`). Only when a Gemini vendor key is the engine and
-   neither 1 nor 2 judges. Priced at $0.10 per 1M input tokens, no output
-   charge. The log says `Gemini decision provider registered`.
+3. **A connected provider that serves a decision model** (#480). With
+   neither 1 nor 2, each connected provider is asked for its decision route
+   (`Provider.Decisions`, gateway/providers/decisions.go). The engine's own
+   provider judges first, then the others in the order `memdoor providers`
+   prints. One whose key is refused stands down for 10 minutes and the next
+   judges. The log says `decision provider registered provider=… endpoint=…
+   model=…`.
+
+   | Provider | Route | Model | Seen answering (2026-12-24) |
+   |---|---|---|---|
+   | `openai` | `api.openai.com/v1/decisions` | `gpt-6-luna` | yes |
+   | `gemini` | `generativelanguage.googleapis.com/v1beta/decisions` | `gemini-decision-1` | yes (#307) |
+   | `aimlapi` | `api.aimlapi.com/v1/decisions` | `typesafe/jev` | yes |
+   | `llmgateway` | `api.llmgateway.io/v1/decisions` | `typesafe/jev` | yes |
+   | `vercel` | `ai-gateway.vercel.sh/v1/decisions` | `typesafe-ai/jev` | no: the route validated the request, the test account had no credit |
+
+   Anthropic, Groq, DeepSeek and EUrouter serve none (404 on the route). xAI
+   has a route and is not wired yet (the test key was denied). A `*_BASE_URL` override turns a provider's
+   route off: a company gateway is not known to serve decisions.
 No seat supplies a decision key (the maintainer, 2026-10-04: "Pro seat never offer
 key. It's always with user key"): with none of the above, decisions are
 off. The broker no longer serves decisions at all.
 
-**On a company's vendor key** (providers/vendor.go) nothing but the vendor may
-be contacted, so neither the broker nor OpenRouter on the coding key judges;
-only an explicit decision key does, and on a Gemini key Google's own
-`gemini-decision-1` (3). With none of the above, decisions answer
+**On a company's vendor key** (providers/vendor.go) neither the broker nor
+OpenRouter on the coding key judges. An explicit decision key does, else a
+connected provider that serves a decision model (3): the vendor's own on the
+same key and host, or another provider whose key is set. With none, decisions answer
 `unavailable: not-configured` and the agent works unjudged.
 
 There is no switch (the maintainer, 2026-09-29: "remove the toggle on and off"): the

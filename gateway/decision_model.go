@@ -13,8 +13,9 @@ import (
 // code with, judges on their own account. Never through the broker: no seat
 // supplies a key (the maintainer, 2026-10-04: "Pro seat never offer key. It's always
 // with user key"). On a company's vendor
-// key nothing but the vendor may be contacted (providers/vendor.go), so there
-// only a decision key the gateway was given explicitly judges.
+// key the coding OpenRouter key is not used (providers/vendor.go): there a
+// decision key the gateway was given explicitly judges, else a connected
+// provider that serves a decision model (connectedDecisionProviders).
 //
 // "" when none: decisions stay off and every consumer behaves as it did before
 // the feature existed.

@@ -69,7 +69,8 @@ grep -r "duplicate_code" .    # Search before coding
 # Decisions (Jev via OpenRouter, 2026-09-25) — docs/features/DECIDE.md, ADR-0015
 # No on/off. JEV IS NOT PRO (2026-10-03): a decision key (MEMDOOR_SYSTEMONE_API_KEY),
 # else the person's OPENROUTER_API_KEY (on by default); never the broker.
-# Vendor key: only an explicit decision key (autoDecisionModel, decision_model.go).
+# Vendor key: an explicit decision key, else a connected provider that serves a decision model
+# (Provider.Decisions, providers/decisions.go, #480: the engine's own first; decisions.go).
 # Settings, read per call: decision_tool_routing=on   decision_message_gate=on
 # memdoor decide was removed 2026-10-03; `memdoor savings` counts the judged reads (proof decisions run)
 # Agent tools: jgrep jread (coder); jlogs in no palette

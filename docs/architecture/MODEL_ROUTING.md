@@ -201,8 +201,9 @@ client (`pkg/decision/systemone`), and `autoDecisionModel`
   `https://openrouter.ai/api/alpha/decisions` and `~typesafe/jev-latest`.
 - Else the person's own OpenRouter key, `ByokKey()`, on by default.
 - Never a seat or the broker. On a company vendor key (`VendorMode()`) the
-  coding key is not used: only an explicit decision key judges there, else
-  decisions are off and every consumer behaves as if the feature did not
+  coding key is not used: an explicit decision key judges there, else a
+  connected provider that serves a decision model (`Provider.Decisions`,
+  `providers/decisions.go`, #480), else decisions are off and every consumer behaves as if the feature did not
   exist (`Unavailable`, `pkg/decision/service.go`).
 
 What it decides, each consumer reading its setting per call through

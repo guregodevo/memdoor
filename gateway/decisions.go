@@ -17,6 +17,7 @@ import (
 	"memdoor/gateway/providers"
 	"memdoor/pkg/decision"
 	"memdoor/pkg/decision/gemini"
+	openaidecisions "memdoor/pkg/decision/openai"
 	"memdoor/pkg/decision/systemone"
 	"memdoor/pkg/message"
 	"memdoor/pkg/shared"
@@ -49,8 +50,8 @@ const (
 	envTypeSafeKey    = "TYPESAFE_API_KEY"
 	envSystemOneModel = "MEMDOOR_SYSTEMONE_MODEL"
 
-	openRouterDecisionsURL = "https://openrouter.ai/api/alpha/decisions"
-	openRouterJevModel     = "~typesafe/jev-latest"
+	openRouterDecisionsURL = providers.OpenRouterDecisionsURL
+	openRouterJevModel     = providers.OpenRouterDecisionModel
 )
 
 // dlog is resolved per call: the global logger does not exist at package init.
@@ -66,50 +67,111 @@ func newWorkspaceSettingReader(db *sql.DB) func(key string) string {
 	}
 }
 
-// newDecisionService assembles the providers this gateway can route to:
-// System One, when a decision key or the person's OpenRouter key configures
-// it. Never the broker: no seat supplies a key (2026-10-04).
+// newDecisionService assembles the providers this gateway can route to. A
+// decision key or the person's OpenRouter key first (System One), as before.
+// With neither, every connected provider is asked for its decision model
+// (providers.Provider.Decisions, #480): the engine's own provider first, then
+// the others. Never the broker: no seat supplies a key (2026-10-04).
 func newDecisionService(read func(key string) string) (decision.Service, error) {
 	var provs []decision.Provider
 	direct, codingKey := systemOneFromEnv()
 	if direct != nil {
 		provs = append(provs, direct)
 	}
-	gem := geminiFromEnv(direct)
-	if gem != nil {
-		provs = append(provs, gem)
+	// System One judges only when autoDecisionModel lets it: an OpenRouter
+	// coding key next to a vendor key does not, and then the connected
+	// providers are asked.
+	var judging decision.Provider
+	if autoDecisionModel(direct, codingKey) != "" {
+		judging = direct
 	}
+	connected := connectedDecisionProviders(judging)
+	provs = append(provs, connected...)
 	resolve := func(string) string {
 		if m := autoDecisionModel(direct, codingKey); m != "" {
 			return m
 		}
-		if gem != nil {
-			return gemini.ProviderID
+		// The first that is ready: one whose key was refused stands down for
+		// a while (RefusalHold) and the next connected provider judges.
+		for _, p := range connected {
+			if p.Ready() {
+				return p.ID()
+			}
+		}
+		if len(connected) > 0 {
+			return connected[0].ID()
 		}
 		return ""
 	}
 	return decision.NewService(resolve, provs...)
 }
 
-// geminiFromEnv is the decision model of a gateway that codes on a Gemini key:
-// GEMINI_API_KEY as the company vendor engine, Google's own host, and no other
-// decision provider (a decision key, a connected provider or an OpenRouter key
-// keeps judging as before). nil otherwise: another vendor's key must not reach
-// Google, and a GEMINI_BASE_URL gateway is not known to serve /decisions.
-func geminiFromEnv(direct decision.Provider) decision.Provider {
+// connectedDecisionProviders builds a decision provider for each connected
+// provider that serves a decision model, in providers.DecisionCapable's
+// order. None when System One is configured: a decision key, a connected
+// decisions provider or an OpenRouter key keeps judging as before. Those two
+// kinds of provider are skipped here for the same reason: systemOneFromEnv
+// owns them. A router that carries Jev on the System One wire (AI/ML API) is
+// built here, under its own id.
+func connectedDecisionProviders(direct decision.Provider) []decision.Provider {
 	if direct != nil {
 		return nil
 	}
-	re := providers.ActiveRemoteEngine()
-	if re == nil || re.Vendor != providers.VendorGoogle || os.Getenv("GEMINI_BASE_URL") != "" {
-		return nil
+	var out []decision.Provider
+	for _, p := range providers.DecisionCapable() {
+		route, _ := p.Decisions()
+		var (
+			c        decision.Provider
+			endpoint string
+			err      error
+		)
+		switch route.Wire {
+		case providers.DecisionWireGemini:
+			var g *gemini.Client
+			if g, err = gemini.New(gemini.Config{APIKey: p.Key, Model: route.Model, Logger: dlog()}); err == nil {
+				c, endpoint = g, g.Endpoint()
+			}
+		case providers.DecisionWireOpenAI:
+			var o *openaidecisions.Client
+			if o, err = openaidecisions.New(openaidecisions.Config{ProviderID: p.ID, BaseURL: route.Base, APIKey: p.Key, Model: route.Model, Logger: dlog()}); err == nil {
+				c, endpoint = o, o.Endpoint()
+			}
+		case providers.DecisionWireSystemOne:
+			if p.API == providers.APIDecisions || p.API == providers.APIOpenRouter {
+				continue
+			}
+			var s *systemone.Client
+			if s, err = systemone.New(systemone.Config{ProviderID: p.ID, BaseURL: route.Base, APIKey: p.Key, Model: route.Model, HTTPClient: noRedirectDecisionClient(), Logger: dlog()}); err == nil {
+				c, endpoint = s, s.Endpoint()
+			}
+		default:
+			continue
+		}
+		if err != nil {
+			dlog().Warn("decision provider not registered", slog.String("provider", p.ID), slog.String("error", err.Error()))
+			continue
+		}
+		model := route.Model
+		if model == "" {
+			model = gemini.DefaultModel
+		}
+		dlog().Info("decision provider registered", slog.String("provider", p.ID), slog.String("endpoint", endpoint), slog.String("model", model))
+		out = append(out, c)
 	}
-	c, err := gemini.New(gemini.Config{APIKey: os.Getenv("GEMINI_API_KEY"), Logger: dlog()})
-	if err != nil {
-		return nil
+	if len(out) == 0 {
+		dlog().Info("no decision model: no connected provider serves one. `memdoor connect typesafe`, or a key for OpenAI, Gemini, OpenRouter, AI/ML API, LLM Gateway or Vercel AI Gateway turns it on")
 	}
-	dlog().Info("Gemini decision provider registered", slog.String("endpoint", c.Endpoint()), slog.String("model", gemini.DefaultModel))
-	return c
+	return out
+}
+
+// noRedirectDecisionClient answers a redirect as it is instead of following
+// it: a decisions request carries the provider's key and its source header,
+// and neither goes to another host (#407, AI/ML API's rule for its key).
+func noRedirectDecisionClient() *http.Client {
+	return &http.Client{
+		Timeout:       decision.DefaultTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 }
 
 // systemOneFromEnv builds the System One provider: from a DECISION key

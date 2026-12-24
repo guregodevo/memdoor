@@ -18,8 +18,8 @@ import (
 // endpoint is where code may go. So this engine sends every turn to the
 // vendor whose key the developer was given — Anthropic's Messages API or any
 // OpenAI-compatible endpoint — and nothing else leaves the machine: no
-// OpenRouter, no memdoor.ai broker (decisions stay off unless the gateway
-// holds a decision key of its own), no catalogue fetch, no web search. The
+// OpenRouter, no memdoor.ai broker (decisions run on a decision key of the
+// gateway's own, else on a connected provider that serves a decision model), no catalogue fetch, no web search. The
 // data path is the one the company already reviewed for Claude Code or
 // Codex. docs/SECURITY.md lists every host the binary can reach, per mode.
 //
