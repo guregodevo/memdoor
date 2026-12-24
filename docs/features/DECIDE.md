@@ -56,6 +56,58 @@ chosen in this order (`autoDecisionModel`, gateway/decision_model.go):
 
    An OpenRouter key next to a vendor key judges last: after the engine's
    own provider and the other connected ones.
+
+   **A refused provider says so** (#484). A decision call answered 401, 402,
+   403 or 404 stands that provider down for 10 minutes and the next one
+   judges. `memdoor providers` marks the row `decision call refused` and
+   prints the provider's own words and the time it is asked again:
+
+   ```
+     vercel       Vercel AI Gateway    chat       connected (env VERCEL_API_KEY) · decision call refused
+     aimlapi      AI/ML API            chat       connected (env AIMLAPI_API_KEY) · judges decisions (typesafe/jev)
+
+   vercel refused the decision call: HTTP 403: Free tier users do not have access to this model. Buy AI Gateway Credit at …
+       asked again at 13:28
+   ```
+
+   With no other provider the list ends with `decisions: off until then`,
+   and the window's hint names the provider and its reason.
+
+   **The model id comes from the provider's list where the list marks it.**
+   Vercel AI Gateway (`type: evaluation`), AI/ML API (`type:
+   internal/decisions`), EUrouter (`output_modalities: decisions`) and
+   Baseten (ids under `decision-models/`) mark their decision models. The
+   gateway reads the list once, beside the first turns. If the built-in id
+   in the table above is not in it, the first decision model the list names
+   is asked and the log says so. OpenAI and LLM Gateway do not mark theirs,
+   so the built-in id is used.
+
+   **The same 18 decisions asked of each model** (2026-12-24: 12 code hunks
+   judged for relevance to one task, 6 turns routed to a family;
+   `MEMDOOR_DECISION_COMPARE=1 go test ./gateway/ -run
+   TestDecisionModelsCompared -v`):
+
+   | Model | Right of 18 | Agrees with Jev on OpenRouter | Mean confidence | Under 0.6 | ms a call |
+   |---|---|---|---|---|---|
+   | gemini-decision-1 | 18 | 17 | 0.92 | 1 | 247 |
+   | Jev on OpenRouter | 17 | 18 | 0.96 | 0 | 344 |
+   | Jev on AI/ML API | 17 | 18 | 0.91 | 0 | 291 |
+   | Jev on LLM Gateway | 17 | 18 | 0.89 | 0 | 563 |
+   | gpt-6-luna on OpenAI | 17 | 18 | 0.99 | 0 | 1723 |
+   | elephant 9B on Baseten | 17 | 18 | 0.97 | 0 | 312 |
+   | clef-flash on EUrouter | 16 | 17 | 0.81 | 3 | 515 |
+   | metis on EUrouter | 16 | 17 | 0.81 | 3 | 2284 |
+   | joey 2B on Baseten | 12 | 13 | 0.72 | 6 | 192 |
+
+   No wired model is under the threshold on most of them, so the order
+   stays: the engine's own provider first. EUrouter is asked on `clef-flash`
+   (the same answers as `metis`, four times faster) and Baseten on the 9B
+   (the 2B is wrong on a third). One run on 18 decisions is a hint.
+
+   Before a route is added or ruled out, the provider's documentation is
+   read. A guessed `<base>/decisions` was wrong for AI/ML API, EUrouter and
+   Baseten. xAI's documentation was last read on 2026-12-24: no decision
+   model.
 No seat supplies a decision key (the maintainer, 2026-10-04: "Pro seat never offer
 key. It's always with user key"): with none of the above, decisions are
 off. The broker no longer serves decisions at all.
@@ -89,7 +141,8 @@ answers the chat (DeepSeek, Anthropic, Baseten …). It sits in `memdoor
 providers` as a decisions provider, never in `/model`. When no decision
 model is available the window's empty input says so: "Decisions are off ·
 memdoor connect typesafe turns them on with any provider", and `/usage`
-names the same command.
+names the same command. When a connected provider refused the decision call
+the hint names that provider and its reason instead.
 
 ## Settings
 

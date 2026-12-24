@@ -174,5 +174,6 @@ func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
 		out = append(out, row{Provider: p, Connected: p.Connected(), Active: p.ID == active, Judges: judging && p.ID == judge.Provider})
 	}
 	judge.Off = !judging
+	judge.Refused = decisionRefusalsOf(s.decisions)
 	_ = json.NewEncoder(w).Encode(map[string]any{"providers": out, "decisions": judge})
 }

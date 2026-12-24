@@ -164,6 +164,11 @@ a credential, where that credential came from, and which one is answering.
 				Endpoint string `json:"endpoint"`
 				Model    string `json:"model"`
 				Off      bool   `json:"off"`
+				Refused  []struct {
+					Provider string    `json:"provider"`
+					Why      string    `json:"why"`
+					Until    time.Time `json:"until"`
+				} `json:"refused"`
 			} `json:"decisions"`
 		}
 		if err := NewClient().GetJSON("/api/providers", &res); err != nil {
@@ -180,10 +185,28 @@ a credential, where that credential came from, and which one is answering.
 			if p.Judges && res.Decisions != nil && !res.Decisions.Off {
 				state += " · judges decisions (" + res.Decisions.Model + ")"
 			}
+			if res.Decisions != nil {
+				for _, r := range res.Decisions.Refused {
+					if r.Provider == p.ID {
+						state += " · decision call refused"
+					}
+				}
+			}
 			fmt.Printf("%s %-12s %-20s %-10s %s\n    %s\n", mark, p.ID, p.Name, p.API, state, p.Base)
+		}
+		if res.Decisions != nil {
+			for _, r := range res.Decisions.Refused {
+				who := r.Provider
+				if who == "" {
+					who = "the decision key"
+				}
+				fmt.Printf("\n%s refused the decision call: %s\n    asked again at %s\n", who, r.Why, r.Until.Local().Format("15:04"))
+			}
 		}
 		switch {
 		case res.Decisions == nil: // a gateway that predates the field
+		case res.Decisions.Off && len(res.Decisions.Refused) > 0:
+			fmt.Println("\ndecisions: off until then, or until another provider that serves a decision model is connected.")
 		case res.Decisions.Off:
 			fmt.Println("\ndecisions: off. No connected provider serves a decision model.")
 		case res.Decisions.Provider == "":

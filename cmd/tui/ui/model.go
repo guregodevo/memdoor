@@ -165,6 +165,7 @@ type Model struct {
 	// plan is the account's plan as the window was opened — \"pro\", \"free\", or
 	// \"\" when it could not be read — for the input's hint (suggest.go).
 	plan            string
+	decisionsWhy    string            // a provider refused the decision call: who and why
 	decisionsOff    bool              // no decision model: the hint says how to connect one
 	background      bool              // a page not showing (pages.go): nothing printed to scrollback
 	page            int               // this page's index in the App (pages.go)
