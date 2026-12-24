@@ -213,6 +213,11 @@ type turnReceipts struct {
 	// no check, but run. The decision model is shown them, or a turn asked
 	// to run such a command reads as a claim of work never done.
 	reads []turnCheck
+	// lookups are the calls of every other tool, a lookup or not, that did not fail
+	// (session_search, read_file, grep, web_search, an MCP tool …), with what
+	// each returned. Without them an answer read out of a lookup had no
+	// receipt, and the decision model took it for a claim of work never done.
+	lookups []turnCheck
 	// checkedAfterChange: a check ran after the last change, and passed.
 	checkedAfterChange bool
 	// failingAfterChange: the last check after the last change failed.
@@ -318,6 +323,10 @@ func receiptsOf(executed []ToolExecutionInfo) turnReceipts {
 			c := turnCheck{label: "workflow " + head, pass: pass}
 			r.checks = append(r.checks, c)
 			lastCheck, lastCheckPass = i, pass
+		default:
+			if t.Error == "" {
+				r.lookups = append(r.lookups, turnCheck{label: t.Name + " " + firstLine(t.Input, 80), pass: true, output: t.Output})
+			}
 		}
 		if t.Error != "" {
 			r.lastFailure = t.Name + ": " + firstLine(t.Error, 160)
@@ -510,7 +519,7 @@ func (r turnReceipts) evidence() string {
 		fmt.Fprintf(&b, "Files changed: %s\n", strings.Join(r.changed, ", "))
 	}
 	switch {
-	case len(r.checks) == 0 && len(r.reads) == 0:
+	case len(r.checks) == 0 && len(r.reads) == 0 && len(r.lookups) == 0:
 		b.WriteString("No build, test or run was made.\n")
 	case len(r.checks) == 0:
 		b.WriteString("No build or test was made.\n")
@@ -528,6 +537,20 @@ func (r turnReceipts) evidence() string {
 			continue
 		}
 		fmt.Fprintf(&b, "Ran, reads or prints only: %s\n", c.label)
+	}
+	// Live 2026-12-24: "which staging port did I tell you?" answered "4417"
+	// from one session_search call was judged unfinished at 0.76 under "No
+	// build, test or run was made", and the turn was sent back.
+	from = len(r.lookups) - evidenceMaxReads
+	if from < 0 {
+		from = 0
+	}
+	for _, c := range r.lookups[from:] {
+		if head := linesHead(c.output, readOutputHead); head != "" {
+			fmt.Fprintf(&b, "Called: %s · returned: %s\n", c.label, head)
+			continue
+		}
+		fmt.Fprintf(&b, "Called: %s\n", c.label)
 	}
 	for _, c := range r.checks {
 		verdict := "PASS"
