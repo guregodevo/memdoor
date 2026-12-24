@@ -92,6 +92,9 @@ func (c *Client) ID() string { return c.id }
 // Endpoint is the full URL requests are posted to.
 func (c *Client) Endpoint() string { return c.endpoint }
 
+// Model is the model asked when a request names none.
+func (c *Client) Model() string { return c.model }
+
 // Ready is network-free: a key, and not refused recently.
 func (c *Client) Ready() bool {
 	c.mu.Lock()

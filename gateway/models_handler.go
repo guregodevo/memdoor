@@ -166,10 +166,13 @@ func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
 		providers.Provider
 		Connected bool `json:"connected"`
 		Active    bool `json:"active"`
+		Judges    bool `json:"judges"`
 	}
+	judge, judging := decisionJudgeOf(s.decisions)
 	var out []row
 	for _, p := range providers.Providers() {
-		out = append(out, row{Provider: p, Connected: p.Connected(), Active: p.ID == active})
+		out = append(out, row{Provider: p, Connected: p.Connected(), Active: p.ID == active, Judges: judging && p.ID == judge.Provider})
 	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"providers": out})
+	judge.Off = !judging
+	_ = json.NewEncoder(w).Encode(map[string]any{"providers": out, "decisions": judge})
 }

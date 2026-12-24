@@ -34,7 +34,10 @@ chosen in this order (`autoDecisionModel`, gateway/decision_model.go):
    provider judges first, then the others in the order `memdoor providers`
    prints. One whose key is refused stands down for 10 minutes and the next
    judges. The log says `decision provider registered provider=… endpoint=…
-   model=…`.
+   model=…`. `memdoor providers` marks the provider that judges with
+   `judges decisions (<model>)`, or ends with `decisions: off` when none
+   does. A provider added with `memdoor connect` judges from the next turn,
+   with no gateway start.
 
    | Provider | Route | Model | Seen answering (2026-12-24) |
    |---|---|---|---|

@@ -140,3 +140,31 @@ func TestAIMLAPIJudgesOnTheSystemOneWire(t *testing.T) {
 		t.Fatalf("behind an override: got %v, want none", got)
 	}
 }
+
+// `memdoor providers` names the provider that judges (#480).
+func TestTheJudgeIsNamedByItsRegistryID(t *testing.T) {
+	decisionKeys(t, "https://api.deepseek.com/v1", "AIMLAPI_API_KEY")
+	svc, err := newDecisionService(func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, ok := decisionJudgeOf(svc)
+	if !ok || j.Provider != providers.VendorAIMLAPI || j.Model != "typesafe/jev" || j.Endpoint != "https://api.aimlapi.com/v1/decisions" {
+		t.Fatalf("got %+v %v", j, ok)
+	}
+	decisionKeys(t, "")
+	t.Setenv("OPENROUTER_API_KEY", "sk-or-test")
+	if svc, err = newDecisionService(func(string) string { return "" }); err != nil {
+		t.Fatal(err)
+	}
+	if j, ok = decisionJudgeOf(svc); !ok || j.Provider != providers.OpenRouterID {
+		t.Fatalf("OpenRouter key: got %+v %v", j, ok)
+	}
+	decisionKeys(t, "https://api.anthropic.com", "ANTHROPIC_API_KEY")
+	if svc, err = newDecisionService(func(string) string { return "" }); err != nil {
+		t.Fatal(err)
+	}
+	if j, ok = decisionJudgeOf(svc); ok {
+		t.Fatalf("Anthropic serves none: got %+v", j)
+	}
+}
