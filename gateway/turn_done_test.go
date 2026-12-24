@@ -413,3 +413,32 @@ func TestNotShownDoneIsReadByThePerson(t *testing.T) {
 		t.Fatalf("no extra round, none claimed: %q", got)
 	}
 }
+
+// A command that only reads or prints is no check, but it ran: the decision
+// model is shown it, and is not told that nothing was run.
+func TestEvidenceShowsTheCommandsThatOnlyRead(t *testing.T) {
+	r := receiptsOf([]ToolExecutionInfo{
+		{Name: "bash", Input: `{"command":"echo alpha-out"}`, Output: "alpha-out\n"},
+		{Name: "bash", Input: `{"command":"ls"}`, Output: "a.go\nb.go\n"},
+	})
+	if len(r.checks) != 0 || r.line() != "" {
+		t.Fatalf("a read is not a check and leaves no receipt line: %+v %q", r.checks, r.line())
+	}
+	got := r.evidence()
+	for _, want := range []string{"echo alpha-out · printed: alpha-out", "Ran, reads or prints only: ls · printed: a.go | b.go", "No build or test was made."} {
+		if !strings.Contains(got, want) {
+			t.Errorf("evidence lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "test or run was made") {
+		t.Errorf("the evidence says nothing was run:\n%s", got)
+	}
+	if why := r.reasons(); len(why) != 0 {
+		t.Errorf("a retry would be told %q", why)
+	}
+
+	none := receiptsOf(nil)
+	if !strings.Contains(none.evidence(), "No build, test or run was made.") || len(none.reasons()) != 1 {
+		t.Errorf("a turn that ran nothing still says so: %q %q", none.evidence(), none.reasons())
+	}
+}
