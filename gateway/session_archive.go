@@ -152,10 +152,8 @@ func (sp *SessionPersistence) archiveRecords(sessionID string, recs []MessageRec
 	if len(out) == 0 {
 		return
 	}
-	if _, err := store.Add(out); err != nil {
-		sp.log.Warn("could not archive turns; the transcript is unaffected",
-			slog.String("session", sessionID), slog.String("error", err.Error()))
-	}
+	// Off the save path (archive/queue.go): the store's writer logs a failure.
+	store.Enqueue(out)
 }
 
 // archiveProject is the working directory a session's records belong to: the

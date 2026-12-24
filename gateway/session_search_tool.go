@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
 	"memdoor/gateway/archive"
 	"memdoor/pkg/llm"
+	"memdoor/pkg/savings"
 	sharedctx "memdoor/pkg/shared/context"
 	"memdoor/tools"
 )
@@ -132,7 +134,66 @@ func sessionSearch(input json.RawMessage, project string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("session search failed: %w", err)
 	}
-	return renderHits(hits), nil
+	ps, note := judgeSessionHits(params.Query, hits)
+	return renderJudgedHits(hits, ps, note), nil
+}
+
+// sessionHitJudgeTimeout bounds the judging of one search's hits.
+const sessionHitJudgeTimeout = 20 * time.Second
+
+// judgeSessionHits passes a search's hits through the decision model, as a
+// file read is (issue #479), and keeps the ones that hold what was asked for,
+// best first. ps is nil when nothing was judged: one hit or none, no decision
+// model, or the judge failed. On a failure note says why, in one line, and
+// the hits stay as the archive ranked them (jread's rule).
+func judgeSessionHits(query string, hits *archive.Hits) (ps []float64, note string) {
+	// With no decision model the search is what it was: no note, no judging.
+	if hits == nil || len(hits.Records) < 2 || !tools.DecisionModelAvailable() {
+		return nil, ""
+	}
+	items := make([]string, len(hits.Records))
+	raw := 0
+	for i, rec := range hits.Records {
+		items[i] = clipForSearch(archiveOneLine(rec), archive.HitTextMax)
+		raw += hitBytes(rec)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), sessionHitJudgeTimeout)
+	defer cancel()
+	scores, err := tools.JudgeSessionHits(ctx, query, items)
+	if err != nil {
+		return nil, "unjudged (" + err.Error() + "): the hits are in the archive's own order"
+	}
+	order := make([]int, len(scores))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool { return scores[order[a]] > scores[order[b]] })
+	all := len(hits.Records)
+	var kept []archive.TurnRecord
+	keptBytes := 0
+	for _, i := range order {
+		if scores[i] < tools.SessionHitKeep {
+			break
+		}
+		kept = append(kept, hits.Records[i])
+		ps = append(ps, scores[i])
+		keptBytes += hitBytes(hits.Records[i])
+	}
+	hits.Records = kept
+	if ps == nil {
+		ps = []float64{}
+	}
+	savings.Record(savings.Entry{Kind: savings.KindJudgedRead, Tool: sessionSearchToolName, RawBytes: raw, KeptBytes: keptBytes})
+	return ps, fmt.Sprintf("kept %d of %d hits (judged against the query)", len(kept), all)
+}
+
+// hitBytes is what one hit costs the model: its text and the turns around it.
+func hitBytes(rec archive.TurnRecord) int {
+	n := len(rec.Command) + min(len(rec.Text), archive.HitTextMax)
+	for _, w := range rec.Window {
+		n += min(len(archiveOneLine(w)), 240)
+	}
+	return n
 }
 
 // searchProject decides which project a search covers. Absent means the turn's
@@ -183,7 +244,16 @@ func parseDaysDuration(s string) (time.Duration, bool) {
 // each hit with its session, time, role and command, then a clipped window of
 // the turns around it. Bounded on purpose — a search that costs more tokens
 // than the turn it saves is not worth running.
-func renderHits(hits *archive.Hits) string {
+func renderHits(hits *archive.Hits) string { return renderJudgedHits(hits, nil, "") }
+
+// renderJudgedHits is renderHits with the judge's verdict: ps holds each kept
+// hit's probability (nil when unjudged) and note the one line that says what
+// the judge did.
+func renderJudgedHits(hits *archive.Hits, ps []float64, note string) string {
+	if hits != nil && ps != nil && len(hits.Records) == 0 {
+		return "session_search: " + note + ". None of the matching records holds what was asked for (all below 0.5). " +
+			"Try other words, or since:\"90d\"."
+	}
 	if hits == nil || len(hits.Records) == 0 {
 		msg := "No matching turns in past sessions"
 		if hits != nil && hits.Project != "" {
@@ -207,6 +277,9 @@ func renderHits(hits *archive.Hits) string {
 		b.WriteString(" (ranked by substring match: SQLite here has no FTS5)")
 	}
 	b.WriteString(":\n")
+	if note != "" {
+		b.WriteString("(" + note + ")\n")
+	}
 	if hits.TrimmedBefore > 0 {
 		fmt.Fprintf(&b, "(records before %s were evicted at the archive's size cap)\n",
 			time.Unix(hits.TrimmedBefore, 0).Format("2006-01-02 15:04"))
@@ -218,6 +291,9 @@ func renderHits(hits *archive.Hits) string {
 		}
 		if rec.ExitStatus >= 0 {
 			fmt.Fprintf(&b, " · exit %d", rec.ExitStatus)
+		}
+		if i < len(ps) {
+			fmt.Fprintf(&b, " · p=%.2f", ps[i])
 		}
 		b.WriteString("\n")
 		if rec.Command != "" {
