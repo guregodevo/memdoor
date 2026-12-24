@@ -323,6 +323,23 @@ func receiptsOf(executed []ToolExecutionInfo) turnReceipts {
 			c := turnCheck{label: "workflow " + head, pass: pass}
 			r.checks = append(r.checks, c)
 			lastCheck, lastCheckPass = i, pass
+		case tools.ReadFileDefinition.Name:
+			// read_file of a file the turn just changed is the same read-back as
+			// `cat` on it. Live 2026-12-24 a turn that wrote config.txt and read
+			// it with read_file got "unverified … no build, test or run after it";
+			// the same turn with cat got "✓ checked".
+			if t.Error != "" {
+				break
+			}
+			var in tools.ReadFileInput
+			_ = json.Unmarshal([]byte(t.Input), &in)
+			label := t.Name + " " + filepath.Base(in.Path) // the model may send an absolute path; the receipt names the file
+			if lastChange < 0 || in.Path == "" || !readsBack(in.Path, r.changed) {
+				r.lookups = append(r.lookups, turnCheck{label: t.Name + " " + firstLine(t.Input, 80), pass: true, output: t.Output})
+				break
+			}
+			r.checks = append(r.checks, turnCheck{label: "read back: " + firstLine(label, 50), pass: true, command: label, output: t.Output})
+			lastCheck, lastCheckPass = i, true
 		default:
 			if t.Error == "" {
 				r.lookups = append(r.lookups, turnCheck{label: t.Name + " " + firstLine(t.Input, 80), pass: true, output: t.Output})

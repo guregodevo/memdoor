@@ -469,3 +469,30 @@ func TestALookupByAnotherToolIsInTheEvidence(t *testing.T) {
 		t.Errorf("no call at all: %s", ev)
 	}
 }
+
+// read_file of the file just changed is its read-back, as cat is; read_file
+// of another file, or before any change, stays a lookup.
+func TestReadFileOfTheChangedFileIsAReadBack(t *testing.T) {
+	r := receiptsOf([]ToolExecutionInfo{
+		{Name: "read_file", Input: `{"path":"main.go"}`, Output: "package main"},
+		{Name: "write_file", Input: `{"path":"config.txt","content":"port=4417"}`, Output: "ok"},
+		{Name: "read_file", Input: `{"path":"/tmp/project/config.txt"}`, Output: "port=4417"},
+	})
+	if len(r.checks) != 1 || !r.checkedAfterChange || r.checks[0].label != "read back: read_file config.txt" {
+		t.Fatalf("read-back by read_file: %+v", r)
+	}
+	if len(r.lookups) != 1 {
+		t.Fatalf("the read before the change stays a lookup: %+v", r.lookups)
+	}
+	if line := r.line(); line != "✓ checked: 1 file changed · `read back: read_file config.txt` PASS" {
+		t.Fatalf("receipt line: %q", line)
+	}
+	r = receiptsOf([]ToolExecutionInfo{
+		{Name: "write_file", Input: `{"path":"config.txt","content":"port=4417"}`, Output: "ok"},
+		{Name: "read_file", Input: `{"path":"main.go"}`, Output: "package main"},
+		{Name: "read_file", Input: `{"path":"config.txt"}`, Error: "no such file"},
+	})
+	if len(r.checks) != 0 || r.checkedAfterChange {
+		t.Fatalf("another file, or a failed read, is no read-back: %+v", r)
+	}
+}
