@@ -9,6 +9,7 @@
     <a href="https://github.com/guregodevo/memdoor/actions/workflows/installers.yml"><img alt="Installers" src="https://github.com/guregodevo/memdoor/actions/workflows/installers.yml/badge.svg"></a>
     <img alt="Go" src="https://img.shields.io/badge/Go-one%20static%20binary-00ADD8">
     <img alt="Platforms" src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-lightgrey">
+    <a href="https://idmo.app/p/memdoor"><img alt="I did my own Claude Code and Cursor and GitHub Copilot" src="https://idmo.app/badge/memdoor"></a>
   </p>
 </div>
 
