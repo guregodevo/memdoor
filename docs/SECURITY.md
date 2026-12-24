@@ -30,7 +30,7 @@ No memdoor.ai call carries a prompt, except a turn on a Memdoor box (off by defa
 | `api.anthropic.com` | Anthropic's Messages API | Company-key mode with `ANTHROPIC_API_KEY`; `ANTHROPIC_BASE_URL` replaces it with the company gateway |
 | `auth.openai.com` | Sign in with ChatGPT: the authorize page (opened in your browser), the token endpoint, the signing keys (JWKS) | Only during `memdoor connect chatgpt`, and when the plan's access token is renewed (hourly, with the refresh token) |
 | `api.openai.com` | OpenAI's Responses API on an `OPENAI_API_KEY` (since 2026-10-10; the chat endpoint refuses the gpt-6 models with tools); a signed-in ChatGPT plan's Responses requests and its model list | Company-key mode with `OPENAI_API_KEY`; `OPENAI_BASE_URL` replaces it. A ChatGPT plan: every model call. Also a row in the built-in model table (`pkg/domain/models.go`), never a call by itself |
-| `generativelanguage.googleapis.com` | Gemini's OpenAI-compatible endpoint, and its Decisions API (`/v1beta/decisions`) | Company-key mode with `GEMINI_API_KEY`; `GEMINI_BASE_URL` replaces the chat endpoint and turns the Decisions API off |
+| `generativelanguage.googleapis.com` | Gemini's OpenAI-compatible endpoint, and its Decisions API (`/v1beta/decisions`) | Company-key mode with `GEMINI_API_KEY`; `GEMINI_BASE_URL` replaces the chat endpoint and turns the Decisions API off. A connected Gemini key also judges for another engine that serves no decision model |
 | `api.x.ai` | xAI's Grok API (OpenAI-compatible) | Company-key mode with `XAI_API_KEY`; `XAI_BASE_URL` replaces it |
 | `inference.baseten.co` | Baseten's inference API (OpenAI-compatible) | Company-key mode with `BASETEN_API_KEY`; `BASETEN_BASE_URL` replaces it |
 | `api.groq.com` | Groq's inference API (OpenAI-compatible) | Company-key mode with `GROQ_API_KEY`; `GROQ_BASE_URL` replaces it |
@@ -55,8 +55,14 @@ The decision model is a hosted model: Jev, by TypeSafe. It answers the typed
 questions (is this search hit relevant, is this turn still making progress)
 with a probability. What leaves the machine to it: the search hit, the file
 section or the log lines being judged. Path: OpenRouter on your OpenRouter
-key, or direct on a decision key. On a vendor key or a company gateway alone
-it is off; every read returns unjudged. `memdoor connect typesafe` turns it
+key, or direct on a decision key. With neither, a connected provider that
+serves a decision model judges on the key you gave it: OpenAI
+(`api.openai.com/v1/decisions`), Gemini, LLM Gateway
+(`api.llmgateway.io/v1/decisions`) or Vercel AI Gateway
+(`ai-gateway.vercel.sh/v1/decisions`), the engine's own first. No host is
+contacted without its own key. On a company gateway (`AI_GATEWAY_BASE_URL` or
+a `*_BASE_URL`), or on a key whose provider serves none, it is off; every read
+returns unjudged. `memdoor connect typesafe` turns it
 on with your key.
 
 ## Redirects from a provider

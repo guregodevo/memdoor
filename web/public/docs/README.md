@@ -62,8 +62,9 @@ stay local. The prompt and the excerpts a model must read leave, with
 `data_collection: deny` on every request and training hosts excluded.
 Exception: a `:free` model, pinned or the one an OpenRouter account with no
 credit answers on. Its hosts train; Memdoor says so at the pin or when the
-key is connected. Without an OpenRouter or decision key nothing is judged
-off-machine either.
+key is connected. Without an OpenRouter key, a decision key or a connected provider that
+serves a decision model (OpenAI, Gemini, LLM Gateway, Vercel AI Gateway),
+nothing is judged off-machine either.
 
 **Is there a token or call limit?** No cap on tool calls. The decision model
 ends a turn that has stopped making progress.
