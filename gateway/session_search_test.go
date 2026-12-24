@@ -116,30 +116,28 @@ func TestSessionSearchToolIsProjectScopedByDefault(t *testing.T) {
 	}
 }
 
-// Unset, the tool follows the decision model: on with one, off without. The
-// variable and the setting win either way (#479).
-func TestSessionSearchToolIsOffUntilTurnedOn(t *testing.T) {
+// Unset, the tool is on, with a decision model or without; the variable and
+// the setting turn it off (#479).
+func TestSessionSearchToolIsOnUnlessTurnedOff(t *testing.T) {
 	testArchive(t)
 	ar := &AgentRuntime{}
 	ct := context.WithValue(context.Background(), sharedctx.BuddyToolsKey, []string{"session_search"})
-	tools.SetDecisionService(nil)
-	if def := ar.turnSessionSearchTool(ct); def != nil {
-		t.Error("session_search is submitted with the setting unset and no decision model")
-	}
-	t.Setenv("MEMDOOR_SESSION_SEARCH", "on")
-	if def := ar.turnSessionSearchTool(ct); def == nil {
-		t.Error("session_search must be submitted when turned on")
-	}
-	// With a decision model it is on unless turned off (#479).
 	t.Setenv("MEMDOOR_SESSION_SEARCH", "")
+	tools.SetDecisionService(nil)
+	if def := ar.turnSessionSearchTool(ct); def == nil {
+		t.Error("session_search is on by default with no decision model")
+	}
 	tools.SetDecisionService(hitJudge{})
 	t.Cleanup(func() { tools.SetDecisionService(nil) })
 	if def := ar.turnSessionSearchTool(ct); def == nil {
-		t.Error("session_search is on by default when a decision model is available")
+		t.Error("session_search is on by default with a decision model")
 	}
 	t.Setenv("MEMDOOR_SESSION_SEARCH", "off")
 	if def := ar.turnSessionSearchTool(ct); def != nil {
-		t.Error("off turns it off with a decision model too")
+		t.Error("off turns it off")
+	}
+	if sessionSearchOn(func(string) string { return "off" }) {
+		t.Error("the setting turns it off")
 	}
 }
 

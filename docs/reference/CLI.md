@@ -1466,7 +1466,7 @@ search says so: `records before <time> were evicted at the archive's size cap`.
 | Setting | Variable | Default | |
 |---|---|---|---|
 | `session_archive` | `MEMDOOR_SESSION_ARCHIVE` | on | `off` writes nothing to the archive |
-| `session_search` | `MEMDOOR_SESSION_SEARCH` | on with a decision model, off without one | `on` or `off` decides it either way |
+| `session_search` | `MEMDOOR_SESSION_SEARCH` | on | `off` takes the `session_search` tool from the coder |
 
 The variable wins over the workspace setting.
 
@@ -1474,21 +1474,29 @@ With `session_search` on, the coder searches the archive itself on a turn
 that needs something from before. The decision model picks those turns: the
 tool is submitted when it routes the turn to recall, and left out when it
 picks another kind of work, sure or not. With no decision model nothing
-picks, so the tool is off unless `session_search` is `on`.
+picks, and the tool is submitted on every turn.
 
-Measured on 2026-12-24 (#479): DeepSeek as the engine, Jev judging, the same
-six earlier conversations, then six new ones, twice.
+Measured on 2026-12-24 (#479): DeepSeek as the engine, the same six earlier
+conversations, then six new ones. Three runs with Jev judging, two with no
+decision model.
 
-| Tasks | Search | Passed | Model calls | Input tokens |
-|---|---|---|---|---|
-| 4 that need an earlier session, 2 runs | off | 5 of 8 | 105 | 1,433,460 |
-| | on | 8 of 8 | 39 | 325,249 |
-| 2 that need none, 2 runs | off | 4 of 4 | 9 | 67,031 |
-| | on | 4 of 4 | 8 | 58,252 |
+| Decision model | Tasks | Search | Passed | Model calls | Input tokens |
+|---|---|---|---|---|---|
+| Jev | 4 that need an earlier session, 3 runs | off | 7 of 12 | 147 | 1,990,499 |
+| | | on | 12 of 12 | 55 | 455,467 |
+| | 2 that need none, 3 runs | off | 5 of 6 | 13 | 96,073 |
+| | | on | 6 of 6 | 12 | 87,269 |
+| none | 4 that need an earlier session, 2 runs | off | 4 of 8 | 98 | 1,840,921 |
+| | | on | 8 of 8 | 36 | 356,195 |
+| | 2 that need none, 2 runs | off | 4 of 4 | 8 | 63,030 |
+| | | on | 4 of 4 | 8 | 65,158 |
 
 With search off the coder looked for the earlier session in the project and
-in git, and guessed. The tool was not submitted on any of the eight turns
-that needed none. Not measured: a gateway with no decision model. When a decision model is available its
+in git, and guessed. With Jev the tool was not submitted on any turn that
+needed none. With no decision model and `session_search=on` it is submitted
+on every turn: 3.4% more input tokens on the turns that needed none. The
+one failed control wrote `hi.` where `hi` was asked, in the arm without
+search. When a decision model is available its
 hits are judged against the query, as a file read is: the records that hold
 what was asked for are kept, best first, and the result says `kept 2 of 3
 hits`. With no decision model the hits come back in the archive's own order.

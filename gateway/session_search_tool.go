@@ -49,8 +49,7 @@ func (ar *AgentRuntime) turnSessionSearchTool(ctx context.Context) *tools.ToolDe
 	if !archiveSettingOn(ar.workspaceSetting) || sessionArchive() == nil {
 		return nil
 	}
-	// The switch: on with a decision model unless turned off, off without one
-	// unless turned on (settingSessionSearch).
+	// The switch: on unless turned off (settingSessionSearch).
 	if !sessionSearchOn(ar.workspaceSetting) {
 		return nil
 	}
@@ -346,23 +345,22 @@ func clipForSearch(s string, max int) string {
 }
 
 // settingSessionSearch is the switch for the agent's session_search tool: "on"
-// or "off". Unset, the tool is on when a decision model is available and off
-// when none is.
+// or "off". Unset, the tool is on.
 //
 // The value gate of issue #475 ("off by default until it is measured no worse
-// on pass rate") was measured on 2026-12-24 (issue #479): on recall tasks,
-// with Jev judging, search passed 8 of 8 against 5 of 8 without it, on 39
-// model calls against 105; the control tasks were the same. That run had a
-// decision model, which is also what keeps the tool off the turns that do not
-// need it (tool_routing.go, the recall family). With no decision model there
-// is no router: the tool would ride on every turn's schema, unmeasured, so it
-// stays off there until asked for. `memdoor sessions search` (a person
-// asking) is never gated.
+// on pass rate") was measured on 2026-12-24 (issue #479,
+// docs/reference/CLI.md). On the tasks that need an earlier session, with Jev
+// judging: 12 of 12 with search against 7 of 12 without, on 55 model calls
+// against 147. With no decision model: 8 of 8 against 4 of 8. A decision
+// model keeps the tool off the turns that do not need it (tool_routing.go,
+// the recall family); with none it rides on every turn's schema, 3.4% more
+// input tokens on the turns that needed no earlier session, and the
+// maintainer took that for the passes. `memdoor sessions search` (a person
+// asking) was never gated.
 const settingSessionSearch = "session_search"
 
 // sessionSearchOn reports whether the agent's session_search tool is
-// submitted: the variable, else the workspace setting, else whether a
-// decision model is available.
+// submitted: the variable, else the workspace setting, else on.
 func sessionSearchOn(read func(key string) string) bool {
 	if v := os.Getenv("MEMDOOR_SESSION_SEARCH"); v != "" {
 		return searchSwitchOn(v)
@@ -372,7 +370,7 @@ func sessionSearchOn(read func(key string) string) bool {
 			return searchSwitchOn(v)
 		}
 	}
-	return tools.DecisionModelAvailable()
+	return true
 }
 
 func searchSwitchOn(v string) bool {
