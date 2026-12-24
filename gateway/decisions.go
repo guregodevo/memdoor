@@ -120,9 +120,10 @@ func newDecisionService(read func(key string) string) (decision.Service, error) 
 // owns them. A router that carries Jev on the System One wire (AI/ML API) is
 // built here, under its own id.
 func connectedDecisionProviders(direct decision.Provider) []decision.Provider {
-	if direct != nil {
-		return nil
-	}
+	// Registered behind a decision key too (2026-12-24, "it should be
+	// gracefully switching to a working decision model"): when that key is
+	// refused or its endpoint is down, a connected provider answers. Before,
+	// a decision key that failed left decisions off with other keys idle.
 	var out []decision.Provider
 	for _, p := range providers.DecisionCapable() {
 		route, _ := p.Decisions()
@@ -167,7 +168,7 @@ func connectedDecisionProviders(direct decision.Provider) []decision.Provider {
 		}
 		out = append(out, c)
 	}
-	if len(out) == 0 {
+	if len(out) == 0 && direct == nil {
 		dlog().Info("no decision model: no connected provider serves one. `memdoor connect typesafe`, or a key for OpenAI, Gemini, OpenRouter, AI/ML API, EUrouter, Baseten, LLM Gateway or Vercel AI Gateway turns it on")
 	}
 	return out

@@ -77,8 +77,11 @@ func TestAConnectedProviderJudgesForAnEngineThatServesNone(t *testing.T) {
 
 func TestConnectedProvidersLeaveEveryOtherSetupAlone(t *testing.T) {
 	decisionKeys(t, "https://api.openai.com/v1", "OPENAI_API_KEY", "GEMINI_API_KEY")
-	if got := connectedDecisionProviders(readyStub(true)); got != nil {
-		t.Fatalf("a decision provider already judging must win: got %v", ids(got))
+	// Behind a decision provider that judges they are registered too: the
+	// ones a failed call is handed to (#495). The resolver still names the
+	// decision provider first (TestTheJudgeIsNamedByItsRegistryID).
+	if got := ids(connectedDecisionProviders(readyStub(true))); !sameIDs(got, "openai", "gemini") {
+		t.Fatalf("the connected providers stand behind a decision key: got %v", got)
 	}
 	t.Setenv("GEMINI_BASE_URL", "https://gateway.example/v1")
 	t.Setenv("OPENAI_BASE_URL", "https://gateway.example/v1")

@@ -93,22 +93,89 @@ func (s *service) Evaluate(ctx context.Context, req Request, opts Options) Resul
 	if err := req.Validate(); err != nil {
 		return Unavailable(ReasonUnsupportedInput, err.Error())
 	}
-	ref, disabled, err := ParseModelRef(s.resolve(opts.AgentID))
+	// A PROVIDER THAT FAILS THE CALL HANDS IT ON (the maintainer, 2026-12-24:
+	// "it should be gracefully switching to a working decision model"). A
+	// key with no credit answers 402 or 403, a local runtime is not
+	// running, an upstream is down or slow: the call goes to the next
+	// provider that is ready, the resolver's choice first, then the others
+	// in the order they were registered. Until then the call that met the
+	// failure came back unanswered, and only a refusal moved the next call.
+	// Each provider is asked once. A request no provider can take
+	// (unsupported input) and a caller whose own time is up stop here.
+	ref, p, unavailable := s.pick(opts.AgentID)
+	if unavailable != nil {
+		return *unavailable
+	}
+	model := ref.Model
+	asked := map[string]bool{}
+	var first *Result
+	for {
+		asked[p.ID()] = true
+		res := s.ask(ctx, p, model, req, opts)
+		if res.OK() || !handsOn(res.Reason) || ctx.Err() != nil {
+			return res
+		}
+		if first == nil {
+			first = &res
+		}
+		if p, model = s.next(opts.AgentID, asked); p == nil {
+			return *first
+		}
+	}
+}
+
+// handsOn reports whether a failure is the provider's, so that another
+// provider may answer the same request.
+func handsOn(r Reason) bool {
+	switch r {
+	case ReasonNotConfigured, ReasonOverloaded, ReasonDeadline, ReasonProviderError:
+		return true
+	}
+	return false
+}
+
+// next is the provider to ask after a failure: the resolver's choice when it
+// moved on (a refused client stands down), else the first ready provider not
+// asked yet, on its own default model.
+func (s *service) next(agentID string, asked map[string]bool) (Provider, string) {
+	if ref, p, unavailable := s.pick(agentID); unavailable == nil && !asked[p.ID()] {
+		return p, ref.Model
+	}
+	for _, p := range s.order {
+		if !asked[p.ID()] && p.Ready() {
+			return p, ""
+		}
+	}
+	return nil, ""
+}
+
+// pick resolves the provider that answers now, or says why none does.
+func (s *service) pick(agentID string) (ModelRef, Provider, *Result) {
+	no := func(reason Reason, detail string) (ModelRef, Provider, *Result) {
+		r := Unavailable(reason, detail)
+		return ModelRef{}, nil, &r
+	}
+	ref, disabled, err := ParseModelRef(s.resolve(agentID))
 	switch {
 	case err != nil:
-		return Unavailable(ReasonNotConfigured, err.Error())
+		return no(ReasonNotConfigured, err.Error())
 	case disabled:
-		return Unavailable(ReasonDisabled, "decisions are off")
+		return no(ReasonDisabled, "decisions are off")
 	case ref.Provider == "":
-		return Unavailable(ReasonNotConfigured, "no decision model: it runs on an OpenRouter key (OPENROUTER_API_KEY) or a decision key (MEMDOOR_SYSTEMONE_API_KEY)")
+		return no(ReasonNotConfigured, "no decision model: it runs on an OpenRouter key (OPENROUTER_API_KEY) or a decision key (MEMDOOR_SYSTEMONE_API_KEY)")
 	}
 	p, ok := s.providers[ref.Provider]
 	if !ok {
-		return Unavailable(ReasonNotConfigured, fmt.Sprintf("decision provider %q is not known", ref))
+		return no(ReasonNotConfigured, fmt.Sprintf("decision provider %q is not known", ref))
 	}
 	if !p.Ready() {
-		return Unavailable(ReasonNotConfigured, fmt.Sprintf("provider %q is not ready", p.ID()))
+		return no(ReasonNotConfigured, fmt.Sprintf("provider %q is not ready", p.ID()))
 	}
+	return ref, p, nil
+}
+
+// ask puts one request to one provider, within the caller's timeout.
+func (s *service) ask(ctx context.Context, p Provider, model string, req Request, opts Options) Result {
 	timeout := opts.Timeout
 	if timeout <= 0 || timeout > DefaultTimeout {
 		timeout = DefaultTimeout
@@ -123,7 +190,7 @@ func (s *service) Evaluate(ctx context.Context, req Request, opts Options) Resul
 	deadline := time.Now().Add(timeout)
 	wait := overloadRetryWait
 	for attempt := 1; ; attempt++ {
-		res, err := p.Evaluate(ctx, ref.Model, req)
+		res, err := p.Evaluate(ctx, model, req)
 		if err != nil {
 			if errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
 				return Unavailable(ReasonDeadline, err.Error())
