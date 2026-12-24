@@ -16,6 +16,8 @@ func TestProviderDecisions(t *testing.T) {
 		{"llmgateway", Provider{ID: VendorLLMGateway, API: APIChat, Base: llmGatewayDefaultBase + "/", Key: "k"}, DecisionWireOpenAI, llmGatewayDefaultBase, "typesafe/jev", true},
 		{"vercel", Provider{ID: VendorVercel, API: APIChat, Base: vercelDefaultBase, Key: "k"}, DecisionWireOpenAI, vercelDefaultBase, "typesafe-ai/jev", true},
 		{"aimlapi", Provider{ID: VendorAIMLAPI, API: APIChat, Base: aimlapiDefaultBase, Key: "k"}, DecisionWireSystemOne, aimlapiDefaultBase + "/decisions", "typesafe/jev", true},
+		{"eurouter", Provider{ID: VendorEURouter, API: APIChat, Base: euRouterDefaultBase, Key: "k"}, DecisionWireSystemOne, euRouterDefaultBase + "/systemone", "clef-flash", true},
+		{"baseten", Provider{ID: "baseten", API: APIChat, Base: basetenDefaultBase, Key: "k"}, DecisionWireSystemOne, basetenDefaultBase + "/systemone", "decision-models/baseten-elephant-9b-latest", true},
 		{"gemini", Provider{ID: "gemini", API: APIChat, Base: googleDefaultBase, Key: "k"}, DecisionWireGemini, "", "", true},
 		{"openrouter", Provider{ID: OpenRouterID, API: APIOpenRouter, Base: OpenRouterBase, Key: "k"}, DecisionWireSystemOne, OpenRouterDecisionsURL, OpenRouterDecisionModel, true},
 		{"typesafe", Provider{ID: TypeSafeID, API: APIDecisions, Base: "https://api.typesafe.ai", Key: "k"}, DecisionWireSystemOne, "https://api.typesafe.ai", "", true},

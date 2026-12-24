@@ -34,19 +34,28 @@ chosen in this order (`autoDecisionModel`, gateway/decision_model.go):
    provider judges first, then the others in the order `memdoor providers`
    prints. One whose key is refused stands down for 10 minutes and the next
    judges. The log says `decision provider registered provider=… endpoint=…
-   model=…`.
+   model=…`. `memdoor providers` marks the provider that judges with
+   `judges decisions (<model>)`, or ends with `decisions: off` when none
+   does. A provider added with `memdoor connect` judges from the next turn,
+   with no gateway start.
 
    | Provider | Route | Model | Seen answering (2026-12-24) |
    |---|---|---|---|
    | `openai` | `api.openai.com/v1/decisions` | `gpt-6-luna` | yes |
    | `gemini` | `generativelanguage.googleapis.com/v1beta/decisions` | `gemini-decision-1` | yes (#307) |
    | `aimlapi` | `api.aimlapi.com/v1/decisions` | `typesafe/jev` | yes |
+   | `eurouter` | `api.eurouter.ai/api/v1/systemone` | `clef-flash` | yes |
+   | `baseten` | `inference.baseten.co/v1/systemone` | `decision-models/baseten-elephant-9b-latest` | yes |
    | `llmgateway` | `api.llmgateway.io/v1/decisions` | `typesafe/jev` | yes |
    | `vercel` | `ai-gateway.vercel.sh/v1/decisions` | `typesafe-ai/jev` | no: the route validated the request, the test account had no credit |
 
-   Anthropic, Groq, DeepSeek and EUrouter serve none (404 on the route). xAI
-   has a route and is not wired yet (the test key was denied). A `*_BASE_URL` override turns a provider's
-   route off: a company gateway is not known to serve decisions.
+   Each route is the one the provider documents. Anthropic, Groq and
+   DeepSeek document no decision model. xAI documents none; its `/decisions`
+   route denied the test key and is not wired. A `*_BASE_URL` override turns
+   a provider's route off: a company gateway is not known to serve decisions.
+
+   An OpenRouter key next to a vendor key judges last: after the engine's
+   own provider and the other connected ones.
 No seat supplies a decision key (the maintainer, 2026-10-04: "Pro seat never offer
 key. It's always with user key"): with none of the above, decisions are
 off. The broker no longer serves decisions at all.

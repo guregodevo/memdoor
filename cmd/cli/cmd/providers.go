@@ -157,7 +157,14 @@ a credential, where that credential came from, and which one is answering.
 				Connected bool   `json:"connected"`
 				Active    bool   `json:"active"`
 				BuiltIn   bool   `json:"built_in"`
+				Judges    bool   `json:"judges"`
 			} `json:"providers"`
+			Decisions *struct {
+				Provider string `json:"provider"`
+				Endpoint string `json:"endpoint"`
+				Model    string `json:"model"`
+				Off      bool   `json:"off"`
+			} `json:"decisions"`
 		}
 		if err := NewClient().GetJSON("/api/providers", &res); err != nil {
 			return err
@@ -170,7 +177,17 @@ a credential, where that credential came from, and which one is answering.
 			if p.Active {
 				mark = "●"
 			}
+			if p.Judges && res.Decisions != nil && !res.Decisions.Off {
+				state += " · judges decisions (" + res.Decisions.Model + ")"
+			}
 			fmt.Printf("%s %-12s %-20s %-10s %s\n    %s\n", mark, p.ID, p.Name, p.API, state, p.Base)
+		}
+		switch {
+		case res.Decisions == nil: // a gateway that predates the field
+		case res.Decisions.Off:
+			fmt.Println("\ndecisions: off. No connected provider serves a decision model.")
+		case res.Decisions.Provider == "":
+			fmt.Printf("\ndecisions: a decision key from the environment · %s · %s\n", res.Decisions.Model, res.Decisions.Endpoint)
 		}
 		return nil
 	},

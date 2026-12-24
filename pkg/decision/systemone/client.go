@@ -165,6 +165,9 @@ func (c *Client) Origin() string { return c.origin }
 // Endpoint is the full URL requests are posted to.
 func (c *Client) Endpoint() string { return c.base }
 
+// Model is the model asked when a request names none.
+func (c *Client) Model() string { return c.model }
+
 // Wire shapes, per docs.typesafe.ai/api.
 type wireQuestion struct {
 	Type         string `json:"type"`

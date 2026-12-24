@@ -191,7 +191,8 @@ func (s *Server) handleProvidersConnect(w http.ResponseWriter, r *http.Request) 
 			res.FreeModel = re.Model
 		}
 	}
-	if res.OK && res.Saved && (req.API == providers.APIDecisions || res.Decisions || openRouterKept) && s.rewireDecisions != nil {
+	// Any provider kept may serve a decision model (Provider.Decisions, #480).
+	if res.OK && res.Saved && s.rewireDecisions != nil {
 		s.rewireDecisions() // judges from this turn on, no gateway start needed
 	}
 	_ = json.NewEncoder(w).Encode(res)

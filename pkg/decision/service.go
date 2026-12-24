@@ -71,6 +71,24 @@ func (s *service) Available(agentID string) bool {
 	return ok && p.Ready()
 }
 
+// Judging names, without a network call, the provider an Evaluate for
+// agentID would reach and the model asked of it ("" is the provider's own).
+type Judging interface {
+	Judge(agentID string) (Provider, string, bool)
+}
+
+func (s *service) Judge(agentID string) (Provider, string, bool) {
+	ref, disabled, err := ParseModelRef(s.resolve(agentID))
+	if err != nil || disabled || ref.Provider == "" {
+		return nil, "", false
+	}
+	p, ok := s.providers[ref.Provider]
+	if !ok || !p.Ready() {
+		return nil, "", false
+	}
+	return p, ref.Model, true
+}
+
 func (s *service) Evaluate(ctx context.Context, req Request, opts Options) Result {
 	if err := req.Validate(); err != nil {
 		return Unavailable(ReasonUnsupportedInput, err.Error())
