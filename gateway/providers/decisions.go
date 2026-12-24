@@ -10,7 +10,7 @@ import "strings"
 // The wire a decisions route speaks: which client the gateway builds for it.
 const (
 	// DecisionWireSystemOne is TypeSafe's System One (Jev), also what
-	// OpenRouter serves.
+	// OpenRouter and AI/ML API serve.
 	DecisionWireSystemOne = "systemone"
 	// DecisionWireOpenAI is POST <base>/decisions with an array of named
 	// questions: OpenAI, and the routers that copy it.
@@ -46,12 +46,14 @@ type decisionRoute struct {
 // decisionRoutes holds the routes that answered (2026-12-24): OpenAI and
 // LLM Gateway with a 200 on the model named; Vercel validated the request and
 // named both models but this account had no credit, so its answer is not
-// seen; Gemini is #307. xAI (the key was denied) and AI/ML API (another
-// request shape) are left out until one answers.
+// seen; Gemini is #307. AI/ML API carries Jev on System One's own request
+// shape and answered 200 on a predicate, a choice and a score. xAI (the key
+// was denied) is left out until it answers.
 var decisionRoutes = map[string]decisionRoute{
 	"openai":         {DecisionWireOpenAI, openaiDefaultBase, "gpt-6-luna"},
 	VendorLLMGateway: {DecisionWireOpenAI, llmGatewayDefaultBase, "typesafe/jev"},
 	VendorVercel:     {DecisionWireOpenAI, vercelDefaultBase, "typesafe-ai/jev"},
+	VendorAIMLAPI:    {DecisionWireSystemOne, aimlapiDefaultBase, "typesafe/jev"},
 	"gemini":         {DecisionWireGemini, googleDefaultBase, ""},
 }
 
@@ -72,8 +74,11 @@ func (p Provider) Decisions() (DecisionRoute, bool) {
 		return DecisionRoute{}, false
 	}
 	route := DecisionRoute{Wire: r.wire, Model: r.model}
-	if r.wire == DecisionWireOpenAI {
+	switch r.wire {
+	case DecisionWireOpenAI:
 		route.Base = r.host
+	case DecisionWireSystemOne:
+		route.Base = r.host + "/decisions"
 	}
 	return route, true
 }

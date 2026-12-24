@@ -15,6 +15,7 @@ func TestProviderDecisions(t *testing.T) {
 		{"openai", Provider{ID: "openai", API: APIResponses, Base: openaiDefaultBase, Key: "k"}, DecisionWireOpenAI, openaiDefaultBase, "gpt-6-luna", true},
 		{"llmgateway", Provider{ID: VendorLLMGateway, API: APIChat, Base: llmGatewayDefaultBase + "/", Key: "k"}, DecisionWireOpenAI, llmGatewayDefaultBase, "typesafe/jev", true},
 		{"vercel", Provider{ID: VendorVercel, API: APIChat, Base: vercelDefaultBase, Key: "k"}, DecisionWireOpenAI, vercelDefaultBase, "typesafe-ai/jev", true},
+		{"aimlapi", Provider{ID: VendorAIMLAPI, API: APIChat, Base: aimlapiDefaultBase, Key: "k"}, DecisionWireSystemOne, aimlapiDefaultBase + "/decisions", "typesafe/jev", true},
 		{"gemini", Provider{ID: "gemini", API: APIChat, Base: googleDefaultBase, Key: "k"}, DecisionWireGemini, "", "", true},
 		{"openrouter", Provider{ID: OpenRouterID, API: APIOpenRouter, Base: OpenRouterBase, Key: "k"}, DecisionWireSystemOne, OpenRouterDecisionsURL, OpenRouterDecisionModel, true},
 		{"typesafe", Provider{ID: TypeSafeID, API: APIDecisions, Base: "https://api.typesafe.ai", Key: "k"}, DecisionWireSystemOne, "https://api.typesafe.ai", "", true},

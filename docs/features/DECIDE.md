@@ -40,12 +40,12 @@ chosen in this order (`autoDecisionModel`, gateway/decision_model.go):
    |---|---|---|---|
    | `openai` | `api.openai.com/v1/decisions` | `gpt-6-luna` | yes |
    | `gemini` | `generativelanguage.googleapis.com/v1beta/decisions` | `gemini-decision-1` | yes (#307) |
+   | `aimlapi` | `api.aimlapi.com/v1/decisions` | `typesafe/jev` | yes |
    | `llmgateway` | `api.llmgateway.io/v1/decisions` | `typesafe/jev` | yes |
    | `vercel` | `ai-gateway.vercel.sh/v1/decisions` | `typesafe-ai/jev` | no: the route validated the request, the test account had no credit |
 
    Anthropic, Groq, DeepSeek and EUrouter serve none (404 on the route). xAI
-   (the test key was denied) and AI/ML API (another request shape) have a
-   route and are not wired yet. A `*_BASE_URL` override turns a provider's
+   has a route and is not wired yet (the test key was denied). A `*_BASE_URL` override turns a provider's
    route off: a company gateway is not known to serve decisions.
 No seat supplies a decision key (the maintainer, 2026-10-04: "Pro seat never offer
 key. It's always with user key"): with none of the above, decisions are

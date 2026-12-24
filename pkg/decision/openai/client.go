@@ -14,6 +14,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+
+	"memdoor/pkg/attribution"
 	"sort"
 	"strconv"
 	"strings"
@@ -292,6 +294,7 @@ func (c *Client) Evaluate(ctx context.Context, model string, req decision.Reques
 		return decision.Result{}, err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
+	attribution.SetFor(httpReq.Header, c.Endpoint())
 	httpReq.Header.Set("Authorization", "Bearer "+c.key)
 	resp, err := c.httpc.Do(httpReq)
 	if err != nil {

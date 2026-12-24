@@ -65,6 +65,9 @@ type Config struct {
 	HTTPClient *http.Client
 	Logger     Logger // says when the client stands down; nil says nothing
 	Parallel   int    // requests served at once; 0 means LocalParallel locally, DefaultParallel hosted
+	// ProviderID names the client when another host serves this wire (a
+	// router that carries Jev); empty means ProviderID, System One itself.
+	ProviderID string
 }
 
 // Logger is the gateway's logger, duck-typed so this package imports none.
@@ -74,6 +77,7 @@ type Logger interface {
 
 // Client implements decision.Provider over the System One API.
 type Client struct {
+	id       string
 	base     string
 	key      string
 	model    string
@@ -122,10 +126,14 @@ func New(cfg Config) (*Client, error) {
 			parallel = LocalParallel
 		}
 	}
-	return &Client{base: endpoint, key: cfg.APIKey, model: model, httpc: httpc, local: local, origin: u.Host, parallel: parallel, log: cfg.Logger}, nil
+	id := cfg.ProviderID
+	if id == "" {
+		id = ProviderID
+	}
+	return &Client{id: id, base: endpoint, key: cfg.APIKey, model: model, httpc: httpc, local: local, origin: u.Host, parallel: parallel, log: cfg.Logger}, nil
 }
 
-func (c *Client) ID() string { return ProviderID }
+func (c *Client) ID() string { return c.id }
 
 // Parallel is how many requests this endpoint serves at once: a local runtime
 // answers one at a time, a hosted one many (decision.Parallelism).
@@ -329,7 +337,7 @@ func (c *Client) Evaluate(ctx context.Context, model string, req decision.Reques
 	if err != nil {
 		return decision.Result{}, fmt.Errorf("systemone: %w", err)
 	}
-	return decision.Result{Status: decision.StatusOK, Answers: answers, Provider: ProviderID, Model: wr.Model}, nil
+	return decision.Result{Status: decision.StatusOK, Answers: answers, Provider: c.id, Model: wr.Model}, nil
 }
 
 func httpDetail(code int, raw []byte) string {

@@ -109,8 +109,10 @@ func newDecisionService(read func(key string) string) (decision.Service, error) 
 // connectedDecisionProviders builds a decision provider for each connected
 // provider that serves a decision model, in providers.DecisionCapable's
 // order. None when System One is configured: a decision key, a connected
-// decisions provider or an OpenRouter key keeps judging as before. System One
-// routes are skipped here for the same reason: systemOneFromEnv owns them.
+// decisions provider or an OpenRouter key keeps judging as before. Those two
+// kinds of provider are skipped here for the same reason: systemOneFromEnv
+// owns them. A router that carries Jev on the System One wire (AI/ML API) is
+// built here, under its own id.
 func connectedDecisionProviders(direct decision.Provider) []decision.Provider {
 	if direct != nil {
 		return nil
@@ -134,6 +136,14 @@ func connectedDecisionProviders(direct decision.Provider) []decision.Provider {
 			if o, err = openaidecisions.New(openaidecisions.Config{ProviderID: p.ID, BaseURL: route.Base, APIKey: p.Key, Model: route.Model, Logger: dlog()}); err == nil {
 				c, endpoint = o, o.Endpoint()
 			}
+		case providers.DecisionWireSystemOne:
+			if p.API == providers.APIDecisions || p.API == providers.APIOpenRouter {
+				continue
+			}
+			var s *systemone.Client
+			if s, err = systemone.New(systemone.Config{ProviderID: p.ID, BaseURL: route.Base, APIKey: p.Key, Model: route.Model, HTTPClient: noRedirectDecisionClient(), Logger: dlog()}); err == nil {
+				c, endpoint = s, s.Endpoint()
+			}
 		default:
 			continue
 		}
@@ -149,9 +159,19 @@ func connectedDecisionProviders(direct decision.Provider) []decision.Provider {
 		out = append(out, c)
 	}
 	if len(out) == 0 {
-		dlog().Info("no decision model: no connected provider serves one. `memdoor connect typesafe`, or a key for OpenAI, Gemini, OpenRouter, LLM Gateway or Vercel AI Gateway turns it on")
+		dlog().Info("no decision model: no connected provider serves one. `memdoor connect typesafe`, or a key for OpenAI, Gemini, OpenRouter, AI/ML API, LLM Gateway or Vercel AI Gateway turns it on")
 	}
 	return out
+}
+
+// noRedirectDecisionClient answers a redirect as it is instead of following
+// it: a decisions request carries the provider's key and its source header,
+// and neither goes to another host (#407, AI/ML API's rule for its key).
+func noRedirectDecisionClient() *http.Client {
+	return &http.Client{
+		Timeout:       decision.DefaultTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 }
 
 // systemOneFromEnv builds the System One provider: from a DECISION key

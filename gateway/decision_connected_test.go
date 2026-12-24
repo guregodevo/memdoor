@@ -15,7 +15,7 @@ func decisionKeys(t *testing.T, engineEndpoint string, keys ...string) {
 	testenv.SetHome(t, t.TempDir())
 	for _, v := range []string{
 		"OPENAI_API_KEY", "OPENAI_BASE_URL", "GEMINI_API_KEY", "GEMINI_BASE_URL",
-		"LLMGATEWAY_API_KEY", "LLMGATEWAY_BASE_URL", "VERCEL_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_BASE_URL",
+		"LLMGATEWAY_API_KEY", "LLMGATEWAY_BASE_URL", "AIMLAPI_API_KEY", "AIMLAPI_BASE_URL", "VERCEL_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_BASE_URL",
 		"ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "OPEN_ROUTER_API_KEY", "TYPESAFE_API_KEY", "MEMDOOR_SYSTEMONE_API_KEY",
 	} {
 		t.Setenv(v, "")
@@ -121,5 +121,22 @@ func TestAVendorKeyWithAnOpenRouterKeyJudgesOnAConnectedProvider(t *testing.T) {
 	}
 	if av, ok := svc.(decision.Availability); !ok || !av.Available("coder") {
 		t.Fatal("the OpenAI key serves a decision model: the service must be available")
+	}
+}
+
+// AI/ML API carries Jev on the System One wire: it judges under its own id,
+// and stands aside behind a base URL override.
+func TestAIMLAPIJudgesOnTheSystemOneWire(t *testing.T) {
+	decisionKeys(t, "https://api.aimlapi.com/v1", "AIMLAPI_API_KEY")
+	ps := connectedDecisionProviders(nil)
+	if got := ids(ps); !sameIDs(got, providers.VendorAIMLAPI) {
+		t.Fatalf("got %v, want aimlapi", got)
+	}
+	if e, ok := ps[0].(interface{ Endpoint() string }); !ok || e.Endpoint() != "https://api.aimlapi.com/v1/decisions" {
+		t.Fatalf("endpoint: %v", ps[0])
+	}
+	t.Setenv("AIMLAPI_BASE_URL", "https://gateway.example/v1")
+	if got := ids(connectedDecisionProviders(nil)); len(got) != 0 {
+		t.Fatalf("behind an override: got %v, want none", got)
 	}
 }
