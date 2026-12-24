@@ -442,3 +442,30 @@ func TestEvidenceShowsTheCommandsThatOnlyRead(t *testing.T) {
 		t.Errorf("a turn that ran nothing still says so: %q %q", none.evidence(), none.reasons())
 	}
 }
+
+// An answer read out of a lookup has a receipt: the call and what it
+// returned. With none, "4417" after one session_search read as a claim of
+// work never done and the turn was sent back (live 2026-12-24, 0.76).
+func TestALookupByAnotherToolIsInTheEvidence(t *testing.T) {
+	r := receiptsOf([]ToolExecutionInfo{
+		{Name: "session_search", Input: `{"query":"staging port"}`, Output: "1 hit(s) in /proj:\n\n1. user: Our staging port is 4417."},
+		{Name: "read_file", Input: `{"path":"main.go"}`, Output: "const Retries = 3"},
+		{Name: "grep", Input: `{"pattern":"x"}`, Error: "no such directory"},
+	})
+	if len(r.lookups) != 2 || len(r.checks) != 0 || len(r.changed) != 0 {
+		t.Fatalf("two lookups, no check, no change: %+v", r)
+	}
+	ev := r.evidence()
+	for _, want := range []string{`Called: session_search {"query":"staging port"}`, "4417", "Called: read_file", "Retries = 3", "No build or test was made."} {
+		if !strings.Contains(ev, want) {
+			t.Errorf("evidence lacks %q:\n%s", want, ev)
+		}
+	}
+	if strings.Contains(ev, "No build, test or run was made") {
+		t.Errorf("a turn that looked something up did run something:\n%s", ev)
+	}
+	// A turn that called nothing still says so.
+	if ev := (turnReceipts{}).evidence(); !strings.Contains(ev, "No build, test or run was made") {
+		t.Errorf("no call at all: %s", ev)
+	}
+}
