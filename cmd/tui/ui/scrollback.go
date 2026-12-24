@@ -96,18 +96,24 @@ func (m Model) settledCount() int {
 
 	// Walk back from the newest, keeping what fits. +1 per block for the blank
 	// line the join puts between them.
-	budget, keep := m.liveBudget(), 0
+	//
+	// A call drawn by the head of its run has no rows of its own and stays or
+	// goes with that head: cut between them, the head was printed with the
+	// whole run's count and the calls left behind were a run of their own,
+	// "Ran 5 shell commands" then "Ran 4 shell commands" for the same calls.
+	budget, keep, headless := m.liveBudget(), 0, 0
 	for i := len(m.messages) - 1; i >= 0; i-- {
 		block := m.renderBlock(i, m.messages[i])
 		if block == "" {
-			keep++ // drawn by the head of its run: no rows of its own
+			headless++
 			continue
 		}
 		budget -= lipgloss.Height(block) + 1
 		if budget < 0 && keep >= minLive {
 			break
 		}
-		keep++
+		keep += 1 + headless
+		headless = 0
 	}
 
 	n := len(m.messages) - keep
