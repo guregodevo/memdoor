@@ -24,6 +24,7 @@ type tuiWiring struct {
 	wsAddr       string
 	plan         string
 	decisionsOff bool
+	decisionsWhy string // the provider that refused the decision call, and its words
 	curDir       func() string
 	posterFor    func(channelID, channelName string) func(agent, w, text, mode string) error
 	fs           ui.FS // the project's reads when it is on the gateway's machine; nil = this machine
@@ -31,11 +32,12 @@ type tuiWiring struct {
 
 func newTUIWiring(c *Client, wsID, wsAddr string, curDir func() string,
 	posterFor func(channelID, channelName string) func(agent, w, text, mode string) error) *tuiWiring {
+	on, refused := gatewayDecisions(c)
 	return &tuiWiring{
 		c: c, wsID: wsID, wsAddr: wsAddr,
 		plan:         windowPlan(), // once, for the input's hint (ui/suggest.go)
-		decisionsOff: !gatewayDecisionsOn(c),
-		curDir:       curDir, posterFor: posterFor,
+		decisionsOff: !on, decisionsWhy: refused,
+		curDir: curDir, posterFor: posterFor,
 	}
 }
 
@@ -86,7 +88,7 @@ func (w *tuiWiring) pageConfig(agent, chID, chName string, page int) ui.PageConf
 func (w *tuiWiring) baseConfig(agent, chID, chName string, page int) ui.PageConfig {
 	c, wsID, curDir := w.c, w.wsID, w.curDir
 	return ui.PageConfig{
-		GatewayAddr: w.wsAddr, Workspace: wsID, ChannelID: chID, Token: c.token, Plan: w.plan, DecisionsOff: w.decisionsOff,
+		GatewayAddr: w.wsAddr, Workspace: wsID, ChannelID: chID, Token: c.token, Plan: w.plan, DecisionsOff: w.decisionsOff, DecisionsRefused: w.decisionsWhy,
 		Agent: agent, Poster: w.posterFor(chID, chName), Page: page, Paged: true, FS: w.fs, Version: Version,
 		Ops: ui.Ops{
 			// /model: list + pin the model this conversation runs on.

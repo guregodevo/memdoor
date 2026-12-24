@@ -41,6 +41,8 @@ func TestMain(m *testing.M) {
 	// closed, so Windows could not remove that directory. testArchive turns
 	// archiving on with a store of its own.
 	os.Setenv(envSessionArchive, "off")
+	// No test reads a provider's model list for its decision models.
+	listDecisionModels = nil
 
 	// Initialize the global logger for handler tests (writes to temp dir)
 	tmpDir, err := os.MkdirTemp("", "gateway-test-logs-*")

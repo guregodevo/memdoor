@@ -944,11 +944,19 @@ func ownKeyLabel() string {
 // gatewayDecisionsOn asks the gateway whether a decision model judges its
 // turns. Unknown (no answer) counts as on: a hint on a guess is a nag.
 func gatewayDecisionsOn(c *Client) bool {
+	on, _ := gatewayDecisions(c)
+	return on
+}
+
+// gatewayDecisions is whether a decision model judges, and when it does not
+// because a provider refused the call, that provider and its words.
+func gatewayDecisions(c *Client) (on bool, refused string) {
 	var st struct {
-		Decisions *bool `json:"decisions"`
+		Decisions *bool  `json:"decisions"`
+		Refused   string `json:"decisions_refused"`
 	}
 	if err := c.GetJSON("/api/llm/burst", &st); err != nil || st.Decisions == nil {
-		return true
+		return true, ""
 	}
-	return *st.Decisions
+	return *st.Decisions, st.Refused
 }

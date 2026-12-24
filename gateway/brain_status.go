@@ -26,6 +26,9 @@ func (s *Server) handleLLMBurst(w http.ResponseWriter, r *http.Request) {
 	// off, the window hints how to connect one (ui/suggest.go).
 	avail, ok := s.decisions.(interface{ Available(agentID string) bool })
 	out["decisions"] = ok && avail.Available("coder")
+	if why := firstRefusal(s.decisions); why != "" {
+		out["decisions_refused"] = why
+	}
 	if re := providers.ActiveRemoteEngine(); re != nil {
 		out["model"], out["agent_models"], out["agent_ladders"] = re.Model, re.AgentModels, re.AgentLadders
 	} else if m := providers.ConnectedModel(r.Context()); m != "" {

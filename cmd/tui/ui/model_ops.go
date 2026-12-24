@@ -71,12 +71,15 @@ type PageConfig struct {
 	// DecisionsOff: no decision model judges this gateway's turns; the empty
 	// input says how to connect one (suggest.go).
 	DecisionsOff bool
-	ChannelID    string
-	Token        string
-	Agent        string
-	Poster       func(agent, workspace, text, mode string) error
-	Ops          Ops
-	Resume       Resume
+	// DecisionsRefused: a provider refused the decision call ("vercel: HTTP
+	// 403: …"); the hint names it instead of offering another provider.
+	DecisionsRefused string
+	ChannelID        string
+	Token            string
+	Agent            string
+	Poster           func(agent, workspace, text, mode string) error
+	Ops              Ops
+	Resume           Resume
 	// Page is this page's index in the App (pages.go); Paged says the page
 	// runs inside one, so the websocket's messages are tagged with it.
 	Page  int
@@ -146,6 +149,7 @@ func NewPage(cfg PageConfig) Model {
 		workspace:      cfg.Workspace,
 		plan:           cfg.Plan,
 		decisionsOff:   cfg.DecisionsOff,
+		decisionsWhy:   cfg.DecisionsRefused,
 		channelID:      cfg.ChannelID,
 		codeAgent:      cfg.Agent,
 		poster:         cfg.Poster,

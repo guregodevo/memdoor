@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"memdoor/pkg/decision"
 )
@@ -118,5 +119,36 @@ func TestNewFailsFast(t *testing.T) {
 		if _, err := New(cfg); err == nil {
 			t.Errorf("%s: New must fail", name)
 		}
+	}
+}
+
+// A refused client says why, in the provider's words, and until when; the
+// service lists it (#484).
+func TestARefusedClientSaysWhy(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"error":{"message":"Free tier users do not have access to this model."}}`))
+	}))
+	defer srv.Close()
+	c, err := New(Config{ProviderID: "vercel", BaseURL: srv.URL, APIKey: "k", Model: "m"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, refused := c.Refusal(); refused {
+		t.Fatal("not refused before a call")
+	}
+	q, _ := decision.Boolean("ok?", "", "")
+	_, _ = c.Evaluate(context.Background(), "", decision.Request{State: "s", Questions: map[string]decision.Question{"a": q}})
+	ref, refused := c.Refusal()
+	if !refused || ref.Why != "HTTP 403: Free tier users do not have access to this model." || time.Until(ref.Until) <= 0 {
+		t.Fatalf("got %+v %v", ref, refused)
+	}
+	svc, err := decision.NewService(func(string) string { return "vercel" }, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refs := svc.(decision.Refusals).Refusals()
+	if len(refs) != 1 || refs[0].ID != "vercel" {
+		t.Fatalf("the service lists the refusal: %+v", refs)
 	}
 }
