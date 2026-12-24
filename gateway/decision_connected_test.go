@@ -15,7 +15,7 @@ func decisionKeys(t *testing.T, engineEndpoint string, keys ...string) {
 	testenv.SetHome(t, t.TempDir())
 	for _, v := range []string{
 		"OPENAI_API_KEY", "OPENAI_BASE_URL", "GEMINI_API_KEY", "GEMINI_BASE_URL",
-		"LLMGATEWAY_API_KEY", "LLMGATEWAY_BASE_URL", "AIMLAPI_API_KEY", "AIMLAPI_BASE_URL", "VERCEL_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_BASE_URL",
+		"LLMGATEWAY_API_KEY", "LLMGATEWAY_BASE_URL", "AIMLAPI_API_KEY", "AIMLAPI_BASE_URL", "EUROUTER_API_KEY", "EUROUTER_BASE_URL", "BASETEN_API_KEY", "BASETEN_BASE_URL", "VERCEL_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_BASE_URL",
 		"ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "OPEN_ROUTER_API_KEY", "TYPESAFE_API_KEY", "MEMDOOR_SYSTEMONE_API_KEY",
 	} {
 		t.Setenv(v, "")
@@ -166,5 +166,26 @@ func TestTheJudgeIsNamedByItsRegistryID(t *testing.T) {
 	}
 	if j, ok = decisionJudgeOf(svc); ok {
 		t.Fatalf("Anthropic serves none: got %+v", j)
+	}
+}
+
+// OpenRouter serves Jev: its key next to a vendor key that serves no
+// decision model judges, after any other connected provider.
+func TestAnOpenRouterKeyJudgesForAVendorThatServesNone(t *testing.T) {
+	decisionKeys(t, "https://api.anthropic.com", "ANTHROPIC_API_KEY")
+	t.Setenv("OPENROUTER_API_KEY", "sk-or-test")
+	svc, err := newDecisionService(func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j, ok := decisionJudgeOf(svc); !ok || j.Provider != providers.OpenRouterID {
+		t.Fatalf("got %+v %v, want openrouter", j, ok)
+	}
+	t.Setenv("GEMINI_API_KEY", "k")
+	if svc, err = newDecisionService(func(string) string { return "" }); err != nil {
+		t.Fatal(err)
+	}
+	if j, ok := decisionJudgeOf(svc); !ok || j.Provider != "gemini" {
+		t.Fatalf("with a Gemini key: got %+v %v, want gemini first", j, ok)
 	}
 }

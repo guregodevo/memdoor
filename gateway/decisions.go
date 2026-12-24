@@ -78,9 +78,9 @@ func newDecisionService(read func(key string) string) (decision.Service, error) 
 	if direct != nil {
 		provs = append(provs, direct)
 	}
-	// System One judges only when autoDecisionModel lets it: an OpenRouter
-	// coding key next to a vendor key does not, and then the connected
-	// providers are asked.
+	// System One judges first when autoDecisionModel lets it. An OpenRouter
+	// coding key next to a vendor key comes last: the connected providers
+	// are asked before it, the engine's own first.
 	var judging decision.Provider
 	if autoDecisionModel(direct, codingKey) != "" {
 		judging = direct
@@ -97,6 +97,12 @@ func newDecisionService(read func(key string) string) (decision.Service, error) 
 			if p.Ready() {
 				return p.ID()
 			}
+		}
+		// Last, the OpenRouter key next to a vendor key: OpenRouter serves
+		// Jev, and a connected provider that serves a decision model judges
+		// (the maintainer, 2026-12-24: "but OpenRouter has jev").
+		if direct != nil && direct.Ready() {
+			return direct.ID()
 		}
 		if len(connected) > 0 {
 			return connected[0].ID()
@@ -159,7 +165,7 @@ func connectedDecisionProviders(direct decision.Provider) []decision.Provider {
 		out = append(out, c)
 	}
 	if len(out) == 0 {
-		dlog().Info("no decision model: no connected provider serves one. `memdoor connect typesafe`, or a key for OpenAI, Gemini, OpenRouter, AI/ML API, LLM Gateway or Vercel AI Gateway turns it on")
+		dlog().Info("no decision model: no connected provider serves one. `memdoor connect typesafe`, or a key for OpenAI, Gemini, OpenRouter, AI/ML API, EUrouter, Baseten, LLM Gateway or Vercel AI Gateway turns it on")
 	}
 	return out
 }

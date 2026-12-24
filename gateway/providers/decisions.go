@@ -4,13 +4,12 @@ import "strings"
 
 // A provider's decision model (issue #480). Each provider says where it
 // serves one, so the gateway asks the connected providers instead of knowing
-// three special cases. A provider with no entry serves none: its API answered
-// 404 on the route (Anthropic, Groq, DeepSeek, EUrouter, 2026-12-24).
+// three special cases. A provider with no entry documents none.
 
 // The wire a decisions route speaks: which client the gateway builds for it.
 const (
 	// DecisionWireSystemOne is TypeSafe's System One (Jev), also what
-	// OpenRouter and AI/ML API serve.
+	// OpenRouter, AI/ML API, EUrouter and Baseten serve.
 	DecisionWireSystemOne = "systemone"
 	// DecisionWireOpenAI is POST <base>/decisions with an array of named
 	// questions: OpenAI, and the routers that copy it.
@@ -38,23 +37,26 @@ type DecisionRoute struct {
 
 // decisionRoute is a built-in provider's route, valid on its own host only:
 // a *_BASE_URL override names a company gateway that is not known to serve
-// decisions.
+// decisions. path is what the System One wire adds to the host.
 type decisionRoute struct {
-	wire, host, model string
+	wire, host, path, model string
 }
 
-// decisionRoutes holds the routes that answered (2026-12-24): OpenAI and
-// LLM Gateway with a 200 on the model named; Vercel validated the request and
-// named both models but this account had no credit, so its answer is not
-// seen; Gemini is #307. AI/ML API carries Jev on System One's own request
-// shape and answered 200 on a predicate, a choice and a score. xAI (the key
-// was denied) is left out until it answers.
+// decisionRoutes holds the routes each provider documents, every one seen
+// answering 200 on its own key (2026-12-24) but Vercel, whose test account
+// had no credit. Read the provider's documentation before adding or ruling
+// one out: a guessed <base>/decisions said 404 for EUrouter and Baseten,
+// which serve System One's shape on /systemone, and 400 for AI/ML API, which
+// takes that shape on /decisions. Anthropic, Groq and DeepSeek document no
+// decision model. xAI documents none; its /decisions route denied the key.
 var decisionRoutes = map[string]decisionRoute{
-	"openai":         {DecisionWireOpenAI, openaiDefaultBase, "gpt-6-luna"},
-	VendorLLMGateway: {DecisionWireOpenAI, llmGatewayDefaultBase, "typesafe/jev"},
-	VendorVercel:     {DecisionWireOpenAI, vercelDefaultBase, "typesafe-ai/jev"},
-	VendorAIMLAPI:    {DecisionWireSystemOne, aimlapiDefaultBase, "typesafe/jev"},
-	"gemini":         {DecisionWireGemini, googleDefaultBase, ""},
+	"openai":         {DecisionWireOpenAI, openaiDefaultBase, "", "gpt-6-luna"},
+	VendorLLMGateway: {DecisionWireOpenAI, llmGatewayDefaultBase, "", "typesafe/jev"},
+	VendorVercel:     {DecisionWireOpenAI, vercelDefaultBase, "", "typesafe-ai/jev"},
+	VendorAIMLAPI:    {DecisionWireSystemOne, aimlapiDefaultBase, "/decisions", "typesafe/jev"},
+	VendorEURouter:   {DecisionWireSystemOne, euRouterDefaultBase, "/systemone", "clef-flash"},
+	"baseten":        {DecisionWireSystemOne, basetenDefaultBase, "/systemone", "decision-models/baseten-elephant-9b-latest"},
+	"gemini":         {DecisionWireGemini, googleDefaultBase, "", ""},
 }
 
 // Decisions is the provider's decision model lookup: its route, and false
@@ -78,7 +80,7 @@ func (p Provider) Decisions() (DecisionRoute, bool) {
 	case DecisionWireOpenAI:
 		route.Base = r.host
 	case DecisionWireSystemOne:
-		route.Base = r.host + "/decisions"
+		route.Base = r.host + r.path
 	}
 	return route, true
 }

@@ -63,7 +63,7 @@ stay local. The prompt and the excerpts a model must read leave, with
 Exception: a `:free` model, pinned or the one an OpenRouter account with no
 credit answers on. Its hosts train; Memdoor says so at the pin or when the
 key is connected. Without an OpenRouter key, a decision key or a connected provider that
-serves a decision model (OpenAI, Gemini, AI/ML API, LLM Gateway, Vercel AI Gateway),
+serves a decision model (OpenAI, Gemini, AI/ML API, EUrouter, Baseten, LLM Gateway, Vercel AI Gateway),
 nothing is judged off-machine either.
 
 **Is there a token or call limit?** No cap on tool calls. The decision model

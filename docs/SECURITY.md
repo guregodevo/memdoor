@@ -32,10 +32,10 @@ No memdoor.ai call carries a prompt, except a turn on a Memdoor box (off by defa
 | `api.openai.com` | OpenAI's Responses API on an `OPENAI_API_KEY` (since 2026-10-10; the chat endpoint refuses the gpt-6 models with tools); a signed-in ChatGPT plan's Responses requests and its model list | Company-key mode with `OPENAI_API_KEY`; `OPENAI_BASE_URL` replaces it. A ChatGPT plan: every model call. Also a row in the built-in model table (`pkg/domain/models.go`), never a call by itself |
 | `generativelanguage.googleapis.com` | Gemini's OpenAI-compatible endpoint, and its Decisions API (`/v1beta/decisions`) | Company-key mode with `GEMINI_API_KEY`; `GEMINI_BASE_URL` replaces the chat endpoint and turns the Decisions API off. A connected Gemini key also judges for another engine that serves no decision model |
 | `api.x.ai` | xAI's Grok API (OpenAI-compatible) | Company-key mode with `XAI_API_KEY`; `XAI_BASE_URL` replaces it |
-| `inference.baseten.co` | Baseten's inference API (OpenAI-compatible) | Company-key mode with `BASETEN_API_KEY`; `BASETEN_BASE_URL` replaces it |
+| `inference.baseten.co` | Baseten's inference API (OpenAI-compatible): chat, and decisions on `/v1/systemone` | Company-key mode with `BASETEN_API_KEY`; `BASETEN_BASE_URL` replaces it |
 | `api.groq.com` | Groq's inference API (OpenAI-compatible) | Company-key mode with `GROQ_API_KEY`; `GROQ_BASE_URL` replaces it |
 | `api.deepseek.com` | DeepSeek's API (OpenAI-compatible) | Company-key mode with `DEEPSEEK_API_KEY`; `DEEPSEEK_BASE_URL` replaces it |
-| `api.eurouter.ai` | EUrouter's API (OpenAI-compatible, models served in the EU): its model list and chat | Company-key mode with `EUROUTER_API_KEY`, or once connected with `memdoor connect eurouter`; `EUROUTER_BASE_URL` replaces it |
+| `api.eurouter.ai` | EUrouter's API (OpenAI-compatible, models served in the EU): its model list, chat and decisions (`/api/v1/systemone`) | Company-key mode with `EUROUTER_API_KEY`, or once connected with `memdoor connect eurouter`; `EUROUTER_BASE_URL` replaces it |
 | `api.llmgateway.io` | LLM Gateway's API (OpenAI-compatible, one key for many vendors): its model list and chat, each request with `X-Source: memdoor.ai` | Company-key mode with `LLMGATEWAY_API_KEY`, or once connected with `memdoor connect llmgateway`; `LLMGATEWAY_BASE_URL` replaces it |
 | `ai-gateway.vercel.sh` | Vercel AI Gateway's API (OpenAI-compatible): its model list and chat | Company-key mode with `AI_GATEWAY_API_KEY` or `VERCEL_API_KEY`, or once connected with `memdoor connect vercel`; `VERCEL_BASE_URL` replaces it. `AI_GATEWAY_BASE_URL` is the company gateway's and never points here |
 | `api.aimlapi.com` | AI/ML API's API (OpenAI-compatible, one key for many vendors): its model list, chat and decisions, each request with `X-AIMLAPI-Source: agent/memdoor` | Company-key mode with `AIMLAPI_API_KEY`, or once connected with `memdoor connect aimlapi`; `AIMLAPI_BASE_URL` replaces it |
@@ -58,9 +58,12 @@ section or the log lines being judged. Path: OpenRouter on your OpenRouter
 key, or direct on a decision key. With neither, a connected provider that
 serves a decision model judges on the key you gave it: OpenAI
 (`api.openai.com/v1/decisions`), Gemini, AI/ML API
-(`api.aimlapi.com/v1/decisions`), LLM Gateway
+(`api.aimlapi.com/v1/decisions`), EUrouter
+(`api.eurouter.ai/api/v1/systemone`), Baseten
+(`inference.baseten.co/v1/systemone`), LLM Gateway
 (`api.llmgateway.io/v1/decisions`) or Vercel AI Gateway
-(`ai-gateway.vercel.sh/v1/decisions`), the engine's own first. No host is
+(`ai-gateway.vercel.sh/v1/decisions`), the engine's own first, and last an
+OpenRouter key set next to a vendor key. No host is
 contacted without its own key. On a company gateway (`AI_GATEWAY_BASE_URL` or
 a `*_BASE_URL`), or on a key whose provider serves none, it is off; every read
 returns unjudged. `memdoor connect typesafe` turns it
