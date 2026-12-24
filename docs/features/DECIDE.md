@@ -303,7 +303,7 @@ failing — live 2026-10-03, `… 2>&1 | tail -20` printed FAIL and returned
 tail's 0. The question names no language, tool or test runner, and a run
 that only lists or reads is not a failure; each output is judged once.
 Two refinements measured on Jev (2026-10-05): a **read-back** — the file
-just written, then read (`ls`, `cat`, `head` …) and found — is that file's
+just written, then read (`ls`, `cat`, `head` …, or the `read_file` tool) and found — is that file's
 check, the proof a file with no build or test can have (a child that wrote
 `hello.txt` and `cat`ed it scored 0.90 unfinished without it; with it the
 turn is proof and no question is asked); and the evidence carries each
