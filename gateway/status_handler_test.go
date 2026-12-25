@@ -21,6 +21,9 @@ func TestStatusAnswersWithTheVersion(t *testing.T) {
 	if _, ok := body["version"]; !ok {
 		t.Fatal("the version is part of the answer")
 	}
+	if _, ok := body["login_session_lost"].(bool); !ok {
+		t.Fatal("whether the login session is lost is part of the answer")
+	}
 	if pid, _ := body["pid"].(float64); int(pid) != os.Getpid() {
 		t.Fatalf("the pid tells a gateway Memdoor started from one run by hand: %v", body["pid"])
 	}

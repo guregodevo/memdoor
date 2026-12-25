@@ -66,7 +66,10 @@ Network: plain HTTP on the box's network. Trust the network, or keep the
 box behind ssh, Tailscale or a reverse proxy. `--host localhost` restricts
 it to the box; the ssh door still reaches it. Linux: `loginctl
 enable-linger $USER` keeps the user service up after logout; the install
-prints the line when needed. `memdoor gateway uninstall` removes the
+prints the line when needed. A key that is only exported in a shell does not
+reach the service: keep it with `memdoor connect <provider>`, or put `NAME=value`
+lines in `~/.memdoor/env` (`chmod 600`), read when the service starts. The
+install names the providers this concerns. `memdoor gateway uninstall` removes the
 service, keeps the data.
 
 From the laptop:

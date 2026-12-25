@@ -78,7 +78,9 @@ func firstRunReady() error {
 	if err := machineReady(); err != nil {
 		return err
 	}
-	handShellKeyToGateway(NewClient())
+	c := NewClient()
+	handShellKeyToGateway(c)
+	warnLostSession(c)
 	return nil
 }
 
