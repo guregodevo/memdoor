@@ -138,7 +138,7 @@ func launchdPlist(s serviceSpec) string {
 	</dict>
 </dict>
 </plist>
-`, s.Label, s.Binary, s.Port, s.Host, envFileFlag, filepath.Join(s.Home, ".memdoor", serviceEnvFile), s.Home, s.Log, s.Log, s.Home, s.Home)
+`, s.Label, s.Binary, s.Port, s.Host, envFileFlag, s.Home+"/.memdoor/"+serviceEnvFile, s.Home, s.Log, s.Log, s.Home, s.Home)
 }
 
 // renderService is the unit for this platform.
