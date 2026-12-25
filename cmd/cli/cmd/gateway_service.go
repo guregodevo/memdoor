@@ -228,8 +228,11 @@ func installService(port int, host string, print bool) error {
 	case "systemd":
 		_, _ = runManager("systemctl", "--user", "stop", systemdUnitName)
 	case "launchd":
-		if _, err := runManager("launchctl", "bootout", launchdTarget()+"/"+launchdLabel); err == nil {
-			waitForPortFree(port, 10*time.Second)
+		// bootout answers before the gateway has stopped, and until it has the
+		// label is refused: "Bootstrap failed: 5: Input/output error".
+		_, _ = runManager("launchctl", "bootout", launchdTarget()+"/"+launchdLabel)
+		for deadline := time.Now().Add(15 * time.Second); serviceLoaded() && time.Now().Before(deadline); {
+			time.Sleep(100 * time.Millisecond)
 		}
 	}
 	stopPidFileGateway()
@@ -346,6 +349,12 @@ func serviceState() string {
 		return "loaded"
 	}
 	return "installed"
+}
+
+// serviceLoaded says whether launchd still knows the service.
+func serviceLoaded() bool {
+	_, err := runManager("launchctl", "print", launchdTarget()+"/"+launchdLabel)
+	return err == nil
 }
 
 // stopPidFileGateway ends the gateway the first run started, when its pid
