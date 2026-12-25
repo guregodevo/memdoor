@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
 	"os"
 
@@ -23,12 +24,33 @@ import (
 // lived only in the gateway's environment (2026-11-11).
 var RestartInPlace bool
 
-func handleStatus(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok", "version": telemetry.GatewayVersion, "pid": os.Getpid(), "hosted": !hostedOff(), "restart_in_place": RestartInPlace, "login_session_lost": loginSessionLost()})
+	body := map[string]any{"status": "ok", "version": telemetry.GatewayVersion, "pid": os.Getpid(), "hosted": !hostedOff(), "restart_in_place": RestartInPlace, "login_session_lost": loginSessionLost()}
+	// What a stop would cut off, for `memdoor gateway install`. The route needs
+	// no token and the gateway listens on the network: this machine only.
+	if statusAskedHere(r) {
+		body["active_turns"], body["active_workflows"] = s.workInFlight()
+	}
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+// statusAskedHere is a request over loopback, or one to a gateway bound to a
+// single network address, which this machine calls from that same address. It
+// is wider than fromThisMachine, which guards accounts: use it for nothing else.
+func statusAskedHere(r *http.Request) bool {
+	if wsUnproxiedLoopback(r) {
+		return true
+	}
+	if r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("X-Real-IP") != "" {
+		return false
+	}
+	local, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	return ok && err == nil && local.IP.Equal(net.ParseIP(host))
 }

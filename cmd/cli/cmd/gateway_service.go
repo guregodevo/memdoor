@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -16,6 +17,8 @@ import (
 
 	"memdoor/gateway"
 	"memdoor/pkg/shared"
+
+	"golang.org/x/term"
 )
 
 // THE DAEMON THAT OWNS THE WORK (the maintainer, 2026-10-23: "the deamon that owns the
@@ -189,8 +192,8 @@ func runManager(name string, args ...string) (string, error) {
 }
 
 // installService writes the unit and starts it. With print, the unit goes to
-// stdout and nothing is written.
-func installService(port int, host string, print bool) error {
+// stdout and nothing is written. With force, work in flight is cut off unasked.
+func installService(port int, host string, print, force bool) error {
 	spec, err := currentServiceSpec(port, host)
 	if err != nil {
 		return err
@@ -207,10 +210,24 @@ func installService(port int, host string, print bool) error {
 	if err != nil {
 		return err
 	}
-	if running, _ := probeGatewayHealth(host, port); !running && portAnswers(strconv.Itoa(port)) {
-		return fmt.Errorf("port %d is taken by something that is not a Memdoor gateway: stop it, or install on another port with --port", port)
+	running, _ := probeGatewayHealth(host, port)
+	if !running && portAnswers(strconv.Itoa(port)) {
+		return fmt.Errorf("port %d is taken by something that does not answer as a Memdoor gateway: stop it, or install on another port with --port", port)
 	}
 	warnShellOnlyKeys(port)
+	if running {
+		st, err := readPortStatus(host, port)
+		if err != nil {
+			return fmt.Errorf("the gateway on port %d did not say what it is running: %w", port, err)
+		}
+		var ask func(string) bool
+		if term.IsTerminal(int(os.Stdin.Fd())) {
+			ask = promptYes
+		}
+		if err := mayStopGateway(st, force, ask); err != nil {
+			return err
+		}
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -235,10 +252,10 @@ func installService(port int, host string, print bool) error {
 			time.Sleep(100 * time.Millisecond)
 		}
 	}
-	stopPidFileGateway()
 	if err := stopPortGateway(host, port); err != nil {
 		return err
 	}
+	dropStalePidFile()
 	switch manager {
 	case "systemd":
 		if out, err := runManager("systemctl", "--user", "daemon-reload"); err != nil {
@@ -357,25 +374,80 @@ func serviceLoaded() bool {
 	return err == nil
 }
 
-// stopPidFileGateway ends the gateway the first run started, when its pid
-// file names one that is still alive, so the service can take the port. The
-// file outlives its gateway, and the system gives the number to another
-// program: only a gateway is stopped.
-func stopPidFileGateway() {
+// dropStalePidFile removes gateway.pid once no gateway has that pid. One that
+// serves another port keeps its file, and is not this install's to stop.
+func dropStalePidFile() {
 	raw, err := os.ReadFile(shared.MemdoorHome(gatewayPidFile))
 	if err != nil {
 		return
 	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
-	if err != nil || pid <= 0 {
-		return
+	if pid, err := strconv.Atoi(strings.TrimSpace(string(raw))); err != nil || !isGatewayProcess(pid) {
+		_ = os.Remove(shared.MemdoorHome(gatewayPidFile))
 	}
-	if isGatewayProcess(pid) {
-		if err := stopProcessGracefully(pid); err == nil {
-			fmt.Printf("  ✓ stopped the gateway the first run started (pid %d)\n", pid)
+}
+
+// portStatus is what the gateway on a port says of itself. The counts are nil
+// from a gateway older than them.
+type portStatus struct {
+	PID       int  `json:"pid"`
+	Turns     *int `json:"active_turns"`
+	Workflows *int `json:"active_workflows"`
+}
+
+func readPortStatus(host string, port int) (portStatus, error) {
+	var st portStatus
+	resp, err := (&http.Client{Timeout: 5 * time.Second}).Get(fmt.Sprintf("http://%s:%d/api/status", gateway.DialHost(host), port))
+	if err != nil {
+		return st, err
+	}
+	defer resp.Body.Close()
+	return st, json.NewDecoder(resp.Body).Decode(&st)
+}
+
+// workCutOff says what stopping this gateway would cut off: "" for nothing.
+// known is false when the gateway does not say.
+func workCutOff(st portStatus) (work string, known bool) {
+	if st.Turns == nil || st.Workflows == nil {
+		return "", false
+	}
+	var parts []string
+	for _, c := range []struct {
+		n    int
+		noun string
+	}{{*st.Turns, "agent turn"}, {*st.Workflows, "workflow run"}} {
+		if c.n == 1 {
+			parts = append(parts, "1 "+c.noun)
+		} else if c.n > 1 {
+			parts = append(parts, fmt.Sprintf("%d %ss", c.n, c.noun))
 		}
 	}
-	_ = os.Remove(shared.MemdoorHome(gatewayPidFile))
+	return strings.Join(parts, " and "), true
+}
+
+// mayStopGateway decides whether the install may stop the gateway on the port.
+// Work in flight is asked about at a terminal and refused in a script. A
+// gateway too old to say is asked about too, and a script goes on: it may be
+// the upgrade that brings the answer.
+func mayStopGateway(st portStatus, force bool, ask func(string) bool) error {
+	work, known := workCutOff(st)
+	switch {
+	case force || known && work == "":
+		return nil
+	case !known && ask == nil:
+		fmt.Println("  ⚠ the running gateway is too old to say whether agents are working on it: anything running is cut off")
+		return nil
+	case !known:
+		if ask("The running gateway is too old to say whether agents are working on it. Stop it, and anything running with it?") {
+			return nil
+		}
+	case ask != nil:
+		if ask(fmt.Sprintf("Stopping the running gateway cuts off %s. Stop it now?", work)) {
+			return nil
+		}
+	default:
+		return fmt.Errorf("stopping the running gateway would cut off %s: run this again when done, or with --force", work)
+	}
+	return errors.New("nothing installed: the running gateway was left alone")
 }
 
 // stopPortGateway ends the gateway that answers on this port, whoever started
@@ -387,15 +459,8 @@ func stopPortGateway(host string, port int) error {
 		return nil
 	}
 	held := fmt.Errorf("port %d is held by a gateway this install could not stop: find it with lsof -iTCP:%d -sTCP:LISTEN, stop it, and run the install again", port, port)
-	resp, err := (&http.Client{Timeout: 5 * time.Second}).Get(fmt.Sprintf("http://%s:%d/api/status", gateway.DialHost(host), port))
-	if err != nil {
-		return held
-	}
-	defer resp.Body.Close()
-	var st struct {
-		PID int `json:"pid"`
-	}
-	if json.NewDecoder(resp.Body).Decode(&st) != nil || !isGatewayProcess(st.PID) {
+	st, err := readPortStatus(host, port)
+	if err != nil || !isGatewayProcess(st.PID) {
 		return held
 	}
 	if stopProcessGracefully(st.PID) != nil || !waitForPortFree(port, 5*time.Second) {

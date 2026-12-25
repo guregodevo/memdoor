@@ -208,6 +208,10 @@ the service also reads ~/.memdoor/env (KEY=value lines) when it starts, if that
 file exists. A key that is only exported in a shell does not reach it, and the
 install names the providers that would lose theirs.
 
+The gateway already on the port is stopped and replaced. When an agent turn or a
+workflow run is in flight there, the install asks first; with no terminal to ask
+at, it stops with an error unless --force is given.
+
 Examples:
   memdoor gateway install                      # :18789 on this machine and its network, for your laptop and your phone
   memdoor gateway install --host localhost     # this machine alone; the ssh door (--gateway ssh://box) still reaches it
@@ -216,7 +220,8 @@ Examples:
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		print, _ := cmd.Flags().GetBool("print")
-		return installService(gatewayPort, gatewayHost, print)
+		force, _ := cmd.Flags().GetBool("force")
+		return installService(gatewayPort, gatewayHost, print, force)
 	},
 }
 
@@ -274,6 +279,7 @@ func init() {
 	gatewayCmd.Flags().String(envFileFlag, "", "KEY=value lines to add to the environment before it starts; a missing file is fine")
 	gatewayInstallCmd.Flags().IntVar(&gatewayPort, "port", 18789, "the port the service listens on")
 	gatewayInstallCmd.Flags().StringVar(&gatewayHost, "host", envOr("MEMDOOR_HOST", defaultBindHost), "the address it binds (or MEMDOOR_HOST): 0.0.0.0 for this machine and its network, localhost for this machine only")
+	gatewayInstallCmd.Flags().Bool("force", false, "stop the running gateway without asking, and cut off what it is running")
 	gatewayInstallCmd.Flags().Bool("print", false, "print the unit instead of installing it")
 	gatewayCmd.AddCommand(gatewayInstallCmd, gatewayUninstallCmd, gatewayStatusCmd)
 	rootCmd.AddCommand(gatewayCmd)

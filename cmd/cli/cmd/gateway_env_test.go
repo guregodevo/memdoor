@@ -68,3 +68,33 @@ func TestOnlyAGatewayIsStopped(t *testing.T) {
 		t.Error("this process, init and no pid are never gateways to stop")
 	}
 }
+
+func TestInstallAsksBeforeItCutsWorkOff(t *testing.T) {
+	n := func(i int) *int { return &i }
+	yes, no := func(string) bool { return true }, func(string) bool { return false }
+	never := func(q string) bool { t.Errorf("asked %q", q); return false }
+	idle, busy, old := portStatus{Turns: n(0), Workflows: n(0)}, portStatus{Turns: n(2), Workflows: n(1)}, portStatus{}
+	for _, c := range []struct {
+		name  string
+		st    portStatus
+		force bool
+		ask   func(string) bool
+		goes  bool
+	}{
+		{"idle", idle, false, never, true},
+		{"idle, script", idle, false, nil, true},
+		{"busy, yes", busy, false, yes, true},
+		{"busy, no", busy, false, no, false},
+		{"busy, script", busy, false, nil, false},
+		{"busy, forced", busy, true, never, true},
+		{"old gateway, no", old, false, no, false},
+		{"old gateway, script", old, false, nil, true},
+	} {
+		if err := mayStopGateway(c.st, c.force, c.ask); (err == nil) != c.goes {
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+	if work, _ := workCutOff(busy); work != "2 agent turns and 1 workflow run" {
+		t.Errorf("got %q", work)
+	}
+}

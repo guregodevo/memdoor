@@ -163,6 +163,30 @@ func (s *Server) cancelAllWork() int {
 	return len(cancels)
 }
 
+// workInFlight counts what cancelAllWork would interrupt: the running turns,
+// and the workflow runs, whose own steps are not counted again as turns. A run
+// that waits at a gate is not in flight: it is resumed from its table.
+func (s *Server) workInFlight() (turns, workflows int) {
+	s.runCancelsMu.Lock()
+	for key := range s.runCancels {
+		if !strings.Contains(key, workflowSessionPrefix) {
+			turns++
+		}
+	}
+	s.runCancelsMu.Unlock()
+	w := s.workflows()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for _, r := range w.runs {
+		r.mu.Lock()
+		if r.state == "running" || r.state == "stopping" {
+			workflows++
+		}
+		r.mu.Unlock()
+	}
+	return turns, workflows
+}
+
 // cancelRun interrupts a session's running turn, if any. Returns whether one was
 // active.
 func (s *Server) cancelRun(sessionKey string) bool {
