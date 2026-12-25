@@ -2103,7 +2103,7 @@ func parseTaskModel(model string) (m taskModel) {
 		case "thinking", "effort":
 			// The names a host reads: "off" (or "none", reasoning_effort's
 			// own word for it) for no thinking at all, then the levels
-			// OpenAI's field, Ollama and janis share — janis maps
+			// OpenAI's field, Ollama and memdoorllm share — memdoorllm maps
 			// minimal..high onto Inkling's seven (memdoor#412).
 			if i+1 < len(fields) {
 				switch e := strings.ToLower(fields[i+1]); e {

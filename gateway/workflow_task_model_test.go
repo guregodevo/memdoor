@@ -16,7 +16,7 @@ func TestATaskModelLineNamesTheHostPreference(t *testing.T) {
 		{"  qwen/qwen3.8-27b  Price order chutes ", "qwen/qwen3.8-27b", "price", "chutes", ""},
 		{"openrouter:qwen/qwen3.8-27b throughput thinking off", "openrouter:qwen/qwen3.8-27b", "throughput", "", "off"},
 		{"qwen/qwen3.8-27b effort High", "qwen/qwen3.8-27b", "", "", "high"},
-		// The names a local runtime takes: janis maps minimal..high onto
+		// The names a local runtime takes: memdoorllm maps minimal..high onto
 		// Inkling's levels, and "none" is reasoning_effort's own word for off
 		// (memdoor#412).
 		{"qwen/qwen3.8-27b thinking minimal", "qwen/qwen3.8-27b", "", "", "minimal"},
