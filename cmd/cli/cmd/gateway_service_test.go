@@ -32,6 +32,7 @@ func TestLaunchdPlistKeepsTheGatewayAliveAndLogsBesideTheData(t *testing.T) {
 		"<key>KeepAlive</key>\n\t<true/>",
 		"<key>RunAtLoad</key>\n\t<true/>",
 		"<string>/Users/ana/.memdoor/gateway.log</string>",
+		"<string>--env-file</string>\n\t\t<string>/Users/ana/.memdoor/env</string>",
 	} {
 		if !strings.Contains(p, want) {
 			t.Errorf("plist lacks %q:\n%s", want, p)

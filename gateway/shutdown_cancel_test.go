@@ -22,3 +22,25 @@ func TestCancelAllWorkInterruptsTurnsAndRuns(t *testing.T) {
 		t.Fatal("work in flight was not interrupted")
 	}
 }
+
+// What the install warns about is what a stop interrupts. A workflow's own
+// step is part of its run, and a run waiting at a gate is not in flight.
+func TestWorkInFlightCountsTurnsAndRunsOnce(t *testing.T) {
+	s := &Server{}
+	if turns, runs := s.workInFlight(); turns != 0 || runs != 0 {
+		t.Fatalf("idle gateway: %d turns, %d runs", turns, runs)
+	}
+	for _, key := range []string{"w:c", "w:d", workflowSessionPrefix + "release:2026-12-25:build"} {
+		s.registerRunCancel(key, func() {})
+	}
+	for _, state := range []string{"running", "stopping", "waiting", "done", "failed", "stopped"} {
+		s.workflows().runs[state] = &workflowRun{state: state}
+	}
+	if turns, runs := s.workInFlight(); turns != 2 || runs != 2 {
+		t.Fatalf("got %d turns and %d runs, want 2 and 2", turns, runs)
+	}
+	s.clearRunCancel("w:c")
+	if turns, _ := s.workInFlight(); turns != 1 {
+		t.Fatalf("a finished turn is still counted: %d", turns)
+	}
+}

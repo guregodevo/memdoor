@@ -57,8 +57,21 @@ session. On a machine that stays on, `memdoor gateway install`
 user's service manager and starts it: `~/.config/systemd/user/memdoor.service`
 on Linux (`Restart=always`, `EnvironmentFile=-~/.memdoor/env`,
 `WantedBy=default.target`), `~/Library/LaunchAgents/ai.memdoor.gateway.plist`
-on macOS (`RunAtLoad`, `KeepAlive`); both run `<binary> gateway --port N
---host H`. No root. `memdoor gateway status` asks `/api/status`, prints the
+on macOS (`RunAtLoad`, `KeepAlive`, `--env-file ~/.memdoor/env`, since launchd
+reads no such file itself); both run `<binary> gateway --port N --host H`. No
+root. The install names the providers whose key the running gateway has from a
+shell only (`warnShellOnlyKeys`), then stops the gateway on that port, whoever
+started it (`stopPortGateway`). When that gateway has turns or workflow runs in
+flight (`active_turns` and `active_workflows` in `/api/status`, answered to this
+machine only) the install asks first, and in a script fails without `--force`
+(`mayStopGateway`).
+
+On macOS a gateway that outlives the login session it was started from loses
+user lookup, DNS, certificate checks and the keychain, and so do the commands
+its agents run. `/api/status` says it (`login_session_lost`,
+`gateway/login_session.go`, read from `id -un` in a child process); `memdoor
+doctor`, `memdoor gateway status` and the commands that open a turn say to
+restart it. `memdoor gateway status` asks `/api/status`, prints the
 version, the pid and who manages the process (`serviceState`, or the pid
 file), and exits 1 when nothing answers, so a script can wait on it.
 

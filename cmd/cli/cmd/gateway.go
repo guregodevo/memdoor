@@ -52,6 +52,9 @@ var gatewayCmd = &cobra.Command{
 			return nil
 		}
 		keepCrashOutput()
+		if file, _ := cmd.Flags().GetString(envFileFlag); file != "" {
+			loadEnvFile(file)
+		}
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -201,7 +204,13 @@ macOS   ~/Library/LaunchAgents/ai.memdoor.gateway.plist   (launchctl)
 For a box that stays on, a VPS, a Mac mini, a home server: the gateway comes up
 at boot and stays up, so a run keeps going when no window is open and no laptop
 is awake. A key kept by ` + "`memdoor connect`" + ` is on disk and reaches the service;
-on Linux the unit also reads ~/.memdoor/env (KEY=value lines) when it exists.
+the service also reads ~/.memdoor/env (KEY=value lines) when it starts, if that
+file exists. A key that is only exported in a shell does not reach it, and the
+install names the providers that would lose theirs.
+
+The gateway already on the port is stopped and replaced. When an agent turn or a
+workflow run is in flight there, the install asks first; with no terminal to ask
+at, it stops with an error unless --force is given.
 
 Examples:
   memdoor gateway install                      # :18789 on this machine and its network, for your laptop and your phone
@@ -211,7 +220,8 @@ Examples:
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		print, _ := cmd.Flags().GetBool("print")
-		return installService(gatewayPort, gatewayHost, print)
+		force, _ := cmd.Flags().GetBool("force")
+		return installService(gatewayPort, gatewayHost, print, force)
 	},
 }
 
@@ -237,12 +247,16 @@ var gatewayStatusCmd = &cobra.Command{
 		var st struct {
 			Version string `json:"version"`
 			PID     int    `json:"pid"`
+			Lost    bool   `json:"login_session_lost"`
 		}
 		var down error
 		if err := c.GetJSON("/api/status", &st); err != nil {
 			down = fmt.Errorf("gateway    not answering at %s", gatewayAddr)
 		} else {
 			fmt.Printf("gateway    %s answering at %s (pid %d)\n", st.Version, gatewayAddr, st.PID)
+			if st.Lost {
+				fmt.Println(lostSessionLine(st.PID))
+			}
 		}
 		switch state := serviceState(); {
 		case state == "":
@@ -262,8 +276,10 @@ var gatewayStatusCmd = &cobra.Command{
 func init() {
 	gatewayCmd.Flags().IntVar(&gatewayPort, "port", 18789, "The port it listens on")
 	gatewayCmd.Flags().StringVar(&gatewayHost, "host", envOr("MEMDOOR_HOST", defaultBindHost), "The address it binds (or MEMDOOR_HOST): 0.0.0.0 for this machine and its network, so a phone reaches it; localhost for this machine only")
+	gatewayCmd.Flags().String(envFileFlag, "", "KEY=value lines to add to the environment before it starts; a missing file is fine")
 	gatewayInstallCmd.Flags().IntVar(&gatewayPort, "port", 18789, "the port the service listens on")
 	gatewayInstallCmd.Flags().StringVar(&gatewayHost, "host", envOr("MEMDOOR_HOST", defaultBindHost), "the address it binds (or MEMDOOR_HOST): 0.0.0.0 for this machine and its network, localhost for this machine only")
+	gatewayInstallCmd.Flags().Bool("force", false, "stop the running gateway without asking, and cut off what it is running")
 	gatewayInstallCmd.Flags().Bool("print", false, "print the unit instead of installing it")
 	gatewayCmd.AddCommand(gatewayInstallCmd, gatewayUninstallCmd, gatewayStatusCmd)
 	rootCmd.AddCommand(gatewayCmd)

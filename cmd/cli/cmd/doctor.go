@@ -129,6 +129,8 @@ var doctorCmd = &cobra.Command{
 		c := NewClient()
 		var st struct {
 			Version string `json:"version"`
+			PID     int    `json:"pid"`
+			Lost    bool   `json:"login_session_lost"`
 		}
 		if err := c.GetJSON("/api/status", &st); err != nil {
 			port, local := localGatewayPort()
@@ -148,6 +150,10 @@ var doctorCmd = &cobra.Command{
 			}
 		} else {
 			fmt.Printf("  OK Gateway is running (%s)\n", st.Version)
+			if st.Lost {
+				fmt.Println("  X " + lostSessionLine(st.PID))
+				allGood = false
+			}
 		}
 		if state := serviceState(); state != "" {
 			_, manager, _ := servicePath()

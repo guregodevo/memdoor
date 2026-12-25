@@ -2,7 +2,10 @@ package cmd
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"os/user"
@@ -14,6 +17,8 @@ import (
 
 	"memdoor/gateway"
 	"memdoor/pkg/shared"
+
+	"golang.org/x/term"
 )
 
 // THE DAEMON THAT OWNS THE WORK (the maintainer, 2026-10-23: "the deamon that owns the
@@ -27,14 +32,14 @@ import (
 // it. No root: a user unit under ~/.config, a LaunchAgent under ~/Library.
 //
 // Keys: a key kept by `memdoor connect` is on disk and reaches the service.
-// A key that lived only in a shell does not; on Linux the unit reads
-// ~/.memdoor/env when it exists (KEY=value lines), on macOS `memdoor connect`
-// is the way.
+// A key that lived only in a shell does not. The service reads ~/.memdoor/env
+// when it exists (KEY=value lines): systemd does it on Linux, and on macOS,
+// where launchd has no such setting, the gateway does (--env-file).
 
 const (
 	systemdUnitName = "memdoor.service"
 	launchdLabel    = "ai.memdoor.gateway"
-	serviceEnvFile  = "env" // ~/.memdoor/env, read by the Linux unit when present
+	serviceEnvFile  = "env" // ~/.memdoor/env, read by the service when present
 )
 
 // serviceSpec is everything a unit file needs.
@@ -114,6 +119,8 @@ func launchdPlist(s serviceSpec) string {
 		<string>%d</string>
 		<string>--host</string>
 		<string>%s</string>
+		<string>--%s</string>
+		<string>%s</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>
@@ -134,7 +141,7 @@ func launchdPlist(s serviceSpec) string {
 	</dict>
 </dict>
 </plist>
-`, s.Label, s.Binary, s.Port, s.Host, s.Home, s.Log, s.Log, s.Home, s.Home)
+`, s.Label, s.Binary, s.Port, s.Host, envFileFlag, s.Home+"/.memdoor/"+serviceEnvFile, s.Home, s.Log, s.Log, s.Home, s.Home)
 }
 
 // renderService is the unit for this platform.
@@ -185,8 +192,8 @@ func runManager(name string, args ...string) (string, error) {
 }
 
 // installService writes the unit and starts it. With print, the unit goes to
-// stdout and nothing is written.
-func installService(port int, host string, print bool) error {
+// stdout and nothing is written. With force, work in flight is cut off unasked.
+func installService(port int, host string, print, force bool) error {
 	spec, err := currentServiceSpec(port, host)
 	if err != nil {
 		return err
@@ -203,6 +210,24 @@ func installService(port int, host string, print bool) error {
 	if err != nil {
 		return err
 	}
+	running, _ := probeGatewayHealth(host, port)
+	if !running && portAnswers(strconv.Itoa(port)) {
+		return fmt.Errorf("port %d is taken by something that does not answer as a Memdoor gateway: stop it, or install on another port with --port", port)
+	}
+	warnShellOnlyKeys(port)
+	if running {
+		st, err := readPortStatus(host, port)
+		if err != nil {
+			return fmt.Errorf("the gateway on port %d did not say what it is running: %w", port, err)
+		}
+		var ask func(string) bool
+		if term.IsTerminal(int(os.Stdin.Fd())) {
+			ask = promptYes
+		}
+		if err := mayStopGateway(st, force, ask); err != nil {
+			return err
+		}
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -213,9 +238,24 @@ func installService(port int, host string, print bool) error {
 		return err
 	}
 	fmt.Printf("  ✓ wrote %s\n", path)
-	// A gateway the first run started on this port would hold it against the
-	// service; it is Memdoor's own, so it is stopped first.
-	stopPidFileGateway()
+	// The gateway on this port would hold it against the service. The manager's
+	// own is stopped by the manager, which would bring it back otherwise; then
+	// any other, whoever started it.
+	switch manager {
+	case "systemd":
+		_, _ = runManager("systemctl", "--user", "stop", systemdUnitName)
+	case "launchd":
+		// bootout answers before the gateway has stopped, and until it has the
+		// label is refused: "Bootstrap failed: 5: Input/output error".
+		_, _ = runManager("launchctl", "bootout", launchdTarget()+"/"+launchdLabel)
+		for deadline := time.Now().Add(15 * time.Second); serviceLoaded() && time.Now().Before(deadline); {
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	if err := stopPortGateway(host, port); err != nil {
+		return err
+	}
+	dropStalePidFile()
 	switch manager {
 	case "systemd":
 		if out, err := runManager("systemctl", "--user", "daemon-reload"); err != nil {
@@ -231,7 +271,6 @@ func installService(port int, host string, print bool) error {
 			}
 		}
 	case "launchd":
-		_, _ = runManager("launchctl", "bootout", launchdTarget()+"/"+launchdLabel)
 		if out, err := runManager("launchctl", "bootstrap", launchdTarget(), path); err != nil {
 			return fmt.Errorf("launchctl bootstrap: %v\n%s", err, out)
 		}
@@ -329,24 +368,140 @@ func serviceState() string {
 	return "installed"
 }
 
-// stopPidFileGateway ends the gateway the first run started, when its pid
-// file names one that is still alive, so the service can take the port.
-func stopPidFileGateway() {
+// serviceLoaded says whether launchd still knows the service.
+func serviceLoaded() bool {
+	_, err := runManager("launchctl", "print", launchdTarget()+"/"+launchdLabel)
+	return err == nil
+}
+
+// dropStalePidFile removes gateway.pid once no gateway has that pid. One that
+// serves another port keeps its file, and is not this install's to stop.
+func dropStalePidFile() {
 	raw, err := os.ReadFile(shared.MemdoorHome(gatewayPidFile))
 	if err != nil {
 		return
 	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
-	if err != nil || pid <= 0 {
-		return
+	if pid, err := strconv.Atoi(strings.TrimSpace(string(raw))); err != nil || !isGatewayProcess(pid) {
+		_ = os.Remove(shared.MemdoorHome(gatewayPidFile))
 	}
-	if p, err := os.FindProcess(pid); err == nil {
-		if err := stopProcessGracefully(pid); err == nil {
-			fmt.Printf("  ✓ stopped the gateway the first run started (pid %d)\n", pid)
+}
+
+// portStatus is what the gateway on a port says of itself. The counts are nil
+// from a gateway older than them.
+type portStatus struct {
+	PID       int  `json:"pid"`
+	Turns     *int `json:"active_turns"`
+	Workflows *int `json:"active_workflows"`
+}
+
+func readPortStatus(host string, port int) (portStatus, error) {
+	var st portStatus
+	resp, err := (&http.Client{Timeout: 5 * time.Second}).Get(fmt.Sprintf("http://%s:%d/api/status", gateway.DialHost(host), port))
+	if err != nil {
+		return st, err
+	}
+	defer resp.Body.Close()
+	return st, json.NewDecoder(resp.Body).Decode(&st)
+}
+
+// workCutOff says what stopping this gateway would cut off: "" for nothing.
+// known is false when the gateway does not say.
+func workCutOff(st portStatus) (work string, known bool) {
+	if st.Turns == nil || st.Workflows == nil {
+		return "", false
+	}
+	var parts []string
+	for _, c := range []struct {
+		n    int
+		noun string
+	}{{*st.Turns, "agent turn"}, {*st.Workflows, "workflow run"}} {
+		if c.n == 1 {
+			parts = append(parts, "1 "+c.noun)
+		} else if c.n > 1 {
+			parts = append(parts, fmt.Sprintf("%d %ss", c.n, c.noun))
 		}
-		_ = p.Release()
 	}
-	_ = os.Remove(shared.MemdoorHome(gatewayPidFile))
+	return strings.Join(parts, " and "), true
+}
+
+// mayStopGateway decides whether the install may stop the gateway on the port.
+// Work in flight is asked about at a terminal and refused in a script. A
+// gateway too old to say is asked about too, and a script goes on: it may be
+// the upgrade that brings the answer.
+func mayStopGateway(st portStatus, force bool, ask func(string) bool) error {
+	work, known := workCutOff(st)
+	switch {
+	case force || known && work == "":
+		return nil
+	case !known && ask == nil:
+		fmt.Println("  ⚠ the running gateway is too old to say whether agents are working on it: anything running is cut off")
+		return nil
+	case !known:
+		if ask("The running gateway is too old to say whether agents are working on it. Stop it, and anything running with it?") {
+			return nil
+		}
+	case ask != nil:
+		if ask(fmt.Sprintf("Stopping the running gateway cuts off %s. Stop it now?", work)) {
+			return nil
+		}
+	default:
+		return fmt.Errorf("stopping the running gateway would cut off %s: run this again when done, or with --force", work)
+	}
+	return errors.New("nothing installed: the running gateway was left alone")
+}
+
+// stopPortGateway ends the gateway that answers on this port, whoever started
+// it. gateway.pid names only the first run's, and can be out of date (#500).
+// The pid is the gateway's own word: through a tunnel it is a process on
+// another machine, so it is stopped only when it is a gateway here.
+func stopPortGateway(host string, port int) error {
+	if running, _ := probeGatewayHealth(host, port); !running {
+		return nil
+	}
+	held := fmt.Errorf("port %d is held by a gateway this install could not stop: find it with lsof -iTCP:%d -sTCP:LISTEN, stop it, and run the install again", port, port)
+	st, err := readPortStatus(host, port)
+	if err != nil || !isGatewayProcess(st.PID) {
+		return held
+	}
+	if stopProcessGracefully(st.PID) != nil || !waitForPortFree(port, 5*time.Second) {
+		return held
+	}
+	fmt.Printf("  ✓ stopped the gateway on :%d (pid %d)\n", port, st.PID)
+	return nil
+}
+
+// isGatewayProcess says whether pid is a Memdoor gateway on this machine.
+func isGatewayProcess(pid int) bool {
+	if pid <= 1 || pid == os.Getpid() {
+		return false
+	}
+	if raw, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid)); err == nil {
+		return isGatewayCommand(strings.ReplaceAll(string(raw), "\x00", " "))
+	}
+	out, err := exec.Command("ps", "-ww", "-o", "command=", "-p", strconv.Itoa(pid)).Output()
+	return err == nil && isGatewayCommand(string(out))
+}
+
+// isGatewayCommand reads a command line: a memdoor binary, then `gateway`
+// alone or with flags. `memdoor gateway status` and `memdoor --gateway x` are
+// not the daemon.
+func isGatewayCommand(line string) bool {
+	before, after, found := strings.Cut(strings.TrimSpace(line)+" ", " gateway ")
+	if !found || !strings.Contains(filepath.Base(before), "memdoor") {
+		return false
+	}
+	after = strings.TrimSpace(after)
+	return after == "" || strings.HasPrefix(after, "-")
+}
+
+// waitForPortFree waits until nothing listens on the local port.
+func waitForPortFree(port int, d time.Duration) bool {
+	for deadline := time.Now().Add(d); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		if !portAnswers(strconv.Itoa(port)) {
+			return true
+		}
+	}
+	return false
 }
 
 // waitForGatewayAt polls the service's own host and port until a Memdoor
