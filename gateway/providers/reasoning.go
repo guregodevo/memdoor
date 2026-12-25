@@ -44,10 +44,10 @@ func reasoningFor(ctx context.Context, model string) map[string]any {
 
 // localReasoningEffort is reasoning_effort for a host that reads it and
 // otherwise thinks by a default of its own: a local runtime (Ollama,
-// llama.cpp, janis) and the company gateway standing in front of one.
+// llama.cpp, memdoorllm) and the company gateway standing in front of one.
 //
 // A named effort is sent as it is: "off" is "none" (Ollama's think=false,
-// janis's level 0), and low | minimal | medium | high are the levels janis
+// memdoorllm's level 0), and low | minimal | medium | high are the levels memdoorllm
 // maps onto Inkling's seven and Ollama takes for gpt-oss. It used to be only
 // "none" for off, so a step naming `thinking high` reached the runtime with
 // no effort at all and got level 0 — 4,578 tokens on one LiveCodeBench
