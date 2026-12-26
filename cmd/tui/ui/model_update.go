@@ -15,6 +15,18 @@ import (
 // Split out of model.go (2026-08-28), one concern per file;
 // Pattern: OpenClaw one-file-per-concern. Same package, same behavior.
 
+// wordsAreText marks a word that arrived in one read (ssh, tmux, dictation) as
+// pasted text. A key binding compares names, and the word "up" has the name of
+// the up arrow: "every 15s, up to 8 times" lost it, and "enter", "end" and
+// "delete" did what those keys do. A paste never matches a binding.
+func wordsAreText(msg tea.Msg) tea.Msg {
+	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyRunes && len(k.Runes) > 1 {
+		k.Paste = true
+		return k
+	}
+	return msg
+}
+
 // Update handles messages and updates the model
 // Update runs the state machine, then flushes whatever that made final to
 // terminal scrollback. Splitting it this way keeps the flush at ONE point:
@@ -22,7 +34,7 @@ import (
 // is a rule that only holds until someone adds the next return.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	wasBusy := m.working()
-	next, cmd := m.update(msg)
+	next, cmd := m.update(wordsAreText(msg))
 	nm, ok := next.(Model)
 	if !ok {
 		return next, cmd
