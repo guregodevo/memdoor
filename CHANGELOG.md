@@ -8,6 +8,12 @@
 - With a decision model connected, the empty input suggests your next message after a turn, written from that turn; `Tab` puts it in the input. It costs one short model call a turn; set `decision_suggestion` to `off` to turn this off.
 - Every decision goes to the first connected provider that serves Jev, ahead of the chat provider's own decision model.
 - A connected local runtime that serves a decision model judges every decision while it is up; when it is down, the next connected provider does.
+- A scheduled check's answers start with `Cron` in the window, in place of the clock icon.
+
+### Fixed
+
+- A scheduled check runs as the agent that scheduled it, with its tools, and its answer wakes the conversation, on a workspace whose id is not its slug. It ran as the default agent there, with no shell.
+- A check whose agent cannot be found stops and says so in the window, and an answer that could not wake the conversation says so too.
 
 ## v1.512.0-wiki — 2026-10-06
 

@@ -87,7 +87,7 @@ grep -r "duplicate_code" .    # Search before coding
 # Scheduled checks (2026-10-01) — docs/features/cron-jobs.md
 # The coder has a `cron` tool: it schedules its own re-check ("every 20s, 6
 # times: is CI green?") instead of sleeping in bash; each run answers into the
-# window that asked (⏱), runs in that project, and stops itself at its bound.
+# window that asked (`Cron poll-…`), runs in that project, and stops itself at its bound.
 ./memdoor cron list              # what is scheduled, with the agent and schedule
 ./memdoor cron add --id nightly --schedule "0 9 * * *" --agent coder --message "…"
 
@@ -285,7 +285,7 @@ in `scripts/demo/`:
   the script's lines (`type <text>` a key at a time, `key <tmux key>`,
   `sleep <s>`), and the pane sampled 4×/s with `tmux capture-pane -e` by
   `sample-cast.py` into an asciinema v2 file until the marker shows (`■ ` for
-  a workflow run, `⏱ poll` for a cron, the receipt `✓ checked` for a turn
+  a workflow run, `Cron poll-` for a cron, the receipt `✓ checked` for a turn
   that ran tools).
 - `trim-cast.py in out 6 2.5` — while only a clock ticks keep one frame per
   6 s, cap gaps at 2.5 s (the gate take: 363 s/3.4 MB → 163 s/516 KB).

@@ -35,7 +35,7 @@ func TestACronAnswerIsNotedWithoutATurn(t *testing.T) {
 	m := NewModel("http://x", "ws", "chan", "", nil)
 	step := func(msg tea.Msg) { nm, _ := m.Update(msg); m = nm.(Model) }
 	step(tea.WindowSizeMsg{Width: 100, Height: 40})
-	step(cronAnswerMsg{jobID: "poll-1", text: "⏱ poll-1 — CI is still running (run 2 of 10)"})
+	step(cronAnswerMsg{jobID: "poll-1", text: "Cron poll-1 — CI is still running (run 2 of 10)"})
 	last := m.messages[len(m.messages)-1]
 	if last.Role != "system" || !strings.Contains(last.Content, "poll-1") {
 		t.Fatalf("want a system note with the answer, got %+v", last)

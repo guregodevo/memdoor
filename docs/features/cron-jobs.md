@@ -20,8 +20,8 @@ with that task, **in the project the first turn ran in, as the same agent**,
 and its answer lands in the window that asked, as a note:
 
 ```
-⏱ poll-9970000 — READY is still missing (test -f READY returned MISSING).
-⏱ poll-9970000 — READY exists.
+Cron poll-9970000 — READY is still missing (test -f READY returned MISSING).
+Cron poll-9970000 — READY exists.
 ```
 
 The run that finds what it waited for stops its own job

@@ -205,8 +205,9 @@ func (r *BuddyRepository) GetByName(ctx context.Context, workspaceID, name strin
 			   temperature, max_tokens, skills, tools, sandbox_scope, learning_enabled,
 			   is_active, admin_only, created_by, created_at, updated_at
 		FROM buddies
-		WHERE name = ? AND (? = '' OR workspace_id = ?)
-		ORDER BY created_at ASC
+		WHERE name = ? AND (? = '' OR workspace_id = ?
+			OR workspace_id IN (SELECT id FROM workspaces WHERE slug = ?))
+		ORDER BY workspace_id = ? DESC, created_at ASC
 		LIMIT 1
 	`
 
@@ -218,7 +219,7 @@ func (r *BuddyRepository) GetByName(ctx context.Context, workspaceID, name strin
 	var icon sql.NullString
 	var idStr, workspaceIDStr, createdByStr string
 
-	err := r.db.QueryRowContext(ctx, query, name, workspaceID, workspaceID).Scan(
+	err := r.db.QueryRowContext(ctx, query, name, workspaceID, workspaceID, workspaceID, workspaceID).Scan(
 		&idStr,
 		&workspaceIDStr,
 		&buddy.Name,

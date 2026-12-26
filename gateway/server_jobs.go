@@ -13,8 +13,10 @@ import (
 	"memdoor/gateway/config"
 	"memdoor/gateway/logs"
 	"memdoor/gateway/queue"
+	"memdoor/gateway/routing"
 	"memdoor/gateway/subagents"
 	"memdoor/pkg/authorization"
+	"memdoor/pkg/domain"
 	"memdoor/pkg/shared"
 	sharedctx "memdoor/pkg/shared/context"
 	"memdoor/tools"
@@ -356,22 +358,11 @@ func (s *Server) executeCronJob(ctx context.Context, job *config.CronJob, agentI
 	// A job that names an agent must carry that agent's palette, or the queue
 	// refuses it on dequeue ("arrived without its tool palette"). Resolved the
 	// way a spawn resolves its requester: from the stored buddy.
-	// The scheduler resolves agents against the CONFIG's list and falls back
-	// to the default for a name it does not know — and the coder is a stored
-	// buddy, not a config agent. So the job's own name is tried first, the
-	// scheduler's answer second (live 2026-10-01: "coder" became the default
-	// profile, 7 tools, and six runs answered "I have no shell").
-	var buddyTools []string
-	if s.repoFactory != nil {
-		for _, name := range []string{job.AgentID, agentID} {
-			if name == "" {
-				continue
-			}
-			if buddy, err := s.repoFactory.Buddies().GetByName(ctx, shared.ParseSessionID(job.SessionKey).WorkspaceID, name); err == nil && buddy != nil {
-				agentID, buddyTools = name, append([]string(nil), buddy.Tools...)
-				break
-			}
-		}
+	agentID, buddyTools, err := s.cronJobAgent(ctx, job, agentID)
+	if err != nil {
+		log.WithError(err).Warn("Cron job not run", slog.String("job_id", job.ID))
+		s.refuseCronJob(job, err)
+		return err
 	}
 	queueJob := &queue.AgentJob{
 		SessionKey:     sessionKey,
@@ -426,6 +417,65 @@ func (s *Server) executeCronJob(ctx context.Context, job *config.CronJob, agentI
 	return nil
 }
 
+// cronJobAgent is who a scheduled job runs as, with that agent's palette.
+// resolved is the scheduler's answer, which is the default agent for a name
+// the config does not list. A job never runs as that default in place of the
+// agent it names: it has no shell, and twenty checks of a pull request said so
+// one after the other instead of merging it (live 2026-12-26).
+func (s *Server) cronJobAgent(ctx context.Context, job *config.CronJob, resolved string) (string, []string, error) {
+	if s.repoFactory == nil {
+		return resolved, nil, nil
+	}
+	name := job.AgentID
+	if name == "" {
+		name = resolved
+	}
+	buddy, err := s.repoFactory.Buddies().GetByName(ctx, shared.ParseSessionID(job.SessionKey).WorkspaceID, name)
+	if err == nil && buddy != nil {
+		return name, append([]string(nil), buddy.Tools...), nil
+	}
+	if routing.NormalizeAgentID(name) == resolved {
+		return resolved, nil, nil // an agent of the config, not a stored one
+	}
+	if err == nil {
+		err = errNoAgentConfig
+	}
+	return "", nil, fmt.Errorf("agent %q: %w", name, err)
+}
+
+// refuseCronJob says in the window that scheduled a check why it did not run,
+// and ends the check when its agent does not exist: every later run would fail
+// the same way. A job a person configured has no window: it stays scheduled,
+// and its failed run is in `memdoor cron history`.
+func (s *Server) refuseCronJob(job *config.CronJob, cause error) {
+	if job.SessionKey == "" {
+		return
+	}
+	var missing *domain.NotFoundError
+	if !errors.As(cause, &missing) {
+		s.noteCron(job, fmt.Sprintf("this run failed: %v", cause))
+		return
+	}
+	s.noteCron(job, fmt.Sprintf("stopped, it could not run: %v", cause))
+	if s.cronScheduler == nil {
+		return
+	}
+	if err := s.cronScheduler.RemoveJob(job.ID); err != nil {
+		logs.New("Cron").WithError(err).Warn("Could not remove a job that cannot run", slog.String("job_id", job.ID))
+	}
+}
+
+// noteCron shows a line about a scheduled job in the window that scheduled it.
+func (s *Server) noteCron(job *config.CronJob, text string) {
+	if s.broadcaster == nil {
+		return
+	}
+	s.broadcaster.BroadcastToSession(job.SessionKey, broadcast.Event{
+		Type: "cron_answer",
+		Data: map[string]interface{}{"job_id": job.ID, "text": fmt.Sprintf("Cron %s — %s", job.ID, text)},
+	})
+}
+
 // postCronAnswer puts a scheduled run's answer in front of the person, in the
 // session that scheduled it, and WAKES that conversation with it — the
 // heartbeat, as OpenClaw has it (the maintainer, 2026-10-04: "heartbeat should be used
@@ -438,15 +488,9 @@ func (s *Server) executeCronJob(ctx context.Context, job *config.CronJob, agentI
 func (s *Server) postCronAnswer(ctx context.Context, job *config.CronJob, agentID, text string) {
 	// The answer alone: the run's receipt line ("⚠ nothing changed · ran: …")
 	// is true of every check that changes nothing by design, and under each
-	// ⏱ note it was noise (the maintainer, 2026-10-05). It stays in the logs.
+	// note it was noise (the maintainer, 2026-10-05). It stays in the logs.
 	text = cronAnswerBody(text)
-	note := fmt.Sprintf("⏱ %s — %s", job.ID, text)
-	if s.broadcaster != nil {
-		s.broadcaster.BroadcastToSession(job.SessionKey, broadcast.Event{
-			Type: "cron_answer",
-			Data: map[string]interface{}{"job_id": job.ID, "text": note},
-		})
-	}
+	s.noteCron(job, text)
 	last, _ := s.cronLastAnswer.Load(job.ID)
 	lastText, _ := last.(string)
 	wake, why := cronAnswerWakes(text, lastText)
@@ -456,10 +500,11 @@ func (s *Server) postCronAnswer(ctx context.Context, job *config.CronJob, agentI
 		log.Info("Scheduled check answered; the conversation sleeps on", slog.String("job_id", job.ID), slog.String("why", why))
 		return
 	}
-	msg := fmt.Sprintf("⏱ %s, the check you scheduled, answered:\n\n%s\n\nAct on it. If this is what the check was waiting for, "+
+	msg := fmt.Sprintf("Cron %s, the check you scheduled, answered:\n\n%s\n\nAct on it. If this is what the check was waiting for, "+
 		"stop the job: cron(action:\"stop\", id:\"%s\").", job.ID, text, job.ID)
 	if err := s.wakeConversation(ctx, job.SessionKey, agentID, msg, job.Workdir); err != nil {
 		log.Warn("Scheduled check's answer could not wake the conversation", slog.String("job_id", job.ID), slog.String("error", err.Error()))
+		s.noteCron(job, fmt.Sprintf("%s was not woken with this answer: %v", agentID, err))
 		return
 	}
 	log.Info("Scheduled check's answer woke the conversation", slog.String("job_id", job.ID), slog.String("session", job.SessionKey))

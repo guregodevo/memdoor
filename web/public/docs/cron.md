@@ -12,13 +12,13 @@ The turn ends at once. Every twenty seconds the gateway runs the check in
 your project, as the same agent. The answer lands in the window:
 
 ```
-⏱ poll-9970000 — CI is still running (2 of 3 jobs done).
-⏱ poll-9970000 — CI is green.
+Cron poll-9970000 — CI is still running (2 of 3 jobs done).
+Cron poll-9970000 — CI is green.
 ```
 
 The answer wakes the agent that scheduled the check as a turn of its own
 in the conversation: it can stop the job, carry on, or tell you. A run
-with nothing to report answers `HEARTBEAT_OK`; the ⏱ note shows and nothing
+with nothing to report answers `HEARTBEAT_OK`; the note shows and nothing
 is woken. An answer identical to the previous run's wakes nobody. A spawned
 subagent's report wakes the conversation the same way.
 
@@ -27,7 +27,7 @@ stops itself: at most the number of times given (default 10, never more
 than 60), never more than 12 hours, never faster than every 10 seconds,
 never twice at once.
 
-![Every 20 seconds, 3 times: does the build pass? The ⏱ answers land in the window](/demo-cron.cast)
+![Every 20 seconds, 3 times: does the build pass? The answers land in the window](/demo-cron.cast)
 
 `memdoor cron list`: what is scheduled, with run counts. `memdoor cron
 remove <id>`: stop one from the shell. The agent can stop any job.
