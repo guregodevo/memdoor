@@ -69,7 +69,9 @@ type BuddyRepository interface {
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Buddy, error)
 	// Reads by name and lists are scoped to a workspace (every workspace
 	// has its own chief, coder, …); "" is the whole gateway, for the
-	// gateway's own callers only.
+	// gateway's own callers only. GetByName takes the workspace's id or its
+	// slug: a session key carries the slug, and the two differ on a workspace
+	// whose id is a UUID.
 	GetByName(ctx context.Context, workspaceID, name string) (*domain.Buddy, error)
 	GetByNames(ctx context.Context, workspaceID string, names []string) ([]*domain.Buddy, error) // Batch load by names
 	List(ctx context.Context, workspaceID string, page shared.OffsetPage) ([]*domain.Buddy, error)
