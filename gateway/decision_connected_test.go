@@ -57,11 +57,11 @@ func sameIDs(got []string, want ...string) bool {
 // engine's own first (#480).
 func TestConnectedProvidersJudgeTheEnginesOwnFirst(t *testing.T) {
 	decisionKeys(t, "https://generativelanguage.googleapis.com/v1beta/openai", "OPENAI_API_KEY", "GEMINI_API_KEY")
-	if got := ids(connectedDecisionProviders(nil)); !sameIDs(got, "gemini", "openai") {
+	if got := ids(connectedDecisionProviders()); !sameIDs(got, "gemini", "openai") {
 		t.Fatalf("Gemini is the engine: got %v, want gemini then openai", got)
 	}
 	decisionKeys(t, "https://api.openai.com/v1", "OPENAI_API_KEY", "GEMINI_API_KEY")
-	if got := ids(connectedDecisionProviders(nil)); !sameIDs(got, "openai", "gemini") {
+	if got := ids(connectedDecisionProviders()); !sameIDs(got, "openai", "gemini") {
 		t.Fatalf("OpenAI is the engine: got %v, want openai then gemini", got)
 	}
 }
@@ -70,26 +70,26 @@ func TestConnectedProvidersJudgeTheEnginesOwnFirst(t *testing.T) {
 // serves no decision model, so the connected Gemini key does.
 func TestAConnectedProviderJudgesForAnEngineThatServesNone(t *testing.T) {
 	decisionKeys(t, "https://api.anthropic.com", "ANTHROPIC_API_KEY", "GEMINI_API_KEY")
-	if got := ids(connectedDecisionProviders(nil)); !sameIDs(got, "gemini") {
+	if got := ids(connectedDecisionProviders()); !sameIDs(got, "gemini") {
 		t.Fatalf("got %v, want gemini", got)
 	}
 }
 
 func TestConnectedProvidersLeaveEveryOtherSetupAlone(t *testing.T) {
-	decisionKeys(t, "https://api.openai.com/v1", "OPENAI_API_KEY", "GEMINI_API_KEY")
+	decisionKeys(t, "https://api.openai.com/v1", "OPENAI_API_KEY", "GEMINI_API_KEY", "TYPESAFE_API_KEY")
 	// Behind a decision provider that judges they are registered too: the
 	// ones a failed call is handed to (#495). The resolver still names the
 	// decision provider first (TestTheJudgeIsNamedByItsRegistryID).
-	if got := ids(connectedDecisionProviders(readyStub(true))); !sameIDs(got, "openai", "gemini") {
+	if got := ids(connectedDecisionProviders()); !sameIDs(got, "openai", "gemini") {
 		t.Fatalf("the connected providers stand behind a decision key: got %v", got)
 	}
 	t.Setenv("GEMINI_BASE_URL", "https://gateway.example/v1")
 	t.Setenv("OPENAI_BASE_URL", "https://gateway.example/v1")
-	if got := connectedDecisionProviders(nil); len(got) != 0 {
+	if got := connectedDecisionProviders(); len(got) != 0 {
 		t.Fatalf("a company gateway is not known to serve /decisions: got %v", ids(got))
 	}
 	decisionKeys(t, "https://api.anthropic.com", "ANTHROPIC_API_KEY")
-	if got := connectedDecisionProviders(nil); len(got) != 0 {
+	if got := connectedDecisionProviders(); len(got) != 0 {
 		t.Fatalf("no connected provider serves a decision model: got %v", ids(got))
 	}
 }
@@ -113,8 +113,8 @@ func TestTheDecisionServiceIsAvailableOnAConnectedProvider(t *testing.T) {
 	}
 }
 
-// An OpenRouter coding key next to a vendor key does not judge
-// (autoDecisionModel); the connected providers are asked instead.
+// An OpenRouter key next to a company gateway does not judge ahead of the
+// connected providers.
 func TestAVendorKeyWithAnOpenRouterKeyJudgesOnAConnectedProvider(t *testing.T) {
 	decisionKeys(t, "https://api.openai.com/v1", "OPENAI_API_KEY")
 	t.Setenv("OPENROUTER_API_KEY", "sk-or-test")
@@ -131,7 +131,7 @@ func TestAVendorKeyWithAnOpenRouterKeyJudgesOnAConnectedProvider(t *testing.T) {
 // and stands aside behind a base URL override.
 func TestAIMLAPIJudgesOnTheSystemOneWire(t *testing.T) {
 	decisionKeys(t, "https://api.aimlapi.com/v1", "AIMLAPI_API_KEY")
-	ps := connectedDecisionProviders(nil)
+	ps := connectedDecisionProviders()
 	if got := ids(ps); !sameIDs(got, providers.VendorAIMLAPI) {
 		t.Fatalf("got %v, want aimlapi", got)
 	}
@@ -139,7 +139,7 @@ func TestAIMLAPIJudgesOnTheSystemOneWire(t *testing.T) {
 		t.Fatalf("endpoint: %v", ps[0])
 	}
 	t.Setenv("AIMLAPI_BASE_URL", "https://gateway.example/v1")
-	if got := ids(connectedDecisionProviders(nil)); len(got) != 0 {
+	if got := ids(connectedDecisionProviders()); len(got) != 0 {
 		t.Fatalf("behind an override: got %v, want none", got)
 	}
 }
@@ -190,5 +190,77 @@ func TestAnOpenRouterKeyJudgesForAVendorThatServesNone(t *testing.T) {
 	}
 	if j, ok := decisionJudgeOf(svc); !ok || j.Provider != "gemini" {
 		t.Fatalf("with a Gemini key: got %+v %v, want gemini first", j, ok)
+	}
+}
+
+// chatgptEngine is a person's ChatGPT sign-in: a vendor engine whose host
+// serves no decision model.
+func chatgptEngine(t *testing.T) {
+	t.Helper()
+	if err := providers.SetRemoteEngine(providers.RemoteEngine{Name: providers.VendorEngineName, Vendor: providers.VendorChatGPT, Endpoint: "https://chatgpt.com/backend-api/codex", APIKey: "k", Model: "m"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func judgeOf(t *testing.T) (decision.Service, string) {
+	t.Helper()
+	svc, err := newDecisionService(func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _, ok := svc.(decision.Judging).Judge("coder")
+	if !ok {
+		return svc, ""
+	}
+	return svc, p.ID()
+}
+
+// Every decision goes to the first connected provider that serves Jev, ahead
+// of an engine that serves another decision model.
+func TestAConnectedProviderThatServesJevJudgesFirst(t *testing.T) {
+	decisionKeys(t, "", "OPENAI_API_KEY", "GEMINI_API_KEY", "LLMGATEWAY_API_KEY", "AIMLAPI_API_KEY")
+	if err := providers.SetRemoteEngine(providers.RemoteEngine{Name: providers.VendorEngineName, Vendor: providers.VendorOpenAI, Endpoint: "https://api.openai.com/v1", APIKey: "k", Model: "m"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, got := judgeOf(t); got != providers.VendorLLMGateway {
+		t.Fatalf("judged by %q, want the first with Jev", got)
+	}
+	if got := ids(connectedDecisionProviders()); !sameIDs(got, "llmgateway", "aimlapi", "openai", "gemini") {
+		t.Fatalf("Jev first, then the others, the engine's own ahead: got %v", got)
+	}
+}
+
+// An OpenRouter key serves Jev too: ahead of a provider that does not.
+func TestTheOpenRouterKeyJudgesAheadOfAnotherModel(t *testing.T) {
+	decisionKeys(t, "", "OPENAI_API_KEY")
+	t.Setenv("OPENROUTER_API_KEY", "sk-or-test")
+	chatgptEngine(t)
+	if svc, got := judgeOf(t); got != "openrouter" {
+		t.Fatalf("judged by %q (of %v), want OpenRouter's Jev", got, ids(svc.(decision.Providers).Providers()))
+	}
+}
+
+// A company's own gateway keeps the order it had.
+func TestACompanyGatewayKeepsItsOrder(t *testing.T) {
+	decisionKeys(t, "https://gateway.example/v1", "OPENAI_API_KEY", "LLMGATEWAY_API_KEY")
+	t.Setenv("OPENROUTER_API_KEY", "sk-or-test")
+	svc, got := judgeOf(t)
+	if all := ids(svc.(decision.Providers).Providers()); got != "openai" || all[len(all)-1] != "openrouter" {
+		t.Fatalf("judged by %q, order %v", got, all)
+	}
+}
+
+// A local runtime that is down does not hide the keys that serve Jev.
+func TestALocalDecisionRuntimeDoesNotHideTypeSafeAndOpenRouter(t *testing.T) {
+	decisionKeys(t, "", "OPENAI_API_KEY", "TYPESAFE_API_KEY")
+	t.Setenv("OPENROUTER_API_KEY", "sk-or-test")
+	chatgptEngine(t)
+	if err := providers.SaveProvider(providers.ProviderSpec{ID: "local-decisions", Name: "Local", API: providers.APIDecisions, Base: "http://localhost:1", Keyless: true}); err != nil {
+		t.Fatal(err)
+	}
+	svc, got := judgeOf(t)
+	all := ids(svc.(decision.Providers).Providers())
+	if got != "systemone" || !sameIDs(all, "systemone", "openrouter", "typesafe", "openai") {
+		t.Fatalf("judged by %q, order %v", got, all)
 	}
 }

@@ -36,7 +36,9 @@ const (
 	// "it should be default if jev is on"); shadow asks and logs only.
 	settingKeepRules = "decision_keep_rules"
 
-	keepRuleThreshold = 0.7
+	// 27 rules and 28 one-offs (2026-12-26): Jev's hosts gave rules 0.58 or
+	// more and one-offs 0.40 or less. At 0.7 two hosts missed a correction.
+	keepRuleThreshold = 0.5
 	keepRuleTimeout   = 4 * time.Second
 	rewordRuleTimeout = 30 * time.Second
 	keepRuleMaxChars  = 300
@@ -135,7 +137,7 @@ func (k *ruleKeeper) lasting(ctx context.Context, agent, message string) bool {
 		return false
 	}
 	p := res.Answers["lasting"].ProbabilityTrue
-	log.Info("Rule check", slog.String("agent", agent), slog.Float64("p_rule", p), slog.Bool("lasting", p >= keepRuleThreshold))
+	log.Info("Rule check", slog.String("agent", agent), slog.String("provider", res.Provider), slog.Float64("p_rule", p), slog.Bool("lasting", p >= keepRuleThreshold))
 	return p >= keepRuleThreshold
 }
 

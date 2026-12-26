@@ -66,10 +66,12 @@ func (p Provider) Decisions() (DecisionRoute, bool) {
 		return DecisionRoute{}, false
 	}
 	switch {
+	// A decision key can be an OpenRouter one: it goes to OpenRouter, never
+	// to TypeSafe.
+	case p.API == APIOpenRouter, p.API == APIDecisions && p.Base == typesafeDefault && strings.HasPrefix(p.Key, "sk-or-"):
+		return DecisionRoute{Wire: DecisionWireSystemOne, Base: OpenRouterDecisionsURL, Model: envOr("MEMDOOR_SYSTEMONE_MODEL", OpenRouterDecisionModel)}, true
 	case p.API == APIDecisions:
 		return DecisionRoute{Wire: DecisionWireSystemOne, Base: p.Base}, true
-	case p.API == APIOpenRouter:
-		return DecisionRoute{Wire: DecisionWireSystemOne, Base: OpenRouterDecisionsURL, Model: OpenRouterDecisionModel}, true
 	}
 	r, ok := decisionRoutes[p.ID]
 	if !ok || strings.TrimRight(p.Base, "/") != r.host {
@@ -85,13 +87,26 @@ func (p Provider) Decisions() (DecisionRoute, bool) {
 	return route, true
 }
 
+// ServesJev reports whether the provider's decision model is Jev: TypeSafe
+// itself, or a router that carries it.
+func (p Provider) ServesJev() bool {
+	r, ok := p.Decisions()
+	if !ok {
+		return false
+	}
+	if p.API == APIDecisions {
+		return strings.TrimRight(p.Base, "/") == typesafeDefault
+	}
+	return strings.Contains(r.Model, "typesafe") && strings.Contains(r.Model, "jev")
+}
+
 // DecisionCapable lists the connected providers that serve a decision model:
 // the engine's own first (the same key and host the chat already uses), then
 // the registry's order.
 func DecisionCapable() []Provider {
 	engine := ""
 	if re := ActiveRemoteEngine(); re != nil {
-		engine = strings.TrimRight(re.Endpoint, "/")
+		engine = strings.TrimSuffix(strings.TrimRight(re.Endpoint, "/"), "/chat/completions")
 	}
 	var own, rest []Provider
 	for _, p := range Providers() {

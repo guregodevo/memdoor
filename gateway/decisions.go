@@ -31,7 +31,7 @@ import (
 // PRO (the maintainer, 2026-10-03: "Jev at user key by default", "jev decision model is
 // not pro"): a decision key, or the person's own OpenRouter key, judges —
 // never a seat through the broker (no seat supplies a key, 2026-10-04) — and
-// otherwise nothing is judged (autoDecisionModel, decision_model.go).
+// otherwise nothing is judged (newDecisionService).
 //
 //	decision_message_gate   on — let a configured model decide which agent
 //	                        answers a channel message nobody @mentioned
@@ -49,9 +49,6 @@ const (
 	envSystemOneKey   = "MEMDOOR_SYSTEMONE_API_KEY"
 	envTypeSafeKey    = "TYPESAFE_API_KEY"
 	envSystemOneModel = "MEMDOOR_SYSTEMONE_MODEL"
-
-	openRouterDecisionsURL = providers.OpenRouterDecisionsURL
-	openRouterJevModel     = providers.OpenRouterDecisionModel
 )
 
 // dlog is resolved per call: the global logger does not exist at package init.
@@ -67,65 +64,68 @@ func newWorkspaceSettingReader(db *sql.DB) func(key string) string {
 	}
 }
 
-// newDecisionService assembles the providers this gateway can route to. A
-// decision key or the person's OpenRouter key first (System One), as before.
-// With neither, every connected provider is asked for its decision model
-// (providers.Provider.Decisions, #480): the engine's own provider first, then
-// the others. Never the broker: no seat supplies a key (2026-10-04).
+// newDecisionService routes every decision, whatever the feature, to the first
+// provider of one list that is ready: the decision provider the person chose
+// (chosenDecisionProvider), then the connected ones in decisionOrder. One that
+// refuses its key stands down (RefusalHold) and the next judges.
 func newDecisionService(read func(key string) string) (decision.Service, error) {
-	var provs []decision.Provider
-	direct, codingKey := systemOneFromEnv()
-	if direct != nil {
-		provs = append(provs, direct)
+	provs := connectedDecisionProviders()
+	if chosen := chosenDecisionProvider(); chosen != nil {
+		provs = append([]decision.Provider{chosen}, provs...)
 	}
-	// System One judges first when autoDecisionModel lets it. An OpenRouter
-	// coding key next to a vendor key comes last: the connected providers
-	// are asked before it, the engine's own first.
-	var judging decision.Provider
-	if autoDecisionModel(direct, codingKey) != "" {
-		judging = direct
+	if len(provs) == 0 {
+		dlog().Info("no decision model: no connected provider serves one. `memdoor connect typesafe`, or a key for OpenAI, Gemini, OpenRouter, AI/ML API, EUrouter, Baseten, LLM Gateway or Vercel AI Gateway turns it on")
 	}
-	connected := connectedDecisionProviders(judging)
-	provs = append(provs, connected...)
 	resolve := func(string) string {
-		if m := autoDecisionModel(direct, codingKey); m != "" {
-			return m
-		}
-		// The first that is ready: one whose key was refused stands down for
-		// a while (RefusalHold) and the next connected provider judges.
-		for _, p := range connected {
+		for _, p := range provs {
 			if p.Ready() {
 				return p.ID()
 			}
 		}
-		// Last, the OpenRouter key next to a vendor key: OpenRouter serves
-		// Jev, and a connected provider that serves a decision model judges
-		// (the maintainer, 2026-12-24: "but OpenRouter has jev").
-		if direct != nil && direct.Ready() {
-			return direct.ID()
-		}
-		if len(connected) > 0 {
-			return connected[0].ID()
+		if len(provs) > 0 {
+			return provs[0].ID()
 		}
 		return ""
 	}
 	return decision.NewService(resolve, provs...)
 }
 
+// decisionOrder is the connected providers in the order they are asked: those
+// that serve Jev first (the maintainer, 2026-12-26: "the first that have jev",
+// "same for any decisions"), the engine's own ahead in each group. The
+// questions are written and measured on Jev. On a company's own AI gateway Jev
+// has no precedence and the OpenRouter key is last.
+func decisionOrder() []providers.Provider {
+	re := providers.ActiveRemoteEngine()
+	company := re != nil && (re.Vendor == providers.VendorGateway || re.Vendor == providers.VendorGatewayChat)
+	later := func(p providers.Provider) bool {
+		if company {
+			return p.API == providers.APIOpenRouter
+		}
+		return !p.ServesJev()
+	}
+	list := providers.DecisionCapable()
+	sort.SliceStable(list, func(i, j int) bool { return !later(list[i]) && later(list[j]) })
+	return list
+}
+
 // connectedDecisionProviders builds a decision provider for each connected
-// provider that serves a decision model, in providers.DecisionCapable's
-// order. None when System One is configured: a decision key, a connected
-// decisions provider or an OpenRouter key keeps judging as before. Those two
-// kinds of provider are skipped here for the same reason: systemOneFromEnv
-// owns them. A router that carries Jev on the System One wire (AI/ML API) is
-// built here, under its own id.
-func connectedDecisionProviders(direct decision.Provider) []decision.Provider {
-	// Registered behind a decision key too (2026-12-24, "it should be
-	// gracefully switching to a working decision model"): when that key is
-	// refused or its endpoint is down, a connected provider answers. Before,
-	// a decision key that failed left decisions off with other keys idle.
+// provider that serves a decision model, in decisionOrder, under its own id.
+// The one chosenDecisionProvider builds is left out.
+func connectedDecisionProviders() []decision.Provider {
+	chosen, _ := providers.DecisionProvider()
+	re := providers.ActiveRemoteEngine()
 	var out []decision.Provider
-	for _, p := range providers.DecisionCapable() {
+	for _, p := range decisionOrder() {
+		if p.ID == chosen.ID {
+			continue
+		}
+		// A free account (byok_free_tier.go) has no credit for the decision
+		// model: every judged read would be one refused call more.
+		if p.API == providers.APIOpenRouter && re != nil && re.FreeTier {
+			dlog().Info("no decision model on a free OpenRouter account: it judges once the account has credit")
+			continue
+		}
 		route, _ := p.Decisions()
 		var (
 			c        decision.Provider
@@ -144,9 +144,6 @@ func connectedDecisionProviders(direct decision.Provider) []decision.Provider {
 				c, endpoint = o, o.Endpoint()
 			}
 		case providers.DecisionWireSystemOne:
-			if p.API == providers.APIDecisions || p.API == providers.APIOpenRouter {
-				continue
-			}
 			var s *systemone.Client
 			if s, err = systemone.New(systemone.Config{ProviderID: p.ID, BaseURL: route.Base, APIKey: p.Key, Model: route.Model, HTTPClient: noRedirectDecisionClient(), Logger: dlog()}); err == nil {
 				c, endpoint = s, s.Endpoint()
@@ -167,9 +164,6 @@ func connectedDecisionProviders(direct decision.Provider) []decision.Provider {
 			go confirmDecisionModel(p, route.Model, s)
 		}
 		out = append(out, c)
-	}
-	if len(out) == 0 && direct == nil {
-		dlog().Info("no decision model: no connected provider serves one. `memdoor connect typesafe`, or a key for OpenAI, Gemini, OpenRouter, AI/ML API, EUrouter, Baseten, LLM Gateway or Vercel AI Gateway turns it on")
 	}
 	return out
 }
@@ -215,60 +209,30 @@ func noRedirectDecisionClient() *http.Client {
 	}
 }
 
-// systemOneFromEnv builds the System One provider: from a DECISION key
-// (MEMDOOR_SYSTEMONE_API_KEY, or TYPESAFE_API_KEY for api.typesafe.ai), else
-// from the person's own OpenRouter key, which serves Jev on OpenRouter.
-// codingKey says it is the latter: on a company's vendor key that one must not
-// be used, since nothing but the vendor may be contacted (autoDecisionModel).
-//
-// THE CODING KEY JUDGES BY DEFAULT (the maintainer, 2026-10-03: "Jev at user key by
-// default", "jev decision model is not pro"). This reverses 2026-09-27, when
-// the decision model was what a seat bought: Pi 1.0 hands any user Jev on
-// their own key, so selling access to it is selling nothing.
-func systemOneFromEnv() (p decision.Provider, codingKey bool) {
-	key, base, model := "", os.Getenv(envSystemOneURL), os.Getenv(envSystemOneModel)
-	// A DECISION PROVIDER FIRST, connected or from the environment
-	// (`memdoor connect typesafe`, providers/registry.go): Jev on its own
-	// key, whatever provider answers the chat (the maintainer, 2026-10-03: "how pi do
-	// without OpenRouter?" → decisions need no OpenRouter account).
-	if dp, ok := providers.DecisionProvider(); ok {
-		key = dp.Key
-		if base == "" && !strings.HasPrefix(key, "sk-or-") {
-			base = dp.Base
-		}
+// chosenDecisionProvider is the decision endpoint the person named, asked
+// before every other: `memdoor connect typesafe`, a local runtime's decisions,
+// MEMDOOR_SYSTEMONE_API_KEY or TYPESAFE_API_KEY, or MEMDOOR_SYSTEMONE_URL
+// alone for a keyless local server. Nil when none is.
+func chosenDecisionProvider() decision.Provider {
+	base, model := os.Getenv(envSystemOneURL), os.Getenv(envSystemOneModel)
+	dp, ok := providers.DecisionProvider()
+	if !ok && base == "" {
+		return nil
 	}
-	if key == "" && base == "" {
-		if key = providers.ByokKey(); key != "" {
-			codingKey = true
-		}
-		// A free account (byok_free_tier.go) has no credit for the decision
-		// model: every judged read would be one refused call more. Off until
-		// it has credit; a decision key of its own still turns it on.
-		if re := providers.ActiveRemoteEngine(); codingKey && re != nil && re.FreeTier {
-			dlog().Info("no decision model on a free OpenRouter account: it judges once the account has credit")
-			return nil, false
-		}
+	route, _ := dp.Decisions()
+	if base == "" {
+		base = route.Base
 	}
-	// A decision key pointed at OpenRouter still needs the endpoint and model
-	// that serve Jev there; it just has to be a key someone chose for this.
-	if key != "" && strings.HasPrefix(key, "sk-or-") {
-		if base == "" {
-			base = openRouterDecisionsURL
-		}
-		if model == "" {
-			model = openRouterJevModel
-		}
+	if model == "" {
+		model = route.Model
 	}
-	if key == "" && base == "" {
-		return nil, false
-	}
-	c, err := systemone.New(systemone.Config{BaseURL: base, APIKey: key, Model: model, Logger: dlog()})
+	c, err := systemone.New(systemone.Config{BaseURL: base, APIKey: dp.Key, Model: model, Logger: dlog()})
 	if err != nil {
 		dlog().Warn("System One provider not registered", slog.String("error", err.Error()))
-		return nil, false
+		return nil
 	}
-	dlog().Info("System One decision provider registered", slog.String("endpoint", c.Endpoint()), slog.String("model", model), slog.Bool("own_openrouter_key", codingKey))
-	return c, codingKey
+	dlog().Info("System One decision provider registered", slog.String("endpoint", c.Endpoint()), slog.String("model", model))
+	return c
 }
 
 // wireDecisions builds the service, installs it for the HTTP route and the

@@ -3,7 +3,7 @@ package gateway
 import (
 	"context"
 	"encoding/json"
-	"memdoor/internal/testenv"
+	"memdoor/gateway/providers"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -156,32 +156,31 @@ func TestMessageGateAsksOnlyForTheGatewaysOwnChannels(t *testing.T) {
 }
 
 // JEV IS NOT PRO (the maintainer, 2026-10-03: "Jev at user key by default"): the key
-// the person codes with registers the decision provider, marked as the coding
-// key; an explicit decision key wins over it and is not marked.
+// the person codes with judges; an explicit decision key wins over it.
 func TestTheCodingKeyJudgesByDefault(t *testing.T) {
-	// A machine where `memdoor connect local` ran (Memdoor's pr-triage job on
-	// the runner) has a decision provider in ~/.memdoor/providers.json.
-	testenv.SetHome(t, t.TempDir())
-	for _, name := range []string{"OPEN_ROUTER_API_KEY", "OPENROUTER_API_KEY", "MEMDOOR_BYOK", envSystemOneKey, envTypeSafeKey, envSystemOneURL, envSystemOneModel} {
-		t.Setenv(name, "")
-	}
-	if p, _ := systemOneFromEnv(); p != nil {
-		t.Fatal("no key at all: no decision provider")
+	decisionKeys(t, "")
+	t.Setenv(envSystemOneURL, "")
+	t.Setenv(envSystemOneModel, "")
+	if _, got := judgeOf(t); got != "" {
+		t.Fatalf("no key at all: no decision provider, got %q", got)
 	}
 	t.Setenv("OPEN_ROUTER_API_KEY", "sk-or-v1-a-key-for-writing-code")
-	p, coding := systemOneFromEnv()
-	if p == nil || !p.Ready() || !coding {
-		t.Fatalf("the coding key must judge, marked as such: %v %v", p, coding)
+	if _, got := judgeOf(t); got != providers.OpenRouterID {
+		t.Fatalf("the coding key must judge: %q", got)
 	}
-	// The old MEMDOOR_BYOK=0 switch is gone (2026-10-04): the key judges.
-	t.Setenv("MEMDOOR_BYOK", "0")
-	if p, _ := systemOneFromEnv(); p == nil {
-		t.Fatal("the coding key judges whatever MEMDOOR_BYOK says")
-	}
-	t.Setenv("MEMDOOR_BYOK", "")
 	t.Setenv(envSystemOneKey, "sk-or-v1-a-key-chosen-for-decisions")
-	p, coding = systemOneFromEnv()
-	if p == nil || !p.Ready() || coding {
-		t.Fatalf("an explicit decision key wins and is not the coding key: %v %v", p, coding)
+	svc, got := judgeOf(t)
+	if j, _ := decisionJudgeOf(svc); got != "systemone" || j.Endpoint != providers.OpenRouterDecisionsURL {
+		t.Fatalf("an explicit decision key wins, on OpenRouter's route: %q %+v", got, j)
+	}
+}
+
+// A seat supplies no key (2026-10-04): with none of the person's own,
+// decisions are off, never the broker.
+func TestASeatDoesNotJudge(t *testing.T) {
+	decisionKeys(t, "https://api.anthropic.com", "ANTHROPIC_API_KEY")
+	t.Setenv("MEMDOOR_BILLING_TOKEN", "seat-token")
+	if _, got := judgeOf(t); got != "" {
+		t.Fatalf("judged by %q", got)
 	}
 }

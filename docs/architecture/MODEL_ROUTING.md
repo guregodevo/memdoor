@@ -191,20 +191,13 @@ keeps it, and so does a model whose listing does not answer.
 
 Decisions are typed questions answered with a probability per option
 (`pkg/decision`), never a chat completion. `newDecisionService` in
-`gateway/decisions.go` builds one `decision.Service` over the System One
-client (`pkg/decision/systemone`), and `autoDecisionModel`
-(`gateway/decision_model.go`) resolves which provider judges, per call:
+`gateway/decisions.go` builds one `decision.Service` over one ordered list of
+providers, and the first that is ready judges, whatever the feature. The order
+is in [DECIDE.md](../features/DECIDE.md#setup).
 
-- `systemOneFromEnv` takes a decision provider first, the one
-  `memdoor connect typesafe` kept or the built-in on `MEMDOOR_SYSTEMONE_API_KEY`
-  (`DecisionProvider`, `registry.go`); an `sk-or-` key defaults to
-  `https://openrouter.ai/api/alpha/decisions` and `~typesafe/jev-latest`.
-- Else the person's own OpenRouter key, `ByokKey()`, on by default.
-- Never a seat or the broker. On a company vendor key (`VendorMode()`) the
-  coding key is not used: an explicit decision key judges there, else a
-  connected provider that serves a decision model (`Provider.Decisions`,
-  `providers/decisions.go`, #480), else decisions are off and every consumer behaves as if the feature did not
-  exist (`Unavailable`, `pkg/decision/service.go`).
+Never a seat or the broker. With no provider that serves a decision model,
+decisions are off and every consumer behaves as if the feature did not exist
+(`Unavailable`, `pkg/decision/service.go`).
 
 What it decides, each consumer reading its setting per call through
 `newWorkspaceSettingReader` (one query on `workspace_settings`, no restart):

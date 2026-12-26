@@ -19,25 +19,26 @@ default", "jev decision model is not pro"). It reverses 2026-09-27, when the
 seat was the decision model: Pi 1.0 hands any user Jev on their own key, so
 selling access to it sells nothing. Pro is what memdoor.ai hosts: the relay
 for a gateway kept to localhost and the hosted workflow state. The decision model is
-chosen in this order (`autoDecisionModel`, gateway/decision_model.go):
+the first of one list that is ready, and it judges every feature's questions
+(`newDecisionService`, gateway/decisions.go):
 
-1. **A decision key of the gateway's own**: `MEMDOOR_SYSTEMONE_API_KEY` (or
-   `TYPESAFE_API_KEY`). An `sk-or-…` value defaults to OpenRouter's decisions
-   endpoint and `~typesafe/jev-latest`.
-2. **The person's own OpenRouter key**, the one they code with
-   (`OPENROUTER_API_KEY`). On by default: nothing
-   to configure. The log says `System One decision provider registered
-   endpoint=… own_openrouter_key=true`.
-3. **A connected provider that serves a decision model** (#480). With
-   neither 1 nor 2, each connected provider is asked for its decision route
-   (`Provider.Decisions`, gateway/providers/decisions.go). The engine's own
-   provider judges first, then the others in the order `memdoor providers`
-   prints. One whose key is refused stands down for 10 minutes and the next
-   judges. The log says `decision provider registered provider=… endpoint=…
-   model=…`. `memdoor providers` marks the provider that judges with
-   `judges decisions (<model>)`, or ends with `decisions: off` when none
-   does. A provider added with `memdoor connect` judges from the next turn,
-   with no gateway start.
+1. **The decision provider the person named**: `MEMDOOR_SYSTEMONE_API_KEY` (or
+   `TYPESAFE_API_KEY`), `memdoor connect typesafe`, or a local runtime. An
+   `sk-or-…` key goes to OpenRouter's decisions endpoint and
+   `~typesafe/jev-latest`.
+2. **The connected providers that serve Jev**, OpenRouter among them.
+3. **The other connected providers that serve a decision model** (#480).
+
+   In 2 and 3 the engine's own provider is first and the rest follow the
+   order `memdoor providers` prints. On a company's own AI gateway
+   (`AI_GATEWAY_BASE_URL`) 2 and 3 are one group and OpenRouter is last.
+
+   One whose key is refused, or that does not answer, stands down for 10
+   minutes and the next judges. The log says `decision provider registered
+   provider=… endpoint=… model=…`. `memdoor providers` marks the provider that
+   judges with `judges decisions (<model>)`, or ends with `decisions: off`
+   when none does. A provider added with `memdoor connect` judges from the
+   next turn, with no gateway start.
 
    | Provider | Route | Model | Seen answering (2026-12-24) |
    |---|---|---|---|
@@ -53,9 +54,6 @@ chosen in this order (`autoDecisionModel`, gateway/decision_model.go):
    DeepSeek document no decision model. xAI documents none; its `/decisions`
    route denied the test key and is not wired. A `*_BASE_URL` override turns
    a provider's route off: a company gateway is not known to serve decisions.
-
-   An OpenRouter key next to a vendor key judges last: after the engine's
-   own provider and the other connected ones.
 
    **A refused provider says so** (#484). A decision call answered 401, 402,
    403 or 404 stands that provider down for 10 minutes and the next one
@@ -102,8 +100,9 @@ chosen in this order (`autoDecisionModel`, gateway/decision_model.go):
    | metis on EUrouter | 16 | 17 | 0.81 | 3 | 2284 |
    | joey 2B on Baseten | 12 | 13 | 0.72 | 6 | 192 |
 
-   No wired model is under the threshold on most of them, so the order
-   stays: the engine's own provider first. EUrouter is asked on `clef-flash`
+   Jev goes first since 2026-12-26: on 12 project rules and 12 one-off
+   instructions its hosts kept 11 or 12 rules, `gpt-6-luna` 9, `clef-flash`
+   10, and none kept a one-off. EUrouter is asked on `clef-flash`
    (the same answers as `metis`, four times faster) and Baseten on the 9B
    (the 2B is wrong on a third). One run on 18 decisions is a hint.
 
@@ -194,7 +193,7 @@ from.
 
 **Kept rules** (`gateway/keep_rules.go`, issue #507) — on by default. Asked
 beside the turn, once per message a person writes to a coding agent: does it
-state a rule for later work in this project? A yes (0.7) is reworded as one
+state a rule for later work in this project? A yes (0.5) is reworded as one
 sentence on the first rung of the agent's ladder. If that call fails the
 message is kept as typed.
 
@@ -210,8 +209,8 @@ mode, Team Mode, slash commands. A turn that fails or is interrupted (Esc)
 keeps its rule in the background, and the window shows the line when it is
 written. No decision model: nothing is asked or written.
 
-Measured on Jev, 2026-12-26: 12 project rules scored 0.77 to 1, 12 one-off
-instructions 0 to 0.07.
+Measured 2026-12-26 on 27 project rules and 28 one-off instructions: Jev's
+hosts scored rules 0.58 to 1 and one-offs 0 to 0.40.
 
 **Jev tools** (`tools/jev_core.go`, `tools/jev_tools.go`, `tools/jgrep.go`) —
 standard tools, in the palettes of the agents that get them; each runs its

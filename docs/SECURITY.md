@@ -62,8 +62,9 @@ serves a decision model judges on the key you gave it: OpenAI
 (`api.eurouter.ai/api/v1/systemone`), Baseten
 (`inference.baseten.co/v1/systemone`), LLM Gateway
 (`api.llmgateway.io/v1/decisions`) or Vercel AI Gateway
-(`ai-gateway.vercel.sh/v1/decisions`), the engine's own first, and last an
-OpenRouter key set next to a vendor key. No host is
+(`ai-gateway.vercel.sh/v1/decisions`). The first that serves Jev judges, so a
+judged text can go to a connected provider that is not the one answering the
+chat. No host is
 contacted without its own key. On a company gateway (`AI_GATEWAY_BASE_URL` or
 a `*_BASE_URL`), or on a key whose provider serves none, it is off; every read
 returns unjudged. `memdoor connect typesafe` turns it
