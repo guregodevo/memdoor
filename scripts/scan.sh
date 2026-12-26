@@ -26,7 +26,7 @@ fail=0
 hit() { echo "SCAN FAILED ($1):" >&2; echo "$2" | sed 's/^/  /' >&2; fail=1; }
 out=$(publishable | xargs -0 grep -IEnH "sk-or-v1-[A-Za-z0-9]{20}|sk-ant-[A-Za-z0-9-]{20}|sk-proj-[A-Za-z0-9_-]{20}|sk_live_[A-Za-z0-9]{10}|whsec_[A-Za-z0-9]{10}|ghp_[A-Za-z0-9]{30}|AKIA[0-9A-Z]{16}" 2>/dev/null | grep -v '_test.go:' || true)
 [ -z "$out" ] || hit "a key" "$out"
-out=$(publishable | xargs -0 grep -IElH "[Pp]roprietary\.|This repository is proprietary|All rights reserved" 2>/dev/null | grep -v '^scripts/scan.sh$' || true)
+out=$(publishable | xargs -0 grep -IElH "[Pp]roprietary\.|This repository is proprietary|All rights reserved" 2>/dev/null | grep -vE '^(\./)?scripts/scan\.sh$' || true)
 [ -z "$out" ] || hit "a proprietary notice" "$out"
 if [ -n "${MEMDOOR_SCAN_PATTERNS:-}" ] && [ -f "$MEMDOOR_SCAN_PATTERNS" ]; then
     out=$(publishable | xargs -0 grep -IEnH -f "$MEMDOOR_SCAN_PATTERNS" 2>/dev/null || true)
