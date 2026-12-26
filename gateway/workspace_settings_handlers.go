@@ -310,6 +310,7 @@ var globalSettingKeys = map[string]bool{
 	settingTurnDone:          true,
 	settingTurnDoneThreshold: true,
 	settingAskGate:           true,
+	settingKeepRules:         true,
 	settingAskGateThreshold:  true,
 	settingTurnBudget:        true,
 }

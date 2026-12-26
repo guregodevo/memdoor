@@ -966,6 +966,8 @@ func (s *Service) executeAgentTurn(ctx context.Context, userMsg *Message, agentI
 	// provider/model are workspace-wide via byok, not per-buddy.
 	ctx = context.WithValue(ctx, sharedctx.IsBuddyChatKey, true)
 
+	ctx = context.WithValue(ctx, sharedctx.FromPersonKey, userMsg.AuthorID.IsHuman() && !askedByPeer(ctx))
+
 	// Add learning_enabled to context for memory retrieval and reflection
 	if buddy.LearningEnabled {
 		ctx = context.WithValue(ctx, sharedctx.BuddyLearningKey, true)

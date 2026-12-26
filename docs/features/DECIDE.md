@@ -164,6 +164,7 @@ the hint names that provider and its reason instead.
 | `decision_result_acceptance_threshold` | `0.7` | P(unfinished) that hands a result back |
 | `decision_message_gate` | `on` / `shadow` / `off` | offer a message nobody @mentioned to the channel's agents; `shadow` asks and logs `would_reply` without waking anyone |
 | `decision_gate_threshold` | `0.8` | P(reply) an agent needs to take a gated turn |
+| `decision_keep_rules` | `on` (default) / `shadow` / `off` | ask whether the person's message to a coding agent states a rule for later work, and write it to the project's instructions file when the agent did not; `shadow` asks and logs `p_rule`, writes nothing |
 | `decision_task` | `on` (default) / `off` | judge a workflow's `type: decision` tasks on the decision model; off, each answers by the task its `else` names (docs/features/WORKFLOWS.md) |
 | `decision_task_threshold` | `0.7` | the probability a decision task passes at when its file names none |
 
@@ -190,6 +191,26 @@ lists the parameter; GLM 5.3 Flash left without it thinks at its maximum —
 on 4 rewrite tasks high cut its output 64% (13,651 → 4,879 tokens), 4/4 passing
 either way (2026-09-30). The footer shows the effort in use and where it came
 from.
+
+**Kept rules** (`gateway/keep_rules.go`, issue #507) — on by default. Asked
+beside the turn, once per message a person writes to a coding agent: does it
+state a rule for later work in this project? A yes (0.7) is reworded as one
+sentence on the first rung of the agent's ladder. If that call fails the
+message is kept as typed.
+
+| At the end of the turn | Result |
+|---|---|
+| The agent kept the rule or edited the file | no second rule |
+| A kept rule asks for the same thing | nothing written |
+| A kept rule contradicts the new one | replaced, both shown in the window |
+| Text outside `## Rules kept by Memdoor` contradicts it | its heading is shown, the text is unchanged |
+
+Not asked: workflow steps, scheduled checks, wakes, other agents, peers, plan
+mode, Team Mode, slash commands. A turn that fails or is interrupted keeps
+nothing. No decision model: nothing is asked or written.
+
+Measured on Jev, 2026-12-26: 12 project rules scored 0.77 to 1, 12 one-off
+instructions 0 to 0.07.
 
 **Jev tools** (`tools/jev_core.go`, `tools/jev_tools.go`, `tools/jgrep.go`) —
 standard tools, in the palettes of the agents that get them; each runs its

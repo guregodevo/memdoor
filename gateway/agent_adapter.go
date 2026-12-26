@@ -54,6 +54,7 @@ type AgentRuntime struct {
 	workspaceSetting    func(key string) string          // Workspace-settings reader (duck-typed; nil = no guards)
 	toolRouter          *toolRouter                      // per-turn toolsAllow from the decision model (tool_routing.go); nil = off
 	turnVerdict         *turnVerdict                     // does a turn-ending reply only announce work? (turn_verdict.go); nil = off
+	ruleKeeper          *ruleKeeper                      // keeps the person's lasting corrections (keep_rules.go); nil = off
 	effortJudge         *effortJudge                     // the decision model's reasoning-effort pick (turn_effort.go); nil = default
 	verbose             bool
 }
