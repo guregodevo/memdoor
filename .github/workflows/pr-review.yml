@@ -55,6 +55,9 @@ jobs:
         uses: guregodevo/memdoor-action@v1
         env:
           MEMDOOR_LEAN: '1'
+          # trim's default, 24000 bytes, is for a model on a CPU. This one is hosted:
+          # at 24000, 9 of the last 40 merges had code files left out of the review.
+          MEMDOOR_LEAN_BUDGET: '200000'
         with:
           workflow: ${{ runner.temp }}/reviewer/workflows/pr-review
           openrouter-api-key: ${{ secrets.OPEN_ROUTER_API_KEY }}
