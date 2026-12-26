@@ -976,17 +976,8 @@ func parsePatch(text string) ([]patchHunk, error) {
 	// Strip a trailing End marker independently of Begin — and tolerate a +/- the
 	// model stamps onto it ("+*** End Patch"), which would otherwise be parsed as a
 	// bogus trailing hunk.
-	if n := len(lines); n > 0 {
-		last := strings.TrimSpace(lines[n-1])
-		if strings.HasPrefix(last, "+") || strings.HasPrefix(last, "-") {
-			last = last[1:]
-		}
-		// A tool call's closing tag glued in front of it ("</arg_value>*** End
-		// Patch"): the marker still, not a line of the file.
-		last = strings.TrimSpace(closingTagsPrefix.ReplaceAllString(last, ""))
-		if last == endPatchMarker {
-			lines = lines[:n-1]
-		}
+	if n := len(lines); n > 0 && isEndPatchLine(lines[n-1]) {
+		lines = lines[:n-1]
 	}
 	// A model narrates before it patches. That preamble is prose in front of a
 	// perfectly good patch, not a malformed header — measured live 2026-08-30 as
@@ -998,10 +989,19 @@ func parsePatch(text string) ([]patchHunk, error) {
 		lines = lines[n:]
 	}
 
+	// Models write on after the end marker: a second marker, an empty header for
+	// the file they just patched (glm-5.3-flash, 2026-12-26), or a second patch.
+	// The markers are skipped and a real section after them is still parsed, so
+	// no edit is dropped.
 	var hunks []patchHunk
-	i := 0
+	i, ended := 0, false
 	for i < len(lines) {
-		if strings.TrimSpace(lines[i]) == "" {
+		if strings.TrimSpace(lines[i]) == "" || strings.TrimSpace(lines[i]) == beginPatchMarker {
+			i++
+			continue
+		}
+		if isEndPatchLine(lines[i]) || (ended && repeatsAPatchedFile(lines[i:], hunks)) {
+			ended = true
 			i++
 			continue
 		}
@@ -1023,6 +1023,36 @@ func parsePatch(text string) ([]patchHunk, error) {
 			"`*** Update File: <path>` (or `*** Add File:` / `*** Delete File:`)")
 	}
 	return hunks, nil
+}
+
+// isEndPatchLine reports whether the line is the end marker, with the +/- or
+// the tool call's closing tag ("</arg_value>*** End Patch") a model glues to it.
+func isEndPatchLine(line string) bool {
+	l := strings.TrimSpace(line)
+	if strings.HasPrefix(l, "+") || strings.HasPrefix(l, "-") {
+		l = l[1:]
+	}
+	return strings.TrimSpace(closingTagsPrefix.ReplaceAllString(l, "")) == endPatchMarker
+}
+
+// repeatsAPatchedFile reports whether lines open with an update header that has
+// no body and names a file the patch already changes.
+func repeatsAPatchedFile(lines []string, hunks []patchHunk) bool {
+	header := strings.TrimSpace(lines[0])
+	if !strings.HasPrefix(header, updateFileMarker) {
+		return false
+	}
+	for _, l := range lines[1:] {
+		if strings.TrimSpace(l) == "" {
+			continue
+		}
+		if !strings.HasPrefix(l, "***") || strings.HasPrefix(l, moveToMarker) {
+			return false
+		}
+		break
+	}
+	path := cleanHunkPath(header[len(updateFileMarker):])
+	return slices.ContainsFunc(hunks, func(h patchHunk) bool { return h.path == path })
 }
 
 // firstFileSection returns the index of the first line that opens a file
