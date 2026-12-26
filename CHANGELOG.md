@@ -9,6 +9,10 @@
 - Every decision goes to the first connected provider that serves Jev, ahead of the chat provider's own decision model.
 - A connected local runtime that serves a decision model judges every decision while it is up; when it is down, the next connected provider does.
 - A scheduled check's answers start with `Cron` in the window, in place of the clock icon.
+- A scheduled check has one line in the window, with its run count: the next answer takes its place. A run with nothing to report reads "nothing to report yet".
+- The agent can name a scheduled check, and the name heads its id (`pr-520-ci-4821`).
+- A scheduled check that cannot do its task two runs in a row is stopped, and the conversation that scheduled it is told to do what is left.
+- A turn that leaves a scheduled check running says so on its last line.
 
 ### Fixed
 

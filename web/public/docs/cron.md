@@ -5,27 +5,28 @@ to watch CI, a deploy, a long build or a file that will appear, it
 schedules a check:
 
 ```
-cron(every: "20s", task: "is CI green?", times: 6)
+cron(every: "20s", task: "is CI green?", times: 6, name: "main CI")
 ```
 
 The turn ends at once. Every twenty seconds the gateway runs the check in
 your project, as the same agent. The answer lands in the window:
 
 ```
-Cron poll-9970000 — CI is still running (2 of 3 jobs done).
-Cron poll-9970000 — CI is green.
+Cron main-ci-4821 · run 2/6 — CI is still running (2 of 3 jobs done).
 ```
+
+Each check has one line, and its next answer takes the line's place.
 
 The answer wakes the agent that scheduled the check as a turn of its own
 in the conversation: it can stop the job, carry on, or tell you. A run
-with nothing to report answers `HEARTBEAT_OK`; the note shows and nothing
-is woken. An answer identical to the previous run's wakes nobody. A spawned
+with nothing to report answers `HEARTBEAT_OK`; the note says "nothing to
+report yet" and nothing is woken. An answer identical to the previous run's wakes nobody. A spawned
 subagent's report wakes the conversation the same way.
 
 The run that finds what it waited for stops the job. Otherwise the job
 stops itself: at most the number of times given (default 10, never more
 than 60), never more than 12 hours, never faster than every 10 seconds,
-never twice at once.
+never twice at once. Two runs in a row that cannot do the task stop it too.
 
 ![Every 20 seconds, 3 times: does the build pass? The answers land in the window](/demo-cron.cast)
 

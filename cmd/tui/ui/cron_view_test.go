@@ -36,6 +36,21 @@ func TestACronAnswerIsNotedWithoutATurn(t *testing.T) {
 	step := func(msg tea.Msg) { nm, _ := m.Update(msg); m = nm.(Model) }
 	step(tea.WindowSizeMsg{Width: 100, Height: 40})
 	step(cronAnswerMsg{jobID: "poll-1", text: "Cron poll-1 — CI is still running (run 2 of 10)"})
+	step(cronAnswerMsg{jobID: "poll-2", text: "Cron poll-2 — still deploying"})
+	n := len(m.messages)
+	step(cronAnswerMsg{jobID: "poll-1", text: "Cron poll-1 — 6 of 7 passed"})
+	if len(m.messages) != n || m.messages[n-2].Content != "Cron poll-1 — 6 of 7 passed" {
+		t.Fatalf("a check's next answer takes its line's place: %+v", m.messages[n-2:])
+	}
+	if !strings.Contains(m.viewport.View(), "6 of 7 passed") || strings.Contains(m.viewport.View(), "run 2 of 10") {
+		t.Fatalf("the screen shows the latest answer only:\n%s", m.viewport.View())
+	}
+	// After a turn, the answer it acted on stays, and the next is a new line.
+	m.messages = append(m.messages, Message{Role: "assistant", Content: "Looking."})
+	step(cronAnswerMsg{jobID: "poll-1", text: "Cron poll-1 — all passed"})
+	if len(m.messages) != n+2 {
+		t.Fatalf("want a new line after a turn, got %d messages", len(m.messages))
+	}
 	last := m.messages[len(m.messages)-1]
 	if last.Role != "system" || !strings.Contains(last.Content, "poll-1") {
 		t.Fatalf("want a system note with the answer, got %+v", last)
