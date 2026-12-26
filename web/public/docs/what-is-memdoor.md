@@ -105,7 +105,7 @@ step proven, gated where you put a gate, by hand or on local cron
 Doors onto your gateway: free. The window, ssh, the phone on the gateway's
 address, runs with the laptop closed on [a box that stays on](/docs/gateway).
 Open source, Apache-2.0; a company self-hosts the same way. Enterprise:
-support, by invoice.
+support, by writing to hello@memdoor.ai.
 
 Install:
 

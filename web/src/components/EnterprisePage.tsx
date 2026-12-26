@@ -53,7 +53,7 @@ const FAQ_ALL: { q: string; a: string }[] = [
   },
   {
     q: 'Can my company run it on its own machines?',
-    a: 'Yes, for free: install the gateway on a box in your network, point it at your AI gateway or vendor key, turn on approval mode. /docs/security lists every host the binary can contact. Enterprise adds full support, by invoice.',
+    a: 'Yes, for free: install the gateway on a box in your network, point it at your AI gateway or vendor key, turn on approval mode. /docs/security lists every host the binary can contact. Enterprise adds full support: write to hello@memdoor.ai.',
   },
   {
     q: 'Do I need an account or a card?',
@@ -61,7 +61,7 @@ const FAQ_ALL: { q: string; a: string }[] = [
   },
   {
     q: 'What is Enterprise?',
-    a: 'The same open-source binary on your machines, with full support from a named person: setup, your people and admins, your AI gateway or key. Invoiced. Write to hello@memdoor.ai: say how many people and where it should run.',
+    a: 'The same open-source binary on your machines, with full support from a named person: setup, your people and admins, your AI gateway or key. Write to hello@memdoor.ai: say how many people and where it should run.',
   },
 ];
 const FAQ = FAQ_ALL;
@@ -142,7 +142,7 @@ export function EnterprisePage() {
           <Card
             name="Enterprise"
             price="Full support"
-            note="Self-hosted on your company's machines, supported by us. By invoice."
+            note="Self-hosted on your company's machines, supported by us. Write to hello@memdoor.ai."
             items={ENTERPRISE}
             strong
           >
