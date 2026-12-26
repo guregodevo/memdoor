@@ -108,7 +108,7 @@ func (m *Model) handleSlashCommand(text string) (string, bool) {
 			m.note("Nothing to copy yet.")
 			return "", true
 		}
-		m.note(copyText(label, text, strings.Count(text, "\n")+1))
+		m.note(copyText(label, text, strings.Count(text, "\n")))
 		return "", true
 
 	case "/context":
