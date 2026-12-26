@@ -102,32 +102,42 @@ func TestFTS5IsAvailable(t *testing.T) {
 }
 
 // A connection waits for a lock rather than failing at once: go-sqlite3
-// waited 5 s by default, and the gateway writes from several goroutines.
+// waited 5 s by default, and the gateway writes from several goroutines. One
+// writer waits on a lock held here. Many writers racing for it can starve one
+// past the 5 s on a slow disk, since SQLite retries and keeps no queue.
 func TestConcurrentWritersWait(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "w.db")
-	if got := pragma(t, open(t, Name, path), "busy_timeout"); got != "5000" {
+	db := open(t, Name, path)
+	if got := pragma(t, db, "busy_timeout"); got != "5000" {
 		t.Fatalf("default busy_timeout = %s, want 5000", got)
 	}
-	db := open(t, Name, path)
 	if _, err := db.Exec(`CREATE TABLE w(n INTEGER)`); err != nil {
 		t.Fatal(err)
 	}
-	errs := make(chan error, 16)
-	for i := 0; i < 16; i++ {
-		go func(i int) {
-			other, err := sql.Open(Name, path)
-			if err != nil {
-				errs <- err
-				return
-			}
-			defer other.Close()
-			_, err = other.Exec(`INSERT INTO w VALUES (?)`, i)
-			errs <- err
-		}(i)
+	holder, err := db.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
 	}
-	for i := 0; i < 16; i++ {
-		if err := <-errs; err != nil {
-			t.Fatalf("a concurrent writer failed instead of waiting: %v", err)
-		}
+	defer holder.Close()
+	if _, err := holder.ExecContext(t.Context(), `BEGIN IMMEDIATE`); err != nil {
+		t.Fatal(err)
+	}
+
+	other := open(t, Name, path)
+	done := make(chan error, 1)
+	go func() {
+		_, err := other.Exec(`INSERT INTO w VALUES (1)`)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("a writer did not wait for the lock: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if _, err := holder.ExecContext(t.Context(), `COMMIT`); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("a writer failed after the lock was released: %v", err)
 	}
 }
