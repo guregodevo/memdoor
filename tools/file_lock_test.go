@@ -73,3 +73,47 @@ func TestLockFilesIsOnePerPath(t *testing.T) {
 	unlock()
 	<-done
 }
+
+// The same file reached through a symlinked directory is one lock too: an
+// absolute path is not one spelling of a file (/tmp vs /private/tmp on macOS,
+// a linked checkout). Two keys let a writer walk through a held lock, which is
+// the lost update #503 closed for every path spelling it knew about.
+func TestLockFilesResolvesSymlinkedPaths(t *testing.T) {
+	dir := t.TempDir()
+	real := filepath.Join(dir, "real")
+	if err := os.MkdirAll(real, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip("no symlink support:", err)
+	}
+	path := filepath.Join(real, "a.txt")
+	os.WriteFile(path, []byte("one\n"), 0o644)
+
+	unlock := LockFiles(path)
+	done := make(chan error, 1)
+	go func() {
+		in, _ := json.Marshal(map[string]string{
+			"input": "\u002a\u002a\u002a Begin Patch\n\u002a\u002a\u002a Update File: a.txt\n@@\n-one\n+two\n\u002a\u002a\u002a End Patch",
+			"cwd":   link,
+		})
+		_, err := ApplyPatch(in)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		unlock()
+		t.Fatalf("apply_patch wrote %s through a held lock via the symlinked dir (err=%v) — two spellings, two keys", path, err)
+	case <-time.After(150 * time.Millisecond):
+	}
+	unlock()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("apply_patch after the release: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("apply_patch never ran after the release")
+	}
+}

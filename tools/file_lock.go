@@ -14,6 +14,13 @@ import (
 // once lose one of the two edits. A writer holds the file's lock for the
 // whole read-modify-write. Locks are per cleaned absolute path and taken in
 // sorted order, so a patch over several files cannot deadlock with another.
+//
+// The key is RESOLVED, not merely made absolute: one file has as many absolute
+// spellings as there are symlinked ways to reach it (/tmp vs /private/tmp on
+// macOS, a linked checkout, a home reached through a link), and two spellings
+// were two mutexes — a writer walked straight through a lock another writer
+// held for the same file. resolved() follows the links in the deepest part of
+// the path that exists, so a file not yet created still resolves.
 var fileLocks sync.Map // path -> *sync.Mutex
 
 // LockFiles takes the lock of every path and returns the release.
@@ -28,6 +35,10 @@ func LockFiles(paths ...string) (unlock func()) {
 			p = abs
 		}
 		p = filepath.Clean(p)
+		// One file, one key, however it is spelled.
+		if real := resolved(p); real != "" {
+			p = real
+		}
 		if !seen[p] {
 			seen[p] = true
 			keys = append(keys, p)
