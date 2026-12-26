@@ -345,9 +345,34 @@ func (v writeView) Label(input string, width int) string {
 		if len(paths) > 3 {
 			paths = append(paths[:3], fmt.Sprintf("+%d more", len(paths)-3))
 		}
-		return fmt.Sprintf("%s(%s)", name, withFirstLine(paths, patch))
+		return fmt.Sprintf("%s(%s)", name, withFirstLine(paths, patch, ""))
 	}
 	return genericLabel(name, input, width)
+}
+
+// ResultLabel is the call line once the result has arrived. A patch written
+// the way the small models write it — "@@" with no line numbers, or a section
+// label like "@@ func a" — says nothing about WHERE the change is; the
+// result's numbered echo ("44:<text>") does, so the line is read from there.
+func (v writeView) ResultLabel(input, output string, width int) string {
+	name := displayName(v.tool)
+	for _, k := range []string{"file_path", "path"} {
+		if s := stringField(input, k); s != "" {
+			return fmt.Sprintf("%s(%s)", name, s)
+		}
+	}
+	patch := unwrapPatch(input)
+	if patch == "" {
+		return genericLabel(name, input, width)
+	}
+	paths := patchTargets(patch)
+	if len(paths) == 0 {
+		return genericLabel(name, input, width)
+	}
+	if len(paths) > 3 {
+		paths = append(paths[:3], fmt.Sprintf("+%d more", len(paths)-3))
+	}
+	return fmt.Sprintf("%s(%s)", name, withFirstLine(paths, patch, output))
 }
 
 // withFirstLine is "a.go, b.go:42" — where an edit starts is what a reader
@@ -356,12 +381,58 @@ func (v writeView) Label(input string, width int) string {
 // the change, so the change is the line after it. A patch whose first hunk
 // carries no readable header (or a label like "@@ fix") gets its paths alone
 // rather than a made-up number.
-func withFirstLine(paths []string, patch string) string {
+//
+// output is the apply_patch result, when there is one: its numbered echo
+// ("44:<text>" rows) is the only place a bare "@@" patch's line number exists,
+// so it is the fallback. A patch whose header names a range keeps that number
+// — it was written by the caller before the file existed.
+func withFirstLine(paths []string, patch, output string) string {
 	joined := strings.Join(paths, ", ")
 	if n, ok := patchFirstLine(patch); ok {
 		return fmt.Sprintf("%s:%d", joined, n)
 	}
+	if n, ok := echoFirstLine(output, patch); ok {
+		return fmt.Sprintf("%s:%d", joined, n)
+	}
 	return joined
+}
+
+// echoFirstLine is the line the change started at, read from the result's
+// numbered echo. The echo is the changed lines ±3, so its FIRST row is the top
+// of the window, not the change — the change is the row the patch's own "+"
+// lines name, so match those against the echo and take the smallest number
+// among them. Without a "+" (a deletion) the first "-" row's replacement is
+// what is left to say, and with nothing to match the echo gives no number.
+func echoFirstLine(output, patch string) (int, bool) {
+	echoRows, echoNums, _ := echoLines(output)
+	if len(echoRows) == 0 {
+		return 0, false
+	}
+	same := func(a, b string) bool {
+		return strings.TrimRight(a, " \t") == strings.TrimRight(b, " \t")
+	}
+	// the "+" rows the file now holds; the first one in the file order wins
+	best := 0
+	for _, line := range strings.Split(patch, "\n") {
+		if !strings.HasPrefix(line, "+") || strings.HasPrefix(line, "+++") {
+			continue
+		}
+		text := strings.TrimPrefix(line, "+")
+		for j, r := range echoRows {
+			if same(r, text) && (best == 0 || echoNums[j] < best) {
+				best = echoNums[j]
+			}
+		}
+		if best > 0 {
+			break
+		}
+	}
+	if best > 0 {
+		return best, true
+	}
+	// no addition to name (a pure deletion): the echo's first row is the
+	// changed region's top, which is the best the echo can say
+	return echoNums[0], true
 }
 
 // patchFirstLine reads the line number the patch says its first change is at.
@@ -633,4 +704,14 @@ func patchTarget(patch string) (path, op string) {
 		}
 	}
 	return "", ""
+}
+
+// resultLabeller is a view whose call line can be better once the result is
+// known — an edit_patch call line says where the change starts, and for a
+// patch written without a numbered hunk header ("@@" alone) the only place
+// that number exists is the result's numbered echo. The renderer prefers this
+// over Label when the view has it AND the result has arrived; Label stays for
+// the streaming case (and for the whole-transcript grep).
+type resultLabeller interface {
+	ResultLabel(input, output string, width int) string
 }

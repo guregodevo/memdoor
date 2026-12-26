@@ -141,6 +141,12 @@ func (m Model) renderMessage(msg Message) string {
 		// column of colour-coded verbs rather than a wall of grey.
 		view := viewFor(msg.ToolName)
 		toolCall := view.Label(msg.ToolInput, m.width)
+		// A view whose call line can say more once the result is known uses it:
+		// an edit_patch label names the line the edit starts at, which for a
+		// bare "@@" patch only the result's numbered echo carries.
+		if rl, ok := view.(resultLabeller); ok && msg.ToolOutput != "" {
+			toolCall = rl.ResultLabel(msg.ToolInput, msg.ToolOutput, m.width)
+		}
 		nameStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(view.Colour())).Bold(true)
 		styledCall := toolStyle.Render(toolCall)
 		_, isCommand := view.(commandView)

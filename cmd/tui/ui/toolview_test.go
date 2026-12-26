@@ -69,6 +69,34 @@ func TestWriteLabelShowsFirstChangedLine(t *testing.T) {
 	}
 }
 
+// The call line names the line the edit starts at — and for a patch written
+// with a bare "@@" (what the small models write), the only place that number
+// exists is the result's numbered echo. Label alone cannot see it, so the
+// renderer asks ResultLabel once the result has arrived.
+func TestWriteLabelLineFromTheResultEcho(t *testing.T) {
+	in := `{"input":"*** Update File: cmd/tui/ui/diff.go\n@@\n-\t// old\n+\t// startFor finds where a hunk begins in the new file.\n"}`
+	out := "Patch applied.\n\ncmd/tui/ui/diff.go now (396 lines), around the change:\n" +
+		"41:\tline 41\n42:\tline 42\n43:\t// startFor\n" +
+		"44:\t// startFor finds where a hunk begins in the new file.\n45:// next\n"
+	v := viewFor("apply_patch")
+	rl, ok := v.(resultLabeller)
+	if !ok {
+		t.Fatal("writeView must answer ResultLabel so the call line can use the result")
+	}
+	if got := rl.ResultLabel(in, out, 100); got != "Edit(cmd/tui/ui/diff.go:44)" {
+		t.Errorf("ResultLabel = %q, want Edit(cmd/tui/ui/diff.go:44)", got)
+	}
+	// before the result arrives the call line has no number to give
+	if got := v.Label(in, 100); got != "Edit(cmd/tui/ui/diff.go)" {
+		t.Errorf("Label without a result = %q, want Edit(cmd/tui/ui/diff.go)", got)
+	}
+	// a patch that states its own range keeps that number
+	in2 := `{"input":"*** Update File: a.go\n@@ -44,6 +44,7 @@\n+x\n"}`
+	if got := rl.ResultLabel(in2, out, 100); got != "Edit(a.go:44)" {
+		t.Errorf("ResultLabel with a numbered header = %q, want Edit(a.go:44)", got)
+	}
+}
+
 // The label must be stable: the same call renders the same way every turn.
 func TestLabelStableAcrossCalls(t *testing.T) {
 	input := `{"limit":1,"query":"deploy infra","depth":2}`
