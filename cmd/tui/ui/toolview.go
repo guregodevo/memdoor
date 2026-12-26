@@ -337,13 +337,77 @@ func (v writeView) Label(input string, width int) string {
 	// apply_patch carries its paths inside the patch body — every one of
 	// them: a two-file patch labelled with its first file read as an edit to
 	// that file alone, next to an error about the other (2026-09-28).
-	if paths := patchTargets(unwrapPatch(input)); len(paths) > 0 {
+	if patch := unwrapPatch(input); patch != "" {
+		paths := patchTargets(patch)
+		if len(paths) == 0 {
+			return genericLabel(name, input, width)
+		}
 		if len(paths) > 3 {
 			paths = append(paths[:3], fmt.Sprintf("+%d more", len(paths)-3))
 		}
-		return fmt.Sprintf("%s(%s)", name, strings.Join(paths, ", "))
+		return fmt.Sprintf("%s(%s)", name, withFirstLine(paths, patch))
 	}
 	return genericLabel(name, input, width)
+}
+
+// withFirstLine is "a.go, b.go:42" — where an edit starts is what a reader
+// wants from the call line, and the first changed line is the one number a
+// patch can give without guessing: a hunk's "@@" header names the line above
+// the change, so the change is the line after it. A patch whose first hunk
+// carries no readable header (or a label like "@@ fix") gets its paths alone
+// rather than a made-up number.
+func withFirstLine(paths []string, patch string) string {
+	joined := strings.Join(paths, ", ")
+	if n, ok := patchFirstLine(patch); ok {
+		return fmt.Sprintf("%s:%d", joined, n)
+	}
+	return joined
+}
+
+// patchFirstLine reads the line number the patch says its first change is at.
+// Only a real unified-diff range counts ("@@ -12,7 +12,9 @@" or "@@ -12,7
+// @@"): the small models that call apply_patch also write "@@ func a" or
+// "@@ fix it", which name a region or nothing at all.
+func patchFirstLine(patch string) (int, bool) {
+	for _, line := range strings.Split(patch, "\n") {
+		t := strings.TrimSpace(line)
+		if !strings.HasPrefix(t, "@@") {
+			continue
+		}
+		if n, ok := diffHunkLine(t); ok {
+			return n, true
+		}
+	}
+	return 0, false
+}
+
+// diffHunkLine pulls the line number out of a unified-diff hunk header.
+// "@@ -12,7 +12,9 @@" and "@@ -12,7 @@" both mean the change starts at 12;
+// the "+" range is the one the file will have, the "-" range the one it had,
+// and after an edit the first changed line is the same either way.
+func diffHunkLine(hdr string) (int, bool) {
+	// Drop the leading "@@" and the trailing "@@" if present, then take the
+	// first field that starts with '-' or '+'.
+	t := strings.TrimPrefix(hdr, "@@")
+	if i := strings.Index(t, "@@"); i >= 0 {
+		t = t[:i]
+	}
+	for _, f := range strings.Fields(t) {
+		if len(f) < 2 || (f[0] != '-' && f[0] != '+') {
+			continue
+		}
+		// the range is "-12,7" — the line number ends at the comma
+		num := f[1:]
+		if i := strings.Index(num, ","); i >= 0 {
+			num = num[:i]
+		}
+		n, err := strconv.Atoi(num)
+		if err != nil || n <= 0 {
+			return 0, false
+		}
+		return n, true
+	}
+	return 0, false
 }
 
 // Body renders the change as a diff — the whole point of an edit frame is

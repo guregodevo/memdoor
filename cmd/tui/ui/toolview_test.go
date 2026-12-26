@@ -48,6 +48,27 @@ func TestViewLabels(t *testing.T) {
 	}
 }
 
+// An apply_patch call line says where the edit starts: the first hunk header's
+// line number, when the patch carries a real one. A section label like
+// "@@ func a" or an invented "@@ fix it" is not a line number and must not be
+// turned into one.
+func TestWriteLabelShowsFirstChangedLine(t *testing.T) {
+	cases := []struct{ input, want string }{
+		{`{"input":"*** Update File: a.go\n@@ -44,6 +44,7 @@\n+added\n"}`, "Edit(a.go:44)"},
+		{`{"input":"*** Update File: a.go\n@@ -12,7 @@\n"}`, "Edit(a.go:12)"},
+		{`{"input":"*** Update File: a.go\n@@ func a\n+x\n"}`, "Edit(a.go)"},
+		{`{"input":"*** Update File: a.go\n+x\n"}`, "Edit(a.go)"},
+		{`{"input":"*** Add File: a.py\n+one\n"}`, "Edit(a.py)"},
+		// the first hunk decides, not a later one
+		{`{"input":"*** Update File: a.go\n@@ -1,2 +1,2 @@\n@@ -40,2 +40,2 @@\n"}`, "Edit(a.go:1)"},
+	}
+	for _, c := range cases {
+		if got := viewFor("apply_patch").Label(c.input, 100); got != c.want {
+			t.Errorf("apply_patch label = %q, want %q", got, c.want)
+		}
+	}
+}
+
 // The label must be stable: the same call renders the same way every turn.
 func TestLabelStableAcrossCalls(t *testing.T) {
 	input := `{"limit":1,"query":"deploy infra","depth":2}`
