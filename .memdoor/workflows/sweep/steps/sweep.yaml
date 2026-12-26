@@ -8,8 +8,10 @@ prompt: |
   THE TRUTH TO SWEEP AGAINST. Memdoor is, today:
   - a coding agent in the terminal, on the user's own API key, at any of eight
     providers (`memdoor providers`, `memdoor connect`);
-  - a decision model — Jev by TypeSafe, a hosted model — on an OpenRouter key or
-    an explicit decision key, and OFF on a vendor key alone;
+  - a decision model, hosted, on a decision key, an OpenRouter key, or the key of
+    another connected provider that serves one (docs/SECURITY.md lists them); a
+    provider that serves Jev, by TypeSafe, is asked first; OFF when no
+    connected provider serves one, as with a company gateway's key alone;
   - workflows on mario: one YAML per task, done = the target exists, a gate = an
     external task (`external: true`, approved by a person), resume by partition;
     free, with local cron schedules (`memdoor cron add`);

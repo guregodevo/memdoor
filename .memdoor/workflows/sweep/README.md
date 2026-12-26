@@ -24,9 +24,9 @@ new partition, or delete `.memdoor/runs/SWEEP-<partition>.md`, to sweep again.
 ## What it sweeps against
 
 Memdoor today: a coding agent in the terminal on the user's own API key at any
-of eight providers; a decision model (Jev by TypeSafe, a hosted model, on an
-OpenRouter key or a decision key, off on a vendor key alone); workflows on mario
-(one YAML per task, done = target exists, a gate = an external task, resume),
+of eight providers; a decision model (hosted, Jev by TypeSafe first, on a
+decision key or the key of a connected provider that serves one, off when
+none does); workflows on mario (one YAML per task, done = target exists, a gate = an external task, resume),
 free with local cron schedules; no plan sold and no price anywhere, Enterprise
 by writing to hello@memdoor.ai; public repo
 `github.com/guregodevo/memdoor`; `aktapus.ai`
