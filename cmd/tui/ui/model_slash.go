@@ -429,7 +429,7 @@ func formatTranscriptForCopy(msgs []Message) string {
 			}
 		case "tool_call":
 			view := viewFor(msg.ToolName)
-			b.WriteString("⏺ " + view.Label(msg.ToolInput, 120) + "\n")
+			b.WriteString("⏺ " + callLabel(view, msg.ToolInput, msg.ToolOutput, 120) + "\n")
 			// A described command: the command under its description, whole.
 			if line := commandLine(msg.ToolInput, 120, true); line != "" {
 				b.WriteString(plainText(line) + "\n")

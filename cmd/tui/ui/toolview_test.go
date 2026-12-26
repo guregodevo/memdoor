@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"encoding/json"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -48,52 +51,108 @@ func TestViewLabels(t *testing.T) {
 	}
 }
 
-// An apply_patch call line says where the edit starts: the first hunk header's
-// line number, when the patch carries a real one. A section label like
-// "@@ func a" or an invented "@@ fix it" is not a line number and must not be
-// turned into one.
-func TestWriteLabelShowsFirstChangedLine(t *testing.T) {
-	cases := []struct{ input, want string }{
-		{`{"input":"*** Update File: a.go\n@@ -44,6 +44,7 @@\n+added\n"}`, "Edit(a.go:44)"},
-		{`{"input":"*** Update File: a.go\n@@ -12,7 @@\n"}`, "Edit(a.go:12)"},
-		{`{"input":"*** Update File: a.go\n@@ func a\n+x\n"}`, "Edit(a.go)"},
-		{`{"input":"*** Update File: a.go\n+x\n"}`, "Edit(a.go)"},
-		{`{"input":"*** Add File: a.py\n+one\n"}`, "Edit(a.py)"},
-		// the first hunk decides, not a later one
-		{`{"input":"*** Update File: a.go\n@@ -1,2 +1,2 @@\n@@ -40,2 +40,2 @@\n"}`, "Edit(a.go:1)"},
+// The call line and the diff rows of an apply_patch frame, against the numbered
+// echo the tool answers with. The two share one numbering, so each case checks
+// both.
+func TestEditFrameLineNumbers(t *testing.T) {
+	echo := func(path, rows string) string {
+		return "\n\n" + path + " now (900 lines), around the change:\n" + rows
+	}
+	cases := []struct {
+		name, patch, out, label string
+		nums                    []int // each row of the frame, "@@" included
+	}{
+		{"a bare @@",
+			"*** Update File: a.go\n@@\n-\told\n+\tnew\n \tnext\n",
+			echo("a.go", "43:\tprev\n44:\tnew\n45:\tnext"), "Edit(a.go:44)", []int{0, 44, 44, 45}},
+		{"a repeated blank line",
+			"*** Update File: a.go\n@@\n \n+\tfoo()\n \n+\tbar()\n",
+			echo("a.go", "8:\tp\n9:\tq\n10:\n11:\tfoo()\n12:\n13:\tbar()\n14:}"), "Edit(a.go:11)", []int{0, 10, 11, 12, 13}},
+		{"two identical added lines",
+			"*** Update File: a.go\n@@\n \tc\n+\tx\n+\tx\n",
+			echo("a.go", "10:\tc\n11:\tx\n12:\tx"), "Edit(a.go:11)", []int{0, 10, 11, 12}},
+		{"two hunks that open on the same line",
+			"*** Update File: a.go\n@@\n \treturn nil\n+\t// one\n@@\n \treturn nil\n+\t// two\n",
+			echo("a.go", "10:\treturn nil\n11:\t// one\n…\n80:\treturn nil\n81:\t// two"), "Edit(a.go:11)", []int{0, 10, 11, 0, 80, 81}},
+		{"the bottom hunk written first",
+			"*** Update File: a.go\n@@\n-\teighty\n+\teighty!\n@@\n \ttwo\n-\tthree\n+\tthree!\n",
+			echo("a.go", "11:\ttwo\n12:\tthree!\n…\n80:\teighty!\n81:\tx"), "Edit(a.go:12)", []int{0, 80, 80, 0, 11, 12, 12}},
+		{"two files with the same text",
+			"*** Update File: a.go\n@@\n-\told\n+\tnew\n*** Update File: b.go\n@@\n-\told\n+\tnew\n",
+			echo("a.go", "10:\tnew\n11:\ty") + echo("b.go", "200:\tnew\n201:\ty"), "Edit(a.go:10, b.go:200)", []int{0, 10, 10, 0, 200, 200}},
+		{"an added file next to an updated one",
+			"*** Add File: n.go\n+package n\n+var x int\n*** Update File: a.go\n@@\n+var x int\n",
+			echo("a.go", "30:var x int"), "Edit(n.go, a.go:30)", []int{1, 2, 0, 30}},
+		{"a path the model decorated",
+			"*** Update File: a.go ***\n@@\n+\tnew\n",
+			echo("a.go", "44:\tnew"), "Edit(a.go ***:44)", []int{0, 44}},
+		{"an invented range",
+			"*** Update File: a.go\n@@ -1,3 +1,4 @@\n \tc\n+\tnew\n",
+			echo("a.go", "299:\tc\n300:\tnew"), "Edit(a.go:300)", []int{0, 299, 300}},
+		{"a range that counts its context",
+			"*** Update File: a.go\n@@ -44,6 +44,7 @@\n \ta\n \tb\n \tc\n+\tnew\n",
+			echo("a.go", "44:\ta\n45:\tb\n46:\tc\n47:\tnew"), "Edit(a.go:47)", []int{0, 44, 45, 46, 47}},
+		{"a first added line that is blank",
+			"*** Update File: a.go\n@@\n \tc\n+\n+\tnew\n",
+			echo("a.go", "10:\n11:\tb\n12:\tc\n13:\n14:\tnew"), "Edit(a.go:13)", []int{0, 12, 13, 14}},
+		{"a deletion between context lines",
+			"*** Update File: a.go\n@@\n \tc\n-\tgone\n \td\n",
+			echo("a.go", "47:\ta\n48:\tb\n49:\tc\n50:\td\n51:\te"), "Edit(a.go:50)", []int{0, 49, 50, 50}},
+		{"context longer than the echo",
+			"*** Update File: a.go\n@@\n \t1\n \t2\n \t3\n \t4\n \t5\n+\tnew\n",
+			echo("a.go", "23:\t3\n24:\t4\n25:\t5\n26:\tnew"), "Edit(a.go:26)", []int{0, 21, 22, 23, 24, 25, 26}},
+		{"a tie the header settles",
+			"*** Update File: a.go\n@@ func a() {\n-\tgone\n }\n",
+			echo("a.go", "2:}\n3:func a() {\n4:}\n5:\n6:}"), "Edit(a.go:4)", []int{0, 4, 4}},
+		// Nothing below can be placed: no number, never a guess.
+		{"a tie nothing settles",
+			"*** Update File: a.go\n@@ fix it\n-\tgone\n }\n",
+			echo("a.go", "2:}\n3:func a() {\n4:}"), "Edit(a.go)", []int{0, 0, 0}},
+		{"rows the echo does not have",
+			"*** Update File: a.go\n@@\n x\n+new\n",
+			echo("a.go", "10:\tone"), "Edit(a.go)", []int{0, 0, 0}},
+		{"a deletion with no context",
+			"*** Update File: a.go\n@@\n-\tgone\n",
+			echo("a.go", "47:\ta\n48:\tb"), "Edit(a.go)", []int{0, 0}},
+		{"no result yet",
+			"*** Update File: a.go\n@@ -44,6 +44,7 @@\n+\tnew\n", "", "Edit(a.go)", []int{0, 0}},
 	}
 	for _, c := range cases {
-		if got := viewFor("apply_patch").Label(c.input, 100); got != c.want {
-			t.Errorf("apply_patch label = %q, want %q", got, c.want)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			in, err := json.Marshal(map[string]string{"input": c.patch})
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := c.out
+			if out != "" {
+				out = "Patch applied. added=[] modified=[a.go] deleted=[]\nBUILD PASSED" + out
+			}
+			if got := callLabel(viewFor("apply_patch"), string(in), out, 100); got != c.label {
+				t.Errorf("label = %q, want %q", got, c.label)
+			}
+			frame := stripANSI(renderDiff(c.patch, out, true, false))
+			var nums []int
+			for _, row := range strings.Split(frame, "\n")[1:] {
+				field := strings.TrimPrefix(row, "  ▏")
+				n, _ := strconv.Atoi(strings.TrimSpace(field[:4]))
+				nums = append(nums, n)
+			}
+			if !slices.Equal(nums, c.nums) {
+				t.Errorf("rows = %v, want %v:\n%s", nums, c.nums, frame)
+			}
+		})
 	}
 }
 
-// The call line names the line the edit starts at — and for a patch written
-// with a bare "@@" (what the small models write), the only place that number
-// exists is the result's numbered echo. Label alone cannot see it, so the
-// renderer asks ResultLabel once the result has arrived.
-func TestWriteLabelLineFromTheResultEcho(t *testing.T) {
-	in := `{"input":"*** Update File: cmd/tui/ui/diff.go\n@@\n-\t// old\n+\t// startFor finds where a hunk begins in the new file.\n"}`
-	out := "Patch applied.\n\ncmd/tui/ui/diff.go now (396 lines), around the change:\n" +
-		"41:\tline 41\n42:\tline 42\n43:\t// startFor\n" +
-		"44:\t// startFor finds where a hunk begins in the new file.\n45:// next\n"
-	v := viewFor("apply_patch")
-	rl, ok := v.(resultLabeller)
-	if !ok {
-		t.Fatal("writeView must answer ResultLabel so the call line can use the result")
-	}
-	if got := rl.ResultLabel(in, out, 100); got != "Edit(cmd/tui/ui/diff.go:44)" {
-		t.Errorf("ResultLabel = %q, want Edit(cmd/tui/ui/diff.go:44)", got)
-	}
-	// before the result arrives the call line has no number to give
-	if got := v.Label(in, 100); got != "Edit(cmd/tui/ui/diff.go)" {
-		t.Errorf("Label without a result = %q, want Edit(cmd/tui/ui/diff.go)", got)
-	}
-	// a patch that states its own range keeps that number
-	in2 := `{"input":"*** Update File: a.go\n@@ -44,6 +44,7 @@\n+x\n"}`
-	if got := rl.ResultLabel(in2, out, 100); got != "Edit(a.go:44)" {
-		t.Errorf("ResultLabel with a numbered header = %q, want Edit(a.go:44)", got)
+// /copy says the same call line as the screen.
+func TestCopiedEditNamesItsLine(t *testing.T) {
+	got := formatTranscriptForCopy([]Message{{
+		Role: "tool_call", ToolName: "apply_patch",
+		ToolInput:  `{"input":"*** Update File: a.go\n@@\n-old\n+new\n"}`,
+		ToolOutput: "Patch applied.\n\na.go now (90 lines), around the change:\n44:new",
+	}})
+	if !strings.Contains(got, "Edit(a.go:44)") {
+		t.Errorf("copied transcript has no line in the call: %s", got)
 	}
 }
 
@@ -234,48 +293,6 @@ func TestDiffLineNumbers(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("added file missing numbered row %q:\n%s", want, body)
 		}
-	}
-}
-
-// A live apply_patch result does not echo the whole file: it echoes the
-// changed lines ±3, numbered "N:text", with "…" between regions. The diff is
-// numbered from THAT echo — before it read only the old whole-file form, so
-// every row of an edit frame in a real session rendered with no number at all.
-func TestDiffNumbersFromNumberedEcho(t *testing.T) {
-	out := "Patch applied. added=[] modified=[cmd/tui/ui/diff.go] deleted=[]\nNext: run the build.\n\n" +
-		"cmd/tui/ui/diff.go now (396 lines), around the change:\n" +
-		"44:\t// startFor finds where a hunk begins in the new file.\n" +
-		"45://   - a hunk with NO context lines\n" +
-		"46://   - a second hunk drifted\n"
-	patch := "*** Update File: cmd/tui/ui/diff.go\n@@\n-\t// startFor finds where a hunk begins in the new file. The section header\n+\t// startFor finds where a hunk begins in the new file.\n //   - a hunk with NO context lines\n"
-	body := stripANSI(renderDiff(patch, out, true, false))
-	for _, want := range []string{"  44 -    // startFor finds", "  44 +    // startFor finds", "  45  //   - a hunk with NO context lines"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("numbered echo not used for the diff rows, missing %q:\n%s", want, body)
-		}
-	}
-}
-
-// The echo marks the changed lines only, and a patch may list its hunks in
-// either order: each hunk is placed by its own numbers, not relative to the
-// hunk written above it.
-func TestDiffNumbersEachHunkFromTheEcho(t *testing.T) {
-	// the echo is the file AFTER the patch: eighty! and three! are there
-	out := "Patch applied.\n\na.go now (90 lines), around the change:\n" +
-		"10:\tone\n11:\ttwo\n12:\tthree!\n13:\tfour\n…\n80:\teighty!\n81:\teighty-one\n82:\teighty-two\n"
-	// bottom hunk first
-	patch := "*** Update File: a.go\n@@\n-\teighty\n+\teighty!\n \teighty-one\n@@\n \ttwo\n-\tthree\n+\tthree!\n"
-	body := stripANSI(renderDiff(patch, out, true, false))
-	for _, want := range []string{"  80 -    eighty", "  80 +    eighty!", "  81      eighty-one", "  11      two", "  12 -    three", "  12 +    three!"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("hunk not numbered from its own echo rows, missing %q:\n%s", want, body)
-		}
-	}
-	// and a row the echo does not cover stays blank rather than borrowing a
-	// number from another hunk
-	body = stripANSI(renderDiff("*** Update File: a.go\n@@\n x\n+new\n", out, true, false))
-	if strings.Contains(body, "+new") && strings.Contains(body, "  1 +new") {
-		t.Errorf("an unknown row was numbered anyway:\n%s", body)
 	}
 }
 

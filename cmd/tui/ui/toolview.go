@@ -328,6 +328,13 @@ type writeView struct{ tool string }
 func (writeView) Colour() string { return colWrite }
 
 func (v writeView) Label(input string, width int) string {
+	return v.ResultLabel(input, "", width)
+}
+
+// ResultLabel names the first changed line of each file, "a.go:10, b.go:200",
+// from the numbers the diff rows get. The patch's own "@@ -44,6 +44,7 @@" is
+// not read: a model writes that range before the edit and often invents it.
+func (v writeView) ResultLabel(input, output string, width int) string {
 	name := displayName(v.tool)
 	for _, k := range []string{"file_path", "path"} {
 		if s := stringField(input, k); s != "" {
@@ -337,148 +344,23 @@ func (v writeView) Label(input string, width int) string {
 	// apply_patch carries its paths inside the patch body — every one of
 	// them: a two-file patch labelled with its first file read as an edit to
 	// that file alone, next to an error about the other (2026-09-28).
-	if patch := unwrapPatch(input); patch != "" {
-		paths := patchTargets(patch)
-		if len(paths) == 0 {
-			return genericLabel(name, input, width)
-		}
-		if len(paths) > 3 {
-			paths = append(paths[:3], fmt.Sprintf("+%d more", len(paths)-3))
-		}
-		return fmt.Sprintf("%s(%s)", name, withFirstLine(paths, patch, ""))
-	}
-	return genericLabel(name, input, width)
-}
-
-// ResultLabel is the call line once the result has arrived. A patch written
-// the way the small models write it — "@@" with no line numbers, or a section
-// label like "@@ func a" — says nothing about WHERE the change is; the
-// result's numbered echo ("44:<text>") does, so the line is read from there.
-func (v writeView) ResultLabel(input, output string, width int) string {
-	name := displayName(v.tool)
-	for _, k := range []string{"file_path", "path"} {
-		if s := stringField(input, k); s != "" {
-			return fmt.Sprintf("%s(%s)", name, s)
-		}
-	}
 	patch := unwrapPatch(input)
-	if patch == "" {
-		return genericLabel(name, input, width)
-	}
 	paths := patchTargets(patch)
 	if len(paths) == 0 {
 		return genericLabel(name, input, width)
 	}
+	if output != "" {
+		_, first := numberPatch(strings.Split(patch, "\n"), output)
+		for i, p := range paths {
+			if n := first[p]; n > 0 {
+				paths[i] = fmt.Sprintf("%s:%d", p, n)
+			}
+		}
+	}
 	if len(paths) > 3 {
 		paths = append(paths[:3], fmt.Sprintf("+%d more", len(paths)-3))
 	}
-	return fmt.Sprintf("%s(%s)", name, withFirstLine(paths, patch, output))
-}
-
-// withFirstLine is "a.go, b.go:42" — where an edit starts is what a reader
-// wants from the call line, and the first changed line is the one number a
-// patch can give without guessing: a hunk's "@@" header names the line above
-// the change, so the change is the line after it. A patch whose first hunk
-// carries no readable header (or a label like "@@ fix") gets its paths alone
-// rather than a made-up number.
-//
-// output is the apply_patch result, when there is one: its numbered echo
-// ("44:<text>" rows) is the only place a bare "@@" patch's line number exists,
-// so it is the fallback. A patch whose header names a range keeps that number
-// — it was written by the caller before the file existed.
-func withFirstLine(paths []string, patch, output string) string {
-	joined := strings.Join(paths, ", ")
-	if n, ok := patchFirstLine(patch); ok {
-		return fmt.Sprintf("%s:%d", joined, n)
-	}
-	if n, ok := echoFirstLine(output, patch); ok {
-		return fmt.Sprintf("%s:%d", joined, n)
-	}
-	return joined
-}
-
-// echoFirstLine is the line the change started at, read from the result's
-// numbered echo. The echo is the changed lines ±3, so its FIRST row is the top
-// of the window, not the change — the change is the row the patch's own "+"
-// lines name, so match those against the echo and take the smallest number
-// among them. Without a "+" (a deletion) the first "-" row's replacement is
-// what is left to say, and with nothing to match the echo gives no number.
-func echoFirstLine(output, patch string) (int, bool) {
-	echoRows, echoNums, _ := echoLines(output)
-	if len(echoRows) == 0 {
-		return 0, false
-	}
-	same := func(a, b string) bool {
-		return strings.TrimRight(a, " \t") == strings.TrimRight(b, " \t")
-	}
-	// the "+" rows the file now holds; the first one in the file order wins
-	best := 0
-	for _, line := range strings.Split(patch, "\n") {
-		if !strings.HasPrefix(line, "+") || strings.HasPrefix(line, "+++") {
-			continue
-		}
-		text := strings.TrimPrefix(line, "+")
-		for j, r := range echoRows {
-			if same(r, text) && (best == 0 || echoNums[j] < best) {
-				best = echoNums[j]
-			}
-		}
-		if best > 0 {
-			break
-		}
-	}
-	if best > 0 {
-		return best, true
-	}
-	// no addition to name (a pure deletion): the echo's first row is the
-	// changed region's top, which is the best the echo can say
-	return echoNums[0], true
-}
-
-// patchFirstLine reads the line number the patch says its first change is at.
-// Only a real unified-diff range counts ("@@ -12,7 +12,9 @@" or "@@ -12,7
-// @@"): the small models that call apply_patch also write "@@ func a" or
-// "@@ fix it", which name a region or nothing at all.
-func patchFirstLine(patch string) (int, bool) {
-	for _, line := range strings.Split(patch, "\n") {
-		t := strings.TrimSpace(line)
-		if !strings.HasPrefix(t, "@@") {
-			continue
-		}
-		if n, ok := diffHunkLine(t); ok {
-			return n, true
-		}
-	}
-	return 0, false
-}
-
-// diffHunkLine pulls the line number out of a unified-diff hunk header.
-// "@@ -12,7 +12,9 @@" and "@@ -12,7 @@" both mean the change starts at 12;
-// the "+" range is the one the file will have, the "-" range the one it had,
-// and after an edit the first changed line is the same either way.
-func diffHunkLine(hdr string) (int, bool) {
-	// Drop the leading "@@" and the trailing "@@" if present, then take the
-	// first field that starts with '-' or '+'.
-	t := strings.TrimPrefix(hdr, "@@")
-	if i := strings.Index(t, "@@"); i >= 0 {
-		t = t[:i]
-	}
-	for _, f := range strings.Fields(t) {
-		if len(f) < 2 || (f[0] != '-' && f[0] != '+') {
-			continue
-		}
-		// the range is "-12,7" — the line number ends at the comma
-		num := f[1:]
-		if i := strings.Index(num, ","); i >= 0 {
-			num = num[:i]
-		}
-		n, err := strconv.Atoi(num)
-		if err != nil || n <= 0 {
-			return 0, false
-		}
-		return n, true
-	}
-	return 0, false
+	return fmt.Sprintf("%s(%s)", name, strings.Join(paths, ", "))
 }
 
 // Body renders the change as a diff — the whole point of an edit frame is
@@ -488,8 +370,6 @@ func (v writeView) Body(r ToolRender) string {
 		// A failed patch changed nothing. Showing its diff under a plain
 		// "Update foo.go +1 −0" header reads as applied — the reader has to
 		// notice the error line underneath to learn otherwise.
-		// The whole output goes in: the tool's numbered echo ("44:<text>") is
-		// the only line-number source a live result carries.
 		return renderDiff(patch, r.Output, r.Expand, r.Err != "")
 	}
 	return ""
@@ -706,12 +586,16 @@ func patchTarget(patch string) (path, op string) {
 	return "", ""
 }
 
-// resultLabeller is a view whose call line can be better once the result is
-// known — an edit_patch call line says where the change starts, and for a
-// patch written without a numbered hunk header ("@@" alone) the only place
-// that number exists is the result's numbered echo. The renderer prefers this
-// over Label when the view has it AND the result has arrived; Label stays for
-// the streaming case (and for the whole-transcript grep).
+// resultLabeller is a view whose call line can say more once the result is
+// known: where an edit landed.
 type resultLabeller interface {
 	ResultLabel(input, output string, width int) string
+}
+
+// callLabel is a call's line, on screen and in /copy.
+func callLabel(view ToolView, input, output string, width int) string {
+	if rl, ok := view.(resultLabeller); ok && output != "" {
+		return rl.ResultLabel(input, output, width)
+	}
+	return view.Label(input, width)
 }
