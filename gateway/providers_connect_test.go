@@ -253,8 +253,8 @@ func TestConnectALocalRuntimeNeedsNoKey(t *testing.T) {
 	if r := connectProvider(context.Background(), connectRequest{ID: "none", Keyless: true}); r.OK || !strings.Contains(r.Error, "no runtime answers") || !strings.Contains(r.Advice, "memdoorllm serve") {
 		t.Fatalf("nothing listening is said in words, with what to start: %+v", r)
 	}
-	if dp, ok := providers.DecisionProvider(); !ok || dp.ID != "local-decisions" || !dp.Keyless || dp.Key != "" || dp.Base != srv.URL {
-		t.Fatalf("the runtime's decisions are the decision provider, keyless, on the runtime's origin: %+v %v", dp, ok)
+	if _, ok := providers.FindProvider("local-decisions"); ok {
+		t.Fatal("the runtime judges under its own id: no second entry is kept")
 	}
 	for _, a := range auth {
 		if a != "" {

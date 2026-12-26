@@ -22,16 +22,19 @@ for a gateway kept to localhost and the hosted workflow state. The decision mode
 the first of one list that is ready, and it judges every feature's questions
 (`newDecisionService`, gateway/decisions.go):
 
-1. **The decision provider the person named**: `MEMDOOR_SYSTEMONE_API_KEY` (or
-   `TYPESAFE_API_KEY`), `memdoor connect typesafe`, or a local runtime. An
-   `sk-or-…` key goes to OpenRouter's decisions endpoint and
-   `~typesafe/jev-latest`.
-2. **The connected providers that serve Jev**, OpenRouter among them.
-3. **The other connected providers that serve a decision model** (#480).
+1. **A connected local runtime that serves a decision model**, while it is up
+   (gateway/decision_local.go). It is asked one question beside the turn, again
+   every 30 s until it answers, and judges from then on. One without a
+   decision model (Ollama) or that is down is passed over.
+2. **The decision provider the person named**: `MEMDOOR_SYSTEMONE_API_KEY` (or
+   `TYPESAFE_API_KEY`), or `memdoor connect typesafe`. An `sk-or-…` key goes to
+   OpenRouter's decisions endpoint and `~typesafe/jev-latest`.
+3. **The connected providers that serve Jev**, OpenRouter among them.
+4. **The other connected providers that serve a decision model** (#480).
 
-   In 2 and 3 the engine's own provider is first and the rest follow the
+   In 3 and 4 the engine's own provider is first and the rest follow the
    order `memdoor providers` prints. On a company's own AI gateway
-   (`AI_GATEWAY_BASE_URL`) 2 and 3 are one group and OpenRouter is last.
+   (`AI_GATEWAY_BASE_URL`) 3 and 4 are one group and OpenRouter is last.
 
    One whose key is refused, or that does not answer, stands down for 10
    minutes and the next judges. The log says `decision provider registered
@@ -825,7 +828,7 @@ What comes next is in the [issues](https://github.com/guregodevo/memdoor/issues)
 ## A local decision model, no key (2026-10-25)
 
 `memdoorllm serve` answers the System One wire on the loaded model
-(`POST /v1/systemone`, github.com/guregodevo/memdoorllm `serve`): `memdoor connect
-local` on it keeps `local-decisions`, and from the next gateway start every
-judged read, tool routing and stop decision runs on this machine with no key.
+(`POST /v1/systemone`, github.com/guregodevo/memdoorllm `serve`): after `memdoor
+connect local`, every judged read, tool routing and stop decision runs on this
+host with no key while the runtime is up.
 See docs/features/PROVIDERS.md, "A local decision model".

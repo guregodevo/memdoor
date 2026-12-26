@@ -65,14 +65,17 @@ func newWorkspaceSettingReader(db *sql.DB) func(key string) string {
 }
 
 // newDecisionService routes every decision, whatever the feature, to the first
-// provider of one list that is ready: the decision provider the person chose
+// provider of one list that is ready: a local runtime that judges
+// (localJudges), the decision provider the person chose
 // (chosenDecisionProvider), then the connected ones in decisionOrder. One that
 // refuses its key stands down (RefusalHold) and the next judges.
 func newDecisionService(read func(key string) string) (decision.Service, error) {
-	provs := connectedDecisionProviders()
-	if chosen := chosenDecisionProvider(); chosen != nil {
-		provs = append([]decision.Provider{chosen}, provs...)
+	chosen := chosenDecisionProvider()
+	provs := localJudges(chosen)
+	if chosen != nil {
+		provs = append(provs, chosen)
 	}
+	provs = append(provs, connectedDecisionProviders()...)
 	if len(provs) == 0 {
 		dlog().Info("no decision model: no connected provider serves one. `memdoor connect typesafe`, or a key for OpenAI, Gemini, OpenRouter, AI/ML API, EUrouter, Baseten, LLM Gateway or Vercel AI Gateway turns it on")
 	}

@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -133,7 +134,7 @@ type connectResult struct {
 	Advice    string            `json:"advice,omitempty"`
 	Saved     bool              `json:"saved"`
 	Headers   map[string]string `json:"headers,omitempty"`
-	Decisions bool              `json:"decisions,omitempty"` // the provider's decisions endpoint answered and was kept as <id>-decisions
+	Decisions bool              `json:"decisions,omitempty"` // the provider's decisions endpoint answered
 	// DecisionsOnKey: that endpoint is a keyed one (a GPU pool in front of
 	// memdoorllm boxes), kept with the chat key, not a local runtime's.
 	DecisionsOnKey bool   `json:"decisions_on_key,omitempty"`
@@ -359,16 +360,16 @@ func connectProvider(ctx context.Context, req connectRequest) connectResult {
 		switch {
 		case req.Keyless:
 			// A local runtime that also judges (memdoorllm serve answers
-			// /v1/systemone): its decisions are kept as <id>-decisions, so
-			// the decision model runs on this machine with no key. A runtime
-			// without the endpoint (Ollama, llama.cpp) is simply chat.
-			d := connectDecisions(ctx, connectRequest{ID: req.ID + decisionsSuffix, Name: req.Name + " (decisions)", API: providers.APIDecisions, Base: strings.TrimSuffix(req.Base, "/v1"), Keyless: true, Probe: req.Probe}, "", providers.KeySourceNone)
-			res.Decisions = d.OK
+			// /v1/systemone) is the decision model while it is up
+			// (decision_local.go): nothing more is kept. A runtime without
+			// the endpoint (Ollama, llama.cpp) is simply chat.
+			_, _, err := probeDecisions(ctx, systemone.Config{BaseURL: decisionsBase(req.Base)})
+			res.Decisions = err == nil
 		case judgesOnItsKey(p):
 			// An endpoint in front of memdoorllm boxes (a GPU pool) carries
 			// the same route on the chat key: kept as <id>-decisions with
 			// that key. An endpoint without it answers 404 and is chat only.
-			d := connectDecisions(ctx, connectRequest{ID: req.ID + decisionsSuffix, Name: req.Name + " (decisions)", API: providers.APIDecisions, Base: strings.TrimSuffix(req.Base, "/v1"), Key: req.Key, Probe: req.Probe}, key, source)
+			d := connectDecisions(ctx, connectRequest{ID: req.ID + decisionsSuffix, Name: req.Name + " (decisions)", API: providers.APIDecisions, Base: decisionsBase(req.Base), Key: req.Key, Probe: req.Probe}, key, source)
 			res.Decisions, res.DecisionsOnKey = d.OK, d.OK
 		}
 		return res
@@ -493,31 +494,47 @@ func providerSpecOf(req connectRequest, api string) providers.ProviderSpec {
 	return spec
 }
 
+// decisionsBase is the origin a runtime's decisions are served at, next to its
+// chat base.
+func decisionsBase(chatBase string) string { return strings.TrimSuffix(chatBase, "/v1") }
+
+// probeDecisions asks an endpoint one real yes/no and returns its client and
+// the probability of yes. The client is nil when the config is not valid.
+func probeDecisions(ctx context.Context, cfg systemone.Config) (*systemone.Client, float64, error) {
+	c, err := systemone.New(cfg)
+	if err != nil {
+		return nil, 0, err
+	}
+	q, _ := decision.Boolean("Is the sky usually blue on a clear day?", "", "")
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	out, err := c.Evaluate(ctx, "", decision.Request{State: "A connection test.", Questions: map[string]decision.Question{"q": q}})
+	if err != nil {
+		return c, 0, err
+	}
+	if !out.OK() {
+		return c, 0, errors.New(strings.TrimSpace(string(out.Reason) + " " + out.Detail))
+	}
+	return c, out.Answers["q"].ProbabilityTrue, nil
+}
+
 // connectDecisions probes a decision provider with one real yes/no — the
 // only thing it answers — and keeps it. Decisions read it at the next
 // gateway start (decisions.go chosenDecisionProvider).
 func connectDecisions(ctx context.Context, req connectRequest, key, source string) connectResult {
 	res := connectResult{ID: req.ID, API: providers.APIDecisions}
-	c, err := systemone.New(systemone.Config{BaseURL: req.Base, APIKey: key, Model: req.Model})
-	if err != nil {
+	c, p, err := probeDecisions(ctx, systemone.Config{BaseURL: req.Base, APIKey: key, Model: req.Model})
+	if c == nil {
 		res.Error = err.Error()
 		return res
 	}
-	q, _ := decision.Boolean("Is the sky usually blue on a clear day?", "", "")
-	pctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	out, err := c.Evaluate(pctx, "", decision.Request{State: "A connection test.", Questions: map[string]decision.Question{"q": q}})
-	if err != nil || !out.OK() {
-		why := string(out.Reason) + " " + out.Detail
-		if err != nil {
-			why = err.Error()
-		}
-		res.Error = oneLine(strings.TrimSpace(why), 200)
+	if err != nil {
+		res.Error = oneLine(err.Error(), 200)
 		res.Advice = "check the key (a TypeSafe key from typesafe.ai, or an OpenRouter key) and the URL"
 		return res
 	}
 	res.OK, res.Tested = true, "jev"
-	res.Answer = fmt.Sprintf("P(yes)=%.2f", out.Answers["q"].ProbabilityTrue)
+	res.Answer = fmt.Sprintf("P(yes)=%.2f", p)
 	if req.Probe {
 		return res
 	}
