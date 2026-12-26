@@ -457,6 +457,12 @@ func (s *Server) refuseCronJob(job *config.CronJob, cause error) {
 		return
 	}
 	s.noteCron(job, fmt.Sprintf("stopped, it could not run: %v", cause))
+	s.stopCron(job)
+}
+
+// stopCron ends a check that cannot do its work before its bound does.
+func (s *Server) stopCron(job *config.CronJob) {
+	s.cronLastAnswer.Delete(job.ID)
 	if s.cronScheduler == nil {
 		return
 	}
@@ -465,14 +471,19 @@ func (s *Server) refuseCronJob(job *config.CronJob, cause error) {
 	}
 }
 
-// noteCron shows a line about a scheduled job in the window that scheduled it.
+// noteCron shows a line about a scheduled job in the window that scheduled it:
+// "Cron pr-520-ci-4821 · run 6/20 — …". The window keeps one line per job.
 func (s *Server) noteCron(job *config.CronJob, text string) {
 	if s.broadcaster == nil {
 		return
 	}
+	head := "Cron " + job.ID
+	if job.MaxRuns > 0 {
+		head += fmt.Sprintf(" · run %d/%d", job.RunCount, job.MaxRuns)
+	}
 	s.broadcaster.BroadcastToSession(job.SessionKey, broadcast.Event{
 		Type: "cron_answer",
-		Data: map[string]interface{}{"job_id": job.ID, "text": fmt.Sprintf("Cron %s — %s", job.ID, text)},
+		Data: map[string]interface{}{"job_id": job.ID, "text": head + " — " + text},
 	})
 }
 
@@ -484,27 +495,42 @@ func (s *Server) noteCron(job *config.CronJob, text string) {
 // is in the conversation's history rather than in a note nobody saw when no
 // window was attached. A check with nothing to report answers HEARTBEAT_OK
 // and wakes nobody; the same answer twice in a row wakes nobody either (a
-// poll saying "still running" on every tick).
+// poll saying "still running" on every tick). A check that answers BLOCKED
+// twice in a row is stopped: the runs to come would be blocked the same way,
+// each in new words (thirteen notes for one blocker, live 2026-12-26).
 func (s *Server) postCronAnswer(ctx context.Context, job *config.CronJob, agentID, text string) {
 	// The answer alone: the run's receipt line ("⚠ nothing changed · ran: …")
 	// is true of every check that changes nothing by design, and under each
 	// note it was noise (the maintainer, 2026-10-05). It stays in the logs.
 	text = cronAnswerBody(text)
-	s.noteCron(job, text)
 	last, _ := s.cronLastAnswer.Load(job.ID)
 	lastText, _ := last.(string)
+	shown, stopped := cronNoteText(text), isCronBlocked(text) && isCronBlocked(lastText)
+	if stopped {
+		shown = "stopped, " + shown
+	}
+	s.noteCron(job, shown)
 	wake, why := cronAnswerWakes(text, lastText)
-	s.cronLastAnswer.Store(job.ID, text)
+	if stopped {
+		s.stopCron(job)
+	} else {
+		s.cronLastAnswer.Store(job.ID, text)
+	}
 	log := logs.New("Cron")
 	if !wake {
 		log.Info("Scheduled check answered; the conversation sleeps on", slog.String("job_id", job.ID), slog.String("why", why))
 		return
 	}
-	msg := fmt.Sprintf("Cron %s, the check you scheduled, answered:\n\n%s\n\nAct on it. If this is what the check was waiting for, "+
-		"stop the job: cron(action:\"stop\", id:\"%s\").", job.ID, text, job.ID)
+	msg := fmt.Sprintf("Cron %s, the check you scheduled, answered:\n\n%s\n\nAct on it in this turn, with your own tools: "+
+		"what the check left undone is yours to do, not a command for the person to run. ", job.ID, text)
+	if stopped {
+		msg += "The check was blocked twice in a row and is stopped."
+	} else {
+		msg += fmt.Sprintf("If this is what the check was waiting for, stop the job: cron(action:\"stop\", id:\"%s\").", job.ID)
+	}
 	if err := s.wakeConversation(ctx, job.SessionKey, agentID, msg, job.Workdir); err != nil {
 		log.Warn("Scheduled check's answer could not wake the conversation", slog.String("job_id", job.ID), slog.String("error", err.Error()))
-		s.noteCron(job, fmt.Sprintf("%s was not woken with this answer: %v", agentID, err))
+		s.noteCron(job, fmt.Sprintf("%s\n%s was not woken with this answer: %v", shown, agentID, err))
 		return
 	}
 	log.Info("Scheduled check's answer woke the conversation", slog.String("job_id", job.ID), slog.String("session", job.SessionKey))
@@ -524,6 +550,30 @@ func cronAnswerWakes(text, last string) (bool, string) {
 		return false, "the same answer as the last run"
 	}
 	return true, ""
+}
+
+// cronBlockedToken heads the answer of a scheduled check that cannot do its
+// task where it runs. A token, as HEARTBEAT_OK is, and not a comparison of
+// two answers: the same blocker comes back in other words each time.
+const cronBlockedToken = "BLOCKED:"
+
+func isCronBlocked(text string) bool {
+	return strings.HasPrefix(strings.TrimSpace(text), cronBlockedToken)
+}
+
+// cronNoteText is the answer as the person reads it, without the tokens the
+// checks and the gateway speak in.
+func cronNoteText(body string) string {
+	if isHeartbeatOK(body) {
+		if rest := strings.Trim(strings.Replace(body, heartbeatOKToken, "", 1), " \n—–-.:`*"); rest != "" {
+			return rest
+		}
+		return "nothing to report yet"
+	}
+	if isCronBlocked(body) {
+		return "blocked: " + strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(body), cronBlockedToken))
+	}
+	return body
 }
 
 // cronAnswerBody is the answer without its verification footer.

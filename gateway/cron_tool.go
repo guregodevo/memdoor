@@ -25,10 +25,15 @@ import (
 const (
 	cronToolName = "cron"
 
+	// The heads of the tool's answers, which a turn's receipt reads back.
+	cronScheduledHead = "Scheduled "
+	cronStoppedHead   = "Stopped "
+
 	cronMinInterval = 10 * time.Second // below this a poll is a busy loop
 	cronMaxInterval = 24 * time.Hour
 	cronDefaultRuns = 10
 	cronMaxRuns     = 60
+	cronMaxName     = 32             // of a check's name in its id
 	cronMaxLife     = 12 * time.Hour // nothing an agent starts outlives the day
 )
 
@@ -44,6 +49,7 @@ type cronToolInput struct {
 	Action string `json:"action"`
 	Every  string `json:"every"`
 	Task   string `json:"task"`
+	Name   string `json:"name"`
 	Times  int    `json:"times"`
 	ID     string `json:"id"`
 }
@@ -112,6 +118,7 @@ func (ar *AgentRuntime) cronTool(sessionKey, workdir, agentID string) tools.Tool
 				"action": map[string]interface{}{"type": "string", "enum": []string{"every", "list", "stop"}},
 				"every":  map[string]interface{}{"type": "string", "description": "interval: 30s, 5m, 1h"},
 				"task":   map[string]interface{}{"type": "string", "description": "what to run each time, standing alone"},
+				"name":   map[string]interface{}{"type": "string", "description": "two to four words the person reads it by: PR 520 CI"},
 				"times":  map[string]interface{}{"type": "integer", "description": "runs before it stops (default 10, max 60)"},
 				"id":     map[string]interface{}{"type": "string", "description": "which job to stop"},
 			},
@@ -163,12 +170,14 @@ func (ar *AgentRuntime) cronSchedule(in cronToolInput, sessionKey, workdir, agen
 	}
 
 	job := &config.CronJob{
-		ID:       fmt.Sprintf("poll-%d", time.Now().UnixNano()%1e7),
+		ID:       cronJobID(in.Name, time.Now()),
 		Schedule: "@every " + every.String(),
 		AgentID:  agentID,
 		Message: task + "\n\nThis is a scheduled check. If nothing needs attention yet, answer exactly HEARTBEAT_OK " +
 			"and nothing else — it is shown, and wakes nobody. Any other answer wakes the conversation that scheduled you, " +
-			"as a turn of its own, to act on it.",
+			"as a turn of its own, to act on it. If you cannot do the task here (a tool, a permission or a credential is missing), " +
+			"answer " + cronBlockedToken + " and the reason in one line. Never answer with a command for the person to run: " +
+			"say what is left, and the conversation does it.",
 		Enabled:    true,
 		Workdir:    workdir,
 		SessionKey: sessionKey,
@@ -178,11 +187,25 @@ func (ar *AgentRuntime) cronSchedule(in cronToolInput, sessionKey, workdir, agen
 	if err := ar.scheduler.AddJob(job); err != nil {
 		return "", fmt.Errorf("could not schedule it: %w", err)
 	}
-	return fmt.Sprintf("Scheduled %s: every %s, up to %d times, first run in %s. "+
+	return fmt.Sprintf(cronScheduledHead+"%s: every %s, up to %d times, first run in %s. "+
 		"Each run answers here; a run with nothing to report says HEARTBEAT_OK and you sleep on, any other answer "+
 		"wakes you with it. End your turn now — do not wait for it. The run that finds what it is waiting for "+
 		"should stop the job: cron(action:\"stop\", id:\"%s\").",
 		job.ID, every, times, every, job.ID), nil
+}
+
+// cronJobID names a check by what it watches ("PR 520 CI" → pr-520-ci-4821):
+// the id is what the window, `memdoor cron list` and a stop call show. The
+// digits keep two checks of one name apart. With no name it is a poll-….
+func cronJobID(name string, now time.Time) string {
+	if strings.TrimSpace(name) == "" {
+		name = "poll"
+	}
+	slug := slugifyWorkspace(name)
+	if r := []rune(slug); len(r) > cronMaxName {
+		slug = strings.TrimRight(string(r[:cronMaxName]), "-")
+	}
+	return fmt.Sprintf("%s-%04d", slug, now.UnixMicro()%1e4)
 }
 
 func (ar *AgentRuntime) cronList() (string, error) {
@@ -215,5 +238,5 @@ func (ar *AgentRuntime) cronStop(id string) (string, error) {
 	if err := ar.scheduler.RemoveJob(id); err != nil {
 		return "", fmt.Errorf("could not stop %s: %w", id, err)
 	}
-	return "Stopped " + id + ".", nil
+	return cronStoppedHead + id + ".", nil
 }

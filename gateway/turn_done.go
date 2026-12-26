@@ -8,6 +8,7 @@ import (
 	"memdoor/pkg/shell"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -224,6 +225,30 @@ type turnReceipts struct {
 	failingAfterChange bool
 	// lastFailure is the last tool error of the turn, one line, or "".
 	lastFailure string
+	// waiting are the checks the turn scheduled and left running, by job id:
+	// "pr-520-ci-4821, next check in 1m".
+	waiting []waitingCheck
+}
+
+type waitingCheck struct{ id, every string }
+
+// noteCron keeps the checks a turn leaves running, from its cron calls.
+func (r *turnReceipts) noteCron(t ToolExecutionInfo) {
+	if t.Error != "" {
+		return
+	}
+	var in cronToolInput
+	_ = json.Unmarshal([]byte(t.Input), &in)
+	if rest, ok := strings.CutPrefix(t.Output, cronScheduledHead); ok {
+		if id, _, ok := strings.Cut(rest, ":"); ok {
+			r.waiting = append(r.waiting, waitingCheck{id: id, every: strings.TrimSpace(in.Every)})
+		}
+		return
+	}
+	if id, ok := strings.CutPrefix(t.Output, cronStoppedHead); ok {
+		id = strings.TrimSuffix(id, ".")
+		r.waiting = slices.DeleteFunc(r.waiting, func(w waitingCheck) bool { return w.id == id })
+	}
 }
 
 func receiptsOf(executed []ToolExecutionInfo) turnReceipts {
@@ -231,6 +256,9 @@ func receiptsOf(executed []ToolExecutionInfo) turnReceipts {
 	lastChange, lastCheck := -1, -1
 	lastCheckPass := false
 	for i, t := range executed {
+		if t.Name == cronToolName {
+			r.noteCron(t)
+		}
 		switch t.Name {
 		case tools.ApplyPatchDefinition.Name:
 			if t.Error == "" {
@@ -515,6 +543,11 @@ func (r turnReceipts) line() string {
 			verdict = "FAIL"
 		}
 		parts = append(parts, "`"+c.label+"` "+verdict)
+	}
+	// Last, and the head kept: `memdoor run` takes its exit code from the
+	// head and the last PASS or FAIL.
+	for _, w := range r.waiting {
+		parts = append(parts, "waiting on Cron "+w.id+", next check in "+w.every)
 	}
 	b.WriteString(strings.Join(parts, " · "))
 	return b.String()

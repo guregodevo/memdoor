@@ -264,6 +264,9 @@ type Message struct {
 	// — `touch a_file`, a write that answers "" — kept a spinner for the rest
 	// of the session, frozen, reading as a tool that never came back.
 	ToolDone bool
+	// CronJob is the scheduled check a system note is about: the next answer
+	// of that check takes the note's place (cronNote).
+	CronJob string
 }
 
 // toolSettled answers whether this frame is finished: its result landed, or it

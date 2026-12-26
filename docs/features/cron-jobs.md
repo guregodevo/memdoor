@@ -12,7 +12,7 @@ Waiting inside a turn burns the turn — a `sleep` holds the model, the window
 and the person. So the coder has a tool that hands the time back:
 
 ```
-cron(action: "every", every: "20s", task: "is CI green? run gh run list", times: 6)
+cron(action: "every", every: "20s", task: "is CI green? run gh run list", times: 6, name: "main CI")
 ```
 
 The turn ends at once. Twenty seconds later the gateway starts a fresh turn
@@ -20,19 +20,24 @@ with that task, **in the project the first turn ran in, as the same agent**,
 and its answer lands in the window that asked, as a note:
 
 ```
-Cron poll-9970000 — READY is still missing (test -f READY returned MISSING).
-Cron poll-9970000 — READY exists.
+Cron main-ci-4821 · run 2/6 — 5 of 7 jobs passed, 2 are running.
 ```
 
+The note is one line per check: the next answer takes its place. Once a turn
+has followed it, the old answer stays and the next one is a new line. `name`
+is optional and heads the id; without it the id is `poll-4821`. A turn that
+ends with a check left running says so on its last line: `waiting on Cron
+main-ci-4821, next check in 20s`.
+
 The run that finds what it waited for stops its own job
-(`cron(action: "stop", id: "poll-9970000")`); otherwise the job stops itself
+(`cron(action: "stop", id: "main-ci-4821")`); otherwise the job stops itself
 at its bound.
 
 **The answer wakes the conversation.** The note is for you; the answer is
 also handed to the agent that scheduled the check, as a turn of its own in
 that conversation, so it can act on it — stop the job, go on with the next
 step, tell you. A run with nothing to report yet answers `HEARTBEAT_OK`: the
-note shows, nobody is woken. An answer identical to the previous run's wakes
+note says "nothing to report yet", nobody is woken. An answer identical to the previous run's wakes
 nobody either. This is the heartbeat, as OpenClaw has it: a conversation is
 woken by what it was waiting on — a scheduled check, or a spawned subagent's
 report — and keeps no checklist of its own.
@@ -43,6 +48,9 @@ with the same fix — a counter, not a better prompt — so:
 - `times`: how many runs, default 10, at most 60; the job is removed the
   moment its last run completes;
 - an expiry of 12 hours from creation, whatever `times` says;
+- two answers in a row that start with `BLOCKED:` stop the job. A run answers
+  that when it cannot do its task, for a missing tool, permission or
+  credential. The first one wakes the conversation, which can do it itself;
 - an interval between **10 s and 24 h**: `every 1s` is refused in words
   (`1s is too often — 10s is the shortest interval`) and nothing is scheduled;
 - no overlapping runs: a tick that arrives while the previous run is still
