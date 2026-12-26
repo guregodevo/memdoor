@@ -58,7 +58,7 @@ func linkifyLine(line string) string {
 	if strings.Contains(line, "\x1b]8;;") {
 		return line
 	}
-	if strings.ContainsAny(line, "/~") {
+	if strings.ContainsAny(line, `/~\`) {
 		line = linkifyPaths(line)
 	}
 	return linkifyBareFiles(line)
