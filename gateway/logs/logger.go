@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -15,6 +16,15 @@ var (
 	// Global default logger instance
 	globalLogger *EventLogger
 	globalMu     sync.RWMutex
+	// shutdownLogger is the detached logger New hands out once globalLogger
+	// has been closed; created on first use.
+	shutdownLogger *EventLogger
+	// globalClosed records that the global logger was closed by
+	// CloseGlobalLogger (or replaced by a later InitGlobalLogger closing the
+	// previous one). New uses it to tell "the gateway is shutting down and
+	// work it interrupted is still logging" — a line on stderr — from "the
+	// logger was never initialized", which stays a loud panic.
+	globalClosed atomic.Bool
 )
 
 // sharedState contains state that is shared between parent and child loggers
@@ -27,6 +37,10 @@ type sharedState struct {
 	flushTimer *time.Ticker
 	stopChan   chan struct{}
 	wg         *sync.WaitGroup
+	// closed is set when Close has stopped the flusher and shut the storage.
+	// New reads it to hand a late caller a stderr-only logger instead of one
+	// that would write into a store that is already closed.
+	closed atomic.Bool
 }
 
 // EventLogger is the main logger interface for applications
@@ -352,6 +366,7 @@ func (l *EventLogger) flushUnlocked() {
 
 // Close flushes remaining events and stops the logger
 func (l *EventLogger) Close() error {
+	l.shared.closed.Store(true)
 	close(l.shared.stopChan)
 	l.shared.wg.Wait()
 
@@ -391,6 +406,7 @@ func InitGlobalLogger(logsDir string, verbose bool) error {
 	if globalLogger != nil {
 		_ = globalLogger.Close()
 		globalLogger = nil
+		globalClosed.Store(true)
 	}
 
 	// Create logs directory if it doesn't exist
@@ -413,6 +429,7 @@ func InitGlobalLogger(logsDir string, verbose bool) error {
 		wrapped = StorageWrapper(storage)
 	}
 	globalLogger = NewEventLogger("Gateway", wrapped, verbose)
+	globalClosed.Store(false)
 	return nil
 }
 
@@ -462,23 +479,57 @@ func FlushGlobal() {
 
 // New creates a component-scoped logger from the global logger.
 //
-// Fail-fast: if the global logger isn't initialized this panics. The gateway
+// Fail-fast: if the global logger was never initialized this panics. The gateway
 // initializes it eagerly at startup (and refuses to start otherwise), so by the
 // time any component calls New the logger is guaranteed present. A nil here
 // means a real ordering bug — surface it loudly rather than silently degrade.
+//
+// A logger that WAS initialized and has since been closed is a different case:
+// that is the gateway shutting down while the work it interrupted is still
+// unwinding and logging (see CloseGlobalLogger), and New answers with a
+// detached stderr logger rather than a panic.
 func New(component string) *EventLogger {
 	globalMu.RLock()
-	defer globalMu.RUnlock()
+	g := globalLogger
+	globalMu.RUnlock()
 
-	if globalLogger == nil {
+	if g == nil {
+		if globalClosed.Load() {
+			// The global logger was closed while work it interrupted is still
+			// unwinding (a turn's context update, a workflow finishing its
+			// run, a websocket pump logging a close). Panicking here took the
+			// whole process down with a stack trace instead of an orderly
+			// exit — gateway.log, twice. Nothing can be stored once the store
+			// is closed, so the line goes to stderr.
+			return detachedLogger(component)
+		}
 		panic("global logger not initialized - call InitGlobalLogger first")
+	}
+
+	if g.shared.closed.Load() {
+		return detachedLogger(component)
 	}
 
 	// Create a new logger with the same shared state but different component
 	return &EventLogger{
 		component: component,
-		shared:    globalLogger.shared, // Share storage and state
+		shared:    g.shared, // Share storage and state
 	}
+}
+
+// detachedLogger hands out a component logger over consoleStorage: no store
+// behind it, so flushUnlocked takes its existing fallback path and the lines
+// reach stderr. One flusher is shared by every late caller.
+func detachedLogger(component string) *EventLogger {
+	globalMu.Lock()
+	defer globalMu.Unlock()
+	if shutdownLogger == nil {
+		shutdownLogger = NewEventLogger("Shutdown", consoleStorage{}, true)
+		if globalLogger != nil {
+			shutdownLogger.shared.verbose = globalLogger.shared.verbose
+		}
+	}
+	return &EventLogger{component: component, shared: shutdownLogger.shared}
 }
 
 // CloseGlobalLogger flushes and closes the global logger
@@ -490,7 +541,36 @@ func CloseGlobalLogger() error {
 	if globalLogger != nil {
 		err := globalLogger.Close()
 		globalLogger = nil
+		globalClosed.Store(true)
 		return err
 	}
 	return nil
 }
+
+// consoleStorage is the storage a logger created during shutdown writes to:
+// no store behind it, so flushUnlocked takes its existing failure path and
+// prints the events to stderr ([FALLBACK] lines). Nothing is persisted — the
+// events.db it would have gone to is already closed — but the lines are not
+// lost and, above all, the caller does not crash.
+type consoleStorage struct{}
+
+func (consoleStorage) WriteEvents(context.Context, []*Event) error {
+	return fmt.Errorf("logger closed: gateway is shutting down")
+}
+func (consoleStorage) QueryEvents(context.Context, *Query) (*QueryResult, error) {
+	return &QueryResult{}, nil
+}
+func (consoleStorage) TraceChain(context.Context, string) (*CausalChain, error) {
+	return &CausalChain{}, nil
+}
+func (consoleStorage) ReconstructSession(context.Context, string) ([]*Event, error) {
+	return nil, nil
+}
+func (consoleStorage) FindSimilar(context.Context, string, int) ([]*Event, error) { return nil, nil }
+func (consoleStorage) GetStats(context.Context) (*StorageStats, error) {
+	return &StorageStats{EventsByLevel: map[Level]int64{}}, nil
+}
+func (consoleStorage) PruneBefore(context.Context, time.Time) (int64, error) { return 0, nil }
+func (consoleStorage) PruneToSize(context.Context, int64) (int64, error)     { return 0, nil }
+
+func (consoleStorage) Close() error { return nil }
