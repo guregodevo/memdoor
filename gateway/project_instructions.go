@@ -47,16 +47,25 @@ func projectRulesFile(dir string) string {
 	if dir == "" {
 		return ""
 	}
+	if path := existingRulesFile(dir); path != "" {
+		return path
+	}
+	// No instruction file of the project's own: keep ours under .memdoor/,
+	// ignored by git, never a new file in the person's tree.
+	workflow.EnsureIgnored(dir)
+	return filepath.Join(dir, prompts.KeptRulesFile)
+}
+
+// existingRulesFile is the instructions file the project has, "" when it has
+// none. It creates nothing.
+func existingRulesFile(dir string) string {
 	for _, name := range prompts.ProjectInstructionFiles {
 		path := filepath.Join(dir, name)
 		if _, err := os.Stat(path); err == nil {
 			return path
 		}
 	}
-	// No instruction file of the project's own: keep ours under .memdoor/,
-	// ignored by git, never a new file in the person's tree.
-	workflow.EnsureIgnored(dir)
-	return filepath.Join(dir, prompts.KeptRulesFile)
+	return ""
 }
 
 // projectInstructionsFor returns the judged section for this session, or ""

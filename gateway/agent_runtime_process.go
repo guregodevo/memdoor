@@ -240,6 +240,15 @@ func (ar *AgentRuntime) processMessage(ctx context.Context, userMessage string, 
 	// against the task (read_file, notes) get it per call (withTurnTask).
 	ctx = context.WithValue(ctx, turnTaskKey{}, userMessage)
 
+	// Is the message a rule for later work? Asked beside the turn, answered at
+	// its end (keep_rules.go).
+	lastingRule := ar.ruleKeeper.watch(ctx, agentName, trimmedMessage, ar.agentWorksOnCodebase(ctx))
+	defer func() {
+		if err != nil {
+			ar.keepAfterStop(ctx, lastingRule, session.ID)
+		}
+	}()
+
 	// The person's MCP servers' tools join the turn before routing sees it
 	// (mcp_tools.go).
 	ctx = withMCPTools(ctx)
@@ -1187,6 +1196,10 @@ func (ar *AgentRuntime) processMessage(ctx context.Context, userMessage string, 
 		if line != "" {
 			response.Text = strings.TrimRight(response.Text, "\n") + "\n\n" + line
 		}
+	}
+
+	if line := lastingRule.keep(ctx); line != "" {
+		response.Text = strings.TrimRight(response.Text, "\n") + "\n\n" + line
 	}
 
 	// What the rounds did not stream — a notice, a stop, a note — is sent

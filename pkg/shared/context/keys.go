@@ -90,4 +90,9 @@ const (
 	// in the asker's thread, so a @name in it is the asker's to resolve: the
 	// reply wakes nobody on this gateway.
 	AskedByPeerKey ContextKey = "asked_by_peer"
+
+	// FromPersonKey (bool) marks a turn whose message a person of this
+	// gateway wrote. A workflow step, a scheduled check, a wake, an agent's
+	// mention and a peer's ask do not carry it.
+	FromPersonKey ContextKey = "from_person"
 )

@@ -35,6 +35,10 @@ func SetNotesRepository(r notes.Repository) { notesRepo = r }
 // ruleBook writes kept rules into the project's instructions file.
 var ruleBook = notes.NewMarkdownRuleBook()
 
+// ProjectRules is the rule book the notes tool writes, for the gateway's own
+// writes: one book, one lock.
+func ProjectRules() notes.RuleBook { return ruleBook }
+
 // DeleteNotes forgets a conversation's notes (/fresh, /clear).
 func DeleteNotes(key notes.ConversationKey) error {
 	if notesRepo == nil {

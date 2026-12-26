@@ -97,8 +97,14 @@ A rule for every later conversation in the project:
 
 Written into the project's `AGENTS.md` and read at every turn. With no
 `AGENTS.md` it goes into `.memdoor/AGENTS.md`, git-ignored. A rule for every
-project: `~/.memdoor/workspace/AGENTS.md`. Memdoor writes such files only
-when told.
+project: `~/.memdoor/workspace/AGENTS.md`. Memdoor writes that
+file only when told.
+
+With a decision model connected, corrections are kept too ("no, we keep one
+function per file here"). The decision model picks the messages that state a
+rule. The window shows the rule and the file. A kept rule that the new one
+contradicts is replaced. The workspace setting `decision_keep_rules` set to
+`off` turns this off.
 
 ## Next
 
