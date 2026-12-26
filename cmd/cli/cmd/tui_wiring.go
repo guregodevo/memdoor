@@ -203,6 +203,7 @@ func tuiPoster(c *Client, wsID string, curDir func() string) func(channelID, cha
 				"workspace":       wsID,
 				"permission_mode": mode, // Claude-style plan/acceptEdits/default (empty = default)
 				"workdir":         curDir(),
+				"suggest_next":    true,
 			})
 		}
 	}

@@ -14,6 +14,10 @@ import (
 // once). Nothing is suggested while the person is typing or a turn is running,
 // and a suggestion the person passed over is not made again in this window.
 
+// suggestionMsg is the next message the gateway suggests after a turn: written
+// by the chat model, accepted by the decision model (gateway/next_message.go).
+type suggestionMsg struct{ text string }
+
 // busy reports whether a turn is running: the same signals the footer uses.
 func (m Model) busy() bool {
 	// turnRunning covers the gaps the other flags leave: between a tool's
@@ -53,6 +57,7 @@ func (m Model) suggestion() string {
 // slash command that can be useful with jev"). One line, chosen from what just
 // happened, and only while the box is empty and nothing is running:
 //
+//	a suggestion made from the turn  the message itself                              (Tab puts it in the box)
 //	after a turn that changed code   "Commit the change with a message that says why"   (Tab sends it)
 //	after any turn, with a seat      "/usage — what the decision model kept …"           (Tab runs /usage)
 //	after any turn, free             "Workflows run free here · …"                       (Tab does nothing)
@@ -77,6 +82,9 @@ func (m Model) offer() (text, send string) {
 	changed, replied := m.sinceLastAsk()
 	if !replied {
 		return "", ""
+	}
+	if m.suggested != "" && !m.passedOver[m.suggested] {
+		return m.suggested, m.suggested
 	}
 	const commit = "Commit the change with a message that says why."
 	if changed && !m.passedOver[commit] {
@@ -118,6 +126,9 @@ func (m Model) offer() (text, send string) {
 // hint is never dropped: an approval is waited on.
 func (m *Model) passOver(sent string) {
 	text, send := m.offer()
+	if send != "a" {
+		m.suggested = "" // for one message: the next turn makes its own
+	}
 	if text == "" || send == "a" {
 		return
 	}

@@ -46,7 +46,7 @@ func (j *effortJudge) pick(ctx context.Context, agent, request string) string {
 	if j == nil || j.svc == nil || strings.TrimSpace(request) == "" {
 		return ""
 	}
-	if a, ok := j.svc.(decision.Availability); ok && !a.Available(agent) {
+	if !canJudge(j.svc, agent) {
 		return ""
 	}
 	q, err := decision.Choice(effortQuestion, []decision.Option{

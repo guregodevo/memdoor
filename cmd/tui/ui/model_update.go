@@ -771,6 +771,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Set thinking state (will display in sticky bar at bottom)
 		m.isThinking = true
 		m.turnRunning = true
+		m.suggested = ""
 		m.turnSinceTick = true
 		m.thinkingStartTime = time.Now()
 		// Start ticker to refresh thinking indicator
@@ -1205,6 +1206,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.viewport.SetContent(m.renderMessages())
 		m.refreshFollow()
+		return m, nil
+
+	case suggestionMsg:
+		// One that arrives with a turn running is for the turn before.
+		if !m.busy() {
+			m.suggested = msg.text
+		}
 		return m, nil
 
 	case ruleKeptMsg:

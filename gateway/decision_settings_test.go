@@ -21,6 +21,7 @@ func TestDecisionSettingsAreWritable(t *testing.T) {
 		settingAskGate, settingAskGateThreshold,
 		settingTurnStop, settingTurnBudget,
 		settingKeepRules,
+		settingSuggestion, settingSuggestionThreshold,
 	} {
 		if !globalSettingKeys[k] {
 			t.Errorf("%s is read by the gateway but not writable", k)

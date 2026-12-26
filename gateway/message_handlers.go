@@ -177,6 +177,7 @@ func (cs *ChatServer) handleMessages(w http.ResponseWriter, r *http.Request) {
 			PermissionMode string   `json:"permission_mode,omitempty"` // Claude-style mode: default|acceptEdits|plan
 			Workdir        string   `json:"workdir,omitempty"`         // Client's launch dir — the coder works on THIS project (Claude-CLI semantics)
 			AskedByPeer    bool     `json:"asked_by_peer,omitempty"`   // Another gateway asks through @<peer>:<agent>: the reply's mentions are its to resolve
+			SuggestNext    bool     `json:"suggest_next,omitempty"`    // The client shows a suggestion for the next message (a window)
 			AttachmentIDs  []string `json:"attachment_ids,omitempty"`
 			Content        struct {
 				Text     string   `json:"text"`
@@ -274,6 +275,7 @@ func (cs *ChatServer) handleMessages(w http.ResponseWriter, r *http.Request) {
 			PermissionMode:      req.PermissionMode,
 			Workdir:             req.Workdir,
 			AskedByPeer:         req.AskedByPeer,
+			SuggestNext:         req.SuggestNext,
 			Content: message.MessageContent{
 				Text: messageText,
 			},

@@ -93,7 +93,7 @@ func (k *ruleKeeper) watch(ctx context.Context, agent, message string, codebase 
 	if !fromPerson || dir == "" || message == "" || strings.HasPrefix(message, "/") || permissionModeFromContext(ctx) == permissionModePlan {
 		return nil
 	}
-	if a, ok := k.svc.(decision.Availability); ok && !a.Available(agent) {
+	if !canJudge(k.svc, agent) {
 		return nil
 	}
 	w := &watchedMessage{keeper: k, agent: agent, dir: dir, before: readRulesFile(dir), rule: make(chan string, 1)}
@@ -155,11 +155,20 @@ func (k *ruleKeeper) worded(ctx context.Context, agent, message string) string {
 		logs.New("Decisions").Warn("Rule kept as typed: the rewording failed", slog.String("error", err.Error()))
 		return typed
 	}
-	rule = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rule), "- "))
-	if rule == "" || strings.Contains(rule, "\n") || len(rule) > keepRuleMaxChars {
+	if rule = singleLine(rule, keepRuleMaxChars); rule == "" {
 		return typed
 	}
 	return secrets.RedactText(rule)
+}
+
+// singleLine is a model's reply that was asked for as one line, without a list
+// marker; "" when it is empty, longer than max or more than one line.
+func singleLine(reply string, max int) string {
+	reply = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(reply), "- "))
+	if strings.Contains(reply, "\n") || len(reply) > max {
+		return ""
+	}
+	return reply
 }
 
 const (
@@ -168,13 +177,17 @@ const (
 		"The message can also ask for a task now, or correct one change: leave that out. Keep the rule's commands, names and limits exactly. Add nothing the message does not say. No preamble, no quotes, no list marker."
 )
 
-// rewordRule is one call to the cheapest rung of the agent's ladder, at low
-// effort: with none set GLM 5.3 Flash thinks at its maximum, up to 14 s for
-// the one sentence (2026-12-26).
 func (ar *AgentRuntime) rewordRule(ctx context.Context, agent, message string) (string, error) {
+	return ar.writeLine(ctx, agent, rewordRuleSystem, "rule", message, rewordRuleInstructions)
+}
+
+// writeLine is one call about text to the cheapest rung of the agent's
+// ladder, at low effort: with none set GLM 5.3 Flash thinks at its maximum,
+// up to 14 s for one sentence (2026-12-26).
+func (ar *AgentRuntime) writeLine(ctx context.Context, agent, system, what, text, instructions string) (string, error) {
 	ctx = context.WithValue(ctx, sharedctx.EffortKey, "low")
-	return ar.writeAbout(ctx, agent, rewordRuleSystem, "rule",
-		[]llm.MessageParam{llm.NewUserMessage(llm.NewTextBlock(message))}, rewordRuleInstructions)
+	return ar.writeAbout(ctx, agent, system, what,
+		[]llm.MessageParam{llm.NewUserMessage(llm.NewTextBlock(text))}, instructions)
 }
 
 // keep ends the watch: it writes the rule the coder did not, replaces the
@@ -268,11 +281,16 @@ func (ar *AgentRuntime) keepAfterStop(ctx context.Context, w *watchedMessage, se
 		if line == "" {
 			return
 		}
-		// A run of its own: the screen drops what follows a run's end.
-		runID := generateID("rule")
-		ar.events.EmitEvent(runID, infra.EventStreamTool, sessionID, map[string]interface{}{"event": ruleKeptEvent, "state": line})
-		ar.events.ClearRun(runID)
+		ar.emitAfterTurn(sessionID, ruleKeptEvent, line)
 	}()
+}
+
+// emitAfterTurn sends the window something made after its turn ended, in a
+// run of its own: the screen drops what follows a run's end.
+func (ar *AgentRuntime) emitAfterTurn(sessionID, event, state string) {
+	runID := generateID("after")
+	ar.events.EmitEvent(runID, infra.EventStreamTool, sessionID, map[string]interface{}{"event": event, "state": state})
+	ar.events.ClearRun(runID)
 }
 
 func keptLine(file, rule string, replaced, elsewhere []string) string {
