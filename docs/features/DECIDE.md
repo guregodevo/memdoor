@@ -206,8 +206,9 @@ message is kept as typed.
 | Text outside `## Rules kept by Memdoor` contradicts it | its heading is shown, the text is unchanged |
 
 Not asked: workflow steps, scheduled checks, wakes, other agents, peers, plan
-mode, Team Mode, slash commands. A turn that fails or is interrupted keeps
-nothing. No decision model: nothing is asked or written.
+mode, Team Mode, slash commands. A turn that fails or is interrupted (Esc)
+keeps its rule in the background, and the window shows the line when it is
+written. No decision model: nothing is asked or written.
 
 Measured on Jev, 2026-12-26: 12 project rules scored 0.77 to 1, 12 one-off
 instructions 0 to 0.07.

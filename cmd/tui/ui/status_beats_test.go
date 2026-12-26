@@ -78,3 +78,24 @@ func TestTheModelWaitBeatKeepsTheTurnAlive(t *testing.T) {
 		t.Fatal("a turn still waiting on its model was cleared as stalled")
 	}
 }
+
+// A rule kept after its turn was interrupted is a note: it reaches the screen
+// after that run's end and leaves the turn now running alone.
+func TestARuleKeptAfterAnInterruptIsANote(t *testing.T) {
+	spy := &sinkSpy{}
+	a := NewTUIEventAdapter(nil)
+	a.SetSink(spy)
+	a.OnAgentEvent(infra.AgentEvent{RunID: "rule-1", Seq: 1, Stream: infra.EventStreamTool, SessionID: "s",
+		Data: map[string]interface{}{"event": "rule_kept", "state": "Rule kept in AGENTS.md: No panics."}})
+	if len(spy.got) != 1 {
+		t.Fatalf("want 1 message, got %d: %#v", len(spy.got), spy.got)
+	}
+	m := NewModel("", "ws", "ch", "", nil)
+	m.turnRunning, m.interrupted = true, true
+	next, _ := m.update(spy.got[0])
+	m = next.(Model)
+	last := m.messages[len(m.messages)-1]
+	if last.Role != "system" || last.Content != "Rule kept in AGENTS.md: No panics." || !m.turnRunning {
+		t.Errorf("a note, and the turn goes on: %+v running=%v", last, m.turnRunning)
+	}
+}

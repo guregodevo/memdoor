@@ -243,6 +243,11 @@ func (ar *AgentRuntime) processMessage(ctx context.Context, userMessage string, 
 	// Is the message a rule for later work? Asked beside the turn, answered at
 	// its end (keep_rules.go).
 	lastingRule := ar.ruleKeeper.watch(ctx, agentName, trimmedMessage, ar.agentWorksOnCodebase(ctx))
+	defer func() {
+		if err != nil {
+			ar.keepAfterStop(ctx, lastingRule, session.ID)
+		}
+	}()
 
 	// The person's MCP servers' tools join the turn before routing sees it
 	// (mcp_tools.go).

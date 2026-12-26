@@ -13,7 +13,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"memdoor/gateway/infra"
 	"memdoor/gateway/providers"
 	"memdoor/internal/testenv"
 	"memdoor/pkg/decision"
@@ -288,5 +290,105 @@ func TestATurnKeepsTheRule(t *testing.T) {
 	}
 	if !strings.Contains(resp.Text, "Rule kept in AGENTS.md: "+reworded) {
 		t.Errorf("the window does not show it:\n%s", resp.Text)
+	}
+}
+
+// watchTwo is a keeper with two turns watched in one project.
+func watchTwo(t *testing.T, during func(path string)) (rules []string, first, second string) {
+	t.Helper()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "AGENTS.md")
+	if err := os.WriteFile(path, []byte("# Project\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	k := &ruleKeeper{svc: &ruleJudge{lasting: 0.95}, book: notes.NewMarkdownRuleBook(), read: func(string) string { return "" }}
+	ctx := context.WithValue(context.Background(), sharedctx.FromPersonKey, true)
+	ctx = context.WithValue(ctx, sharedctx.WorkdirKey, dir)
+	stopped, cancel := context.WithCancel(ctx)
+	one := k.watch(stopped, "coder", "Never panic.", true)
+	cancel()
+	two := k.watch(ctx, "coder", "Tests are table driven.", true)
+	first = one.keep(context.WithoutCancel(stopped))
+	if during != nil {
+		during(path)
+	}
+	second = two.keep(ctx)
+	if len(k.open) != 0 {
+		t.Errorf("a turn that ended is still watched: %d", len(k.open))
+	}
+	raw, _ := os.ReadFile(path)
+	return notes.RulesIn(string(raw)), first, second
+}
+
+// An interrupted turn's rule is written while the next turn runs: it is
+// neither lost nor taken for the next turn's own.
+func TestAnInterruptedTurnsRuleDoesNotHideTheNextOne(t *testing.T) {
+	rules, first, second := watchTwo(t, nil)
+	if strings.Join(rules, "|") != "Never panic.|Tests are table driven." || first == "" || second == "" {
+		t.Errorf("both rules are kept and shown: %q, %q, %q", rules, first, second)
+	}
+	// The next turn's coder keeps its rule itself.
+	rules, _, second = watchTwo(t, func(path string) { _ = notes.NewMarkdownRuleBook().Add(path, "Table-driven tests.") })
+	if strings.Join(rules, "|") != "Never panic.|Table-driven tests." || second != "" {
+		t.Errorf("the coder's own rule is kept once: %q, %q", rules, second)
+	}
+}
+
+// The whole turn, cancelled as Esc does: the rule is kept, and the window is
+// told in an event of a run that has not ended.
+func TestAnInterruptedTurnKeepsTheRule(t *testing.T) {
+	testenv.SetHome(t, t.TempDir())
+	ar, err := NewAgentRuntime("", false)
+	if err != nil {
+		t.Skipf("runtime unavailable here: %v", err)
+	}
+	ctx, esc := context.WithCancel(context.Background())
+	defer esc()
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		_, _ = io.ReadAll(r.Body)
+		esc() // while the model answers
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	t.Setenv("OPEN_ROUTER_API_KEY", "")
+	t.Setenv("OPENROUTER_API_KEY", "")
+	if err := providers.SaveProvider(providers.ProviderSpec{ID: "openrouter", API: providers.APIOpenRouter, Base: srv.URL, Key: "sk-test"}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = providers.ClearRemoteEngine() })
+	if err := providers.SetRemoteEngine(providers.RemoteEngine{Name: providers.ByokEngineName, Endpoint: srv.URL + "/chat/completions",
+		Model: "z-ai/glm-5.3-flash", APIKey: "sk-test", Byok: true, CtxLen: 262_144}); err != nil {
+		t.Fatal(err)
+	}
+	shown := make(chan infra.AgentEvent, 1)
+	ar.events.OnEvent(func(e infra.AgentEvent) {
+		if e.Data["event"] == ruleKeptEvent {
+			shown <- e
+		}
+	})
+	ar.SetRuleKeeper(&ruleKeeper{svc: &ruleJudge{lasting: 0.95}, book: notes.NewMarkdownRuleBook(), read: func(string) string { return "" },
+		reword: func(ctx context.Context, _, _ string) (string, error) { return reworded, ctx.Err() }})
+	dir := t.TempDir()
+	path := filepath.Join(dir, "AGENTS.md")
+	if err := os.WriteFile(path, []byte("# Project\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx = context.WithValue(ctx, sharedctx.BuddyToolsKey, []string{"read_file"})
+	ctx = context.WithValue(ctx, sharedctx.WorkdirKey, dir)
+	ctx = context.WithValue(ctx, sharedctx.FromPersonKey, true)
+	ctx = context.WithValue(ctx, "buddy_agent_name", "coder") //nolint:staticcheck // the key the agent runtime reads
+	if _, err := ar.ProcessMessage(ctx, correction, &Session{ID: "workspace:w:channel:c", Metadata: map[string]interface{}{}}, "run-esc", ""); err == nil {
+		t.Fatal("premise: the turn was interrupted")
+	}
+	select {
+	case e := <-shown:
+		if e.RunID == "run-esc" || e.SessionID != "workspace:w:channel:c" || e.Data["state"] != "Rule kept in AGENTS.md: "+reworded {
+			t.Errorf("the window's event: %+v", e)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the window was never told")
+	}
+	if raw, _ := os.ReadFile(path); !strings.Contains(string(raw), "- "+reworded) {
+		t.Errorf("the rule is not in AGENTS.md:\n%s", raw)
 	}
 }
