@@ -6,6 +6,7 @@
 
 - With a decision model connected, a correction that holds for the project ("no, we keep one function per file here") is now saved to its `AGENTS.md` and shown in the window; set `decision_keep_rules` to `off` to turn this off.
 - Every decision goes to the first connected provider that serves Jev, ahead of the chat provider's own decision model.
+- A connected local runtime that serves a decision model judges every decision while it is up; when it is down, the next connected provider does.
 
 ## v1.512.0-wiki — 2026-10-06
 

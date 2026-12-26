@@ -152,13 +152,13 @@ func FreeModelNote(model string) string {
 }
 
 // JudgesTooNote is the line a connect adds when the provider's decisions
-// endpoint answered and was kept: a local runtime's with no key, or a keyed
-// endpoint's (a GPU pool in front of memdoorllm boxes) with the chat key.
+// endpoint answered: a local runtime's with no key, or a keyed endpoint's (a
+// GPU pool in front of memdoorllm boxes), kept with the chat key.
 func JudgesTooNote(id string, onKey bool) string {
 	if onKey {
 		return "it judges too: kept as " + id + "-decisions, the decision model is the one it serves, on the same key."
 	}
-	return "it judges too: kept as " + id + "-decisions, the decision model runs here with no key."
+	return "it judges too: while it is up, the decision model runs here with no key."
 }
 
 // ConnectOps is the one call /connect makes, and the browser sign-in's

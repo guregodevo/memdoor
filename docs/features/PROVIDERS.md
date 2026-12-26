@@ -627,15 +627,12 @@ again. Test:
 serve also answers `POST /v1/systemone`, the System One wire Memdoor's
 decision client speaks (`pkg/decision/systemone`), from the engine's
 `Decide` (one prefill per question, the probability read off the option
-letters). `connect local` on a keyless runtime also tries that endpoint at
-the runtime's origin and keeps it as `<id>-decisions` (API `decisions`,
-keyless); `providers.DecisionProvider()` returns it, and
-`chosenDecisionProvider` accepts an empty key on localhost, so the decision model runs on the
-machine with no key. The decision service is rebuilt on the spot
-(`gateway/decisions.go`: `wireDecisions` keeps `s.rewireDecisions`, the
-connect handler calls it after a decisions provider is kept or removed), so
-it judges from the next turn, no gateway start. `--remove local` drops
-both. A runtime without the endpoint stays chat-only.
+letters). A connected local runtime that answers there judges every decision
+while it is up, ahead of any key, under its own id
+(`gateway/decision_local.go`). It is asked beside the turn whether it does, so
+a runtime started later is found within 30 s, and one without the endpoint
+stays chat-only. A `local-decisions` entry kept by an earlier version still
+works and is not asked twice.
 
 **A decision model on a keyed endpoint.** An endpoint in front of memdoorllm
 hosts (a GPU pool) serves the same `POST /v1/systemone` on the chat key.
@@ -643,7 +640,7 @@ A connect asks for it and keeps it as `<id>-decisions` with that key:
 
 | Provider connected | Asked for `/v1/systemone` | Kept as |
 |---|---|---|
-| A local runtime, no key | yes | `<id>-decisions`, keyless |
+| A local runtime, no key | yes | nothing more: it judges while it is up |
 | One you added by key, chat shape | yes, on the same key | `<id>-decisions`, same key |
 | A built-in (`openai`, `groq`, ...) | no: it says where it serves one, or documents none | its own route |
 | One you added on the `responses` shape | no | nothing |

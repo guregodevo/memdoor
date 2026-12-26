@@ -241,13 +241,12 @@ printf 'FROM qwen3:8b\nPARAMETER num_ctx 32768\n' > Modelfile
 ollama create qwen3:8b-32k -f Modelfile
 ```
 
-A runtime that also judges is connected as both.
 [memdoorllm](https://github.com/guregodevo/memdoorllm) answers the decision model's
-questions on the same loaded model; `connect local` keeps that as
-`local-decisions`, and the [decision
+questions on the same loaded model: while it is up, the [decision
 model](/docs/no-babysitting#who-decides-the-decision-model) runs on this
-machine with no key. Without that endpoint (Ollama, llama.cpp) decisions stay
-off, as on a vendor key.
+machine with no key. Without that endpoint (Ollama, llama.cpp), or when
+it is down, a connected provider that serves one judges, and with none
+decisions stay off.
 
 ### The box's model answers the laptop
 
