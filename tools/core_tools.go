@@ -115,7 +115,6 @@ func WriteFileWithContext(input json.RawMessage, ctx interface{}) (string, error
 	if params.Content == "" {
 		return "", fmt.Errorf("content is required")
 	}
-	defer LockFiles(params.Path)()
 
 	// Extract sandbox context
 	sandboxCtx, ok := ctx.(sandbox.SandboxContext)
@@ -136,6 +135,12 @@ func WriteFileWithContext(input json.RawMessage, ctx interface{}) (string, error
 			sandboxCtx.AgentScope,
 			sandboxCtx.GetAllowedPathsDescription())
 	}
+	// The lock is taken on the RESOLVED path — the one actually written, and the
+	// one every other writer passes to LockFiles. Locking params.Path (the
+	// virtual path) keyed a different mutex per virtual spelling, so a sandbox
+	// write and an edit_file on the same real file interleaved and one of the
+	// two edits vanished (file_lock.go).
+	defer LockFiles(realPath)()
 
 	// Create parent directories if needed
 	dir := filepath.Dir(realPath)
@@ -870,6 +875,12 @@ type SearchReplaceInput struct {
 	FilePattern string `json:"file_pattern,omitempty" jsonschema_description:"File pattern to filter (e.g., '*.go', '*.ts')"`
 	Path        string `json:"path,omitempty" jsonschema_description:"Directory to search in (default: current directory)"`
 	DryRun      bool   `json:"dry_run,omitempty" jsonschema_description:"Preview changes without applying them (default: false)"`
+	// Cwd is harness-injected (coder-workdir confinement), not model-facing —
+	// the same internal field apply_patch takes (json:"-", so it is not in the
+	// schema the model sees). It is where a relative path resolves from; the
+	// lock key needs it because the process cwd is the gateway's, not the
+	// workdir.
+	Cwd string `json:"-"`
 }
 
 var SearchReplaceInputSchema = GenerateSchema[SearchReplaceInput]()
@@ -896,6 +907,12 @@ func SearchReplace(input json.RawMessage) (string, error) {
 	if err := json.Unmarshal(input, &params); err != nil {
 		return "", fmt.Errorf("failed to parse input: %w", err)
 	}
+	// Cwd is json:"-", so it is kept out of the model-facing schema AND out of
+	// the params above; read it the way apply_patch does, with a second struct.
+	var conf struct {
+		Cwd string `json:"cwd"`
+	}
+	_ = json.Unmarshal(input, &conf)
 
 	// Validate
 	if params.Search == "" {
@@ -905,6 +922,17 @@ func SearchReplace(input json.RawMessage) (string, error) {
 	searchPath := params.Path
 	if searchPath == "" {
 		searchPath = "."
+	}
+	// Resolve the walk root against the WORKDIR, not the process cwd. LockFiles
+	// keys on filepath.Abs of the path it is given, and apply_patch locks
+	// filepath.Join(cwd, name) — so a relative root ("." by default) keyed from
+	// the gateway's cwd instead of the coder workdir gave search_replace and
+	// apply_patch two different mutexes for one file, and they interleaved.
+	if !filepath.IsAbs(searchPath) && conf.Cwd != "" {
+		searchPath = filepath.Join(conf.Cwd, searchPath)
+	}
+	if abs, aerr := filepath.Abs(searchPath); aerr == nil {
+		searchPath = abs
 	}
 
 	var changes []map[string]any

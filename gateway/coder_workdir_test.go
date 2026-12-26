@@ -48,4 +48,13 @@ func TestConfineToCoderWorkdir(t *testing.T) {
 	if c := field(bashOut, "cwd"); c != coderWorkdir() {
 		t.Fatalf("bash must receive the workdir as cwd, got %q want %q", c, coderWorkdir())
 	}
+
+	// search_replace gets the workdir as cwd too: its path is optional ("." by
+	// default) and its file lock keys on the resolved path. Without the workdir a
+	// "." root resolved against the GATEWAY's cwd, so a search_replace and an
+	// apply_patch on the same file held different mutexes and interleaved.
+	srOut := confineToCoderWorkdir("search_replace", json.RawMessage(`{"search":"a","replace":"b"}`), wd)
+	if c := field(srOut, "cwd"); c != wd {
+		t.Fatalf("search_replace must receive the workdir as cwd, got %q want %q", c, wd)
+	}
 }

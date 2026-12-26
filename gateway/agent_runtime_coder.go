@@ -310,6 +310,13 @@ func confineToCoderWorkdir(toolName string, input json.RawMessage, wd string) js
 		// sandbox without rewriting the patch body.
 		in["cwd"] = wd
 		changed = true
+	case "search_replace":
+		// Same reason: its path is optional ("." by default) and its lock key is
+		// derived from the resolved path. Resolving against the workdir matches
+		// apply_patch's key for the same file — without it a relative root keyed
+		// from the gateway's cwd and the two writers interleaved.
+		in["cwd"] = wd
+		changed = true
 	case "locate":
 		// locate walks the repo to rank candidate files; point it at the coder's
 		// workdir (the repo being edited), NOT the gateway's own CWD — otherwise it
