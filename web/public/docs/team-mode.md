@@ -63,7 +63,7 @@ separate setting, cycled with ctrl+t; the team thinks at the effort chosen
 there, and on auto each step's is picked as a turn's is. Without leaving auto: `/w team-solve <task>`. From the
 shell, the same run: `memdoor workflow run team-solve --model <id> "<task>"`.
 
-![Team mode: Shift+Tab, a task, the team's steps, the verdict](/team-mode-2026-11-06.cast)
+![Team mode: Shift+Tab, a task, the team's steps, the verdict](/team-mode-2026-12-26.cast)
 
 The steps, the benchmark runs and their data: [examples/workflows/team-solve](https://github.com/guregodevo/memdoor/tree/main/examples/workflows/team-solve) on GitHub.
 

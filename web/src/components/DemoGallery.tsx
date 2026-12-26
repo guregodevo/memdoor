@@ -57,6 +57,14 @@ const DEMOS = [
     note: 'the panel: runs, and a run\'s graph with every task\'s time',
   },
   {
+    // Recorded 2026-12-26 on a two-file Go project, the window on glm-5.3-flash, Jev judging.
+    title: 'The suggested next message',
+    ask: 'Why does TestTotal fail? Explain only, change nothing. Then Tab and Enter.',
+    cast: '/suggest-next.cast',
+    poster: 'npt:0:12',
+    note: 'the turn ends → "Fix it." in grey → Tab, Enter → fixed, tests pass',
+  },
+  {
     title: 'Judged reads',
     ask: 'Where does a turn give up when the same tool keeps failing?',
     cast: '/demo.cast',

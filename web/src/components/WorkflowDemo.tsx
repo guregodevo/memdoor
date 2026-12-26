@@ -24,21 +24,23 @@ import 'asciinema-player/dist/bundle/asciinema-player.css';
 const TAKES = [
   {
     // Team mode plays first: the main feature (the maintainer, 2026-11-05).
-    // Recorded 2026-11-06 on a clean checkout of this repository, the
-    // window on deepseek-v4.1-flash: Shift+Tab to team, the task typed, PgUp
-    // once the run is on (the 18-step graph is taller than the 30-row window,
-    // which follows its bottom; scrolled up it shows the steps that run, their
-    // tokens and cost and one line per call, #118 #119), End at the finish,
-    // the run's ■ line, the verdict and the diff. Tightened to 43 s
-    // (tighten-cast.py 40 19). The file carries its date: the server sends a
-    // cast with a day's cache, and a retake under the old name played the
-    // old take from the browser's cache (2026-11-06, "i'm not seeing tokens").
+    // Recorded 2026-12-26 on a clean checkout of this repository before #517
+    // (which fixes the bug the task names), the window on
+    // deepseek-v4.1-flash: Shift+Tab to team, the task typed, PgUp once the
+    // run is on (it is taller than the 30-row window, which follows its
+    // bottom; scrolled up it shows the steps that run, their tokens and cost
+    // and one line per call, #118 #119), End at the finish, PgUp to the run's
+    // ■ line, the verdict and the diff. 80 s with the finished run on screen
+    // are cut, then tightened to 43 s (tighten-cast.py 40 19). The file
+    // carries its date: the server sends a cast with a day's cache, and a
+    // retake under the old name played the old take from the browser's cache
+    // (2026-11-06, "i'm not seeing tokens").
     key: 'team',
     label: 'Team mode',
     ask: 'Shift+Tab to team, then: scripts/scan.sh must pass outside a git checkout too.',
-    cast: '/team-mode-2026-11-06.cast',
+    cast: '/team-mode-2026-12-26.cast',
     poster: 'npt:0:42',
-    what: 'the single call first → checked → reviewed → kept, never worse than one turn',
+    what: 'three attempts and a reproduction → checked → reviewed → kept, never worse than one turn',
   },
   {
     key: 'workflows',

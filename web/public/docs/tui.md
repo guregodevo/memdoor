@@ -84,6 +84,8 @@ hides it. A cheap model writes it from the turn. The decision model scores it,
 and under 0.7 it is not shown. The workspace setting `decision_suggestion` set
 to `off` turns this off.
 
+![A failing test explained, the suggested "Fix it." taken with Tab and sent with Enter, the test passing](/suggest-next.cast)
+
 ## What it touched
 
 `ctrl+f` (or `/files`): the project's files, the ones this conversation
