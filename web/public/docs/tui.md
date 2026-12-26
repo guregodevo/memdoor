@@ -76,6 +76,14 @@ One frame per tool call:
 The agent works in the launch directory: file tools inside it, commands
 starting there. Not a sandbox: a shell command can reach other folders.
 
+## The suggested next message
+
+With a decision model connected, the empty input shows a likely next message
+in grey after a turn. `Tab` puts it in the input, `Enter` sends it. Typing
+hides it. A cheap model writes it from the turn. The decision model scores it,
+and under 0.7 it is not shown. The workspace setting `decision_suggestion` set
+to `off` turns this off.
+
 ## What it touched
 
 `ctrl+f` (or `/files`): the project's files, the ones this conversation

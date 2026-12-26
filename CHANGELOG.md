@@ -5,6 +5,7 @@
 ### Changed
 
 - With a decision model connected, a correction that holds for the project ("no, we keep one function per file here") is now saved to its `AGENTS.md` and shown in the window; set `decision_keep_rules` to `off` to turn this off.
+- With a decision model connected, the empty input suggests your next message after a turn, written from that turn; `Tab` puts it in the input. It costs one short model call a turn; set `decision_suggestion` to `off` to turn this off.
 - Every decision goes to the first connected provider that serves Jev, ahead of the chat provider's own decision model.
 - A connected local runtime that serves a decision model judges every decision while it is up; when it is down, the next connected provider does.
 

@@ -206,6 +206,7 @@ type PostMessageRequest struct {
 	PermissionMode      string // Claude-style interaction mode for the turn: "default"|"acceptEdits"|"plan" (empty = default)
 	Workdir             string // Client's launch directory — the coder's confinement roots here (Claude-CLI semantics); empty = server default
 	AskedByPeer         bool   // Another gateway asked for this turn through a peer mention: the reply's mentions are its to resolve, none fire here
+	SuggestNext         bool   // The client shows a suggestion for the person's next message when the turn ends
 }
 
 // resolveMentions parses @mentions from text and resolves them to ActorIDs
@@ -417,6 +418,9 @@ func (s *Service) PostMessage(ctx context.Context, req PostMessageRequest) (*Mes
 		}
 		if req.AskedByPeer {
 			asyncCtx = context.WithValue(asyncCtx, sharedctx.AskedByPeerKey, true)
+		}
+		if req.SuggestNext {
+			asyncCtx = context.WithValue(asyncCtx, sharedctx.SuggestNextKey, true)
 		}
 
 		go s.HandleAgentMentions(asyncCtx, msg)

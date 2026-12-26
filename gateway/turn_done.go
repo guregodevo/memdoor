@@ -623,6 +623,13 @@ func doneNudge(r turnReceipts) string {
 	return "Not done yet: " + why + ". Finish the request now — make the change, run the build or test that proves it — and end on what the check returned. Do not report done without it."
 }
 
+// turnState is a finished turn as the decision model reads it.
+func turnState(request, reply string, r turnReceipts) string {
+	return "Request: " + clipHead(request, turnVerdictMaxRequest) +
+		"\n\nReceipts of this turn:\n" + r.evidence() +
+		"\nAgent's final message:\n" + clipTail(reply, turnVerdictMaxReply)
+}
+
 // unfinished asks the decision model whether the receipts show the request
 // left undone. P and whether it clears the threshold; false when off,
 // unavailable, or under it.
@@ -639,19 +646,13 @@ func (v *turnVerdict) unfinished(ctx context.Context, agent, request, reply stri
 	if strings.EqualFold(strings.TrimSpace(v.read(settingTurnDone)), "off") {
 		return 0, false
 	}
-	threshold := turnDoneDefaultThreshold
-	if t, err := strconv.ParseFloat(strings.TrimSpace(v.read(settingTurnDoneThreshold)), 64); err == nil && t > 0 && t <= 1 {
-		threshold = t
-	}
+	threshold := probabilitySetting(v.read, settingTurnDoneThreshold, turnDoneDefaultThreshold)
 	q, err := decision.Boolean(turnDoneQuestion, "", "")
 	if err != nil {
 		return 0, false
 	}
-	state := "Request: " + clipHead(request, turnVerdictMaxRequest) +
-		"\n\nReceipts of this turn:\n" + r.evidence() +
-		"\nAgent's final message:\n" + clipTail(reply, turnVerdictMaxReply)
 	start := time.Now()
-	res := v.svc.Evaluate(ctx, decision.Request{State: state, Questions: map[string]decision.Question{"unfinished": q}},
+	res := v.svc.Evaluate(ctx, decision.Request{State: turnState(request, reply, r), Questions: map[string]decision.Question{"unfinished": q}},
 		decision.Options{AgentID: agent, Purpose: "turn-done", Timeout: turnDoneTimeout})
 	log := logs.New("Decisions")
 	if !res.OK() {

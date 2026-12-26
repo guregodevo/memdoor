@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"strings"
 	"time"
 
@@ -82,10 +81,7 @@ func (d *workflowDecider) DefaultThreshold() float64 {
 	if d == nil || d.read == nil {
 		return taskDecisionDefaultThreshold
 	}
-	if t, err := strconv.ParseFloat(strings.TrimSpace(d.read(settingTaskDecisionThreshold)), 64); err == nil && t > 0 && t <= 1 {
-		return t
-	}
-	return taskDecisionDefaultThreshold
+	return probabilitySetting(d.read, settingTaskDecisionThreshold, taskDecisionDefaultThreshold)
 }
 
 // clipMiddle keeps the head and the tail of s within n bytes, marking the cut.

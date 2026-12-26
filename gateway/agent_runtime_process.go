@@ -162,6 +162,7 @@ func announcesUnmadeAction(text string) bool {
 // One wrapper beats an emit at each of the driver's error returns, which is a
 // rule that only holds until someone adds the next return.
 func (ar *AgentRuntime) ProcessMessage(ctx context.Context, userMessage string, session *Session, runID string, extraSystemPrompt string) (*AgentResponse, error) {
+	ar.nextMessage.drop(session.ID)
 	// A spawned run is invisible to the screen that asked for it — different
 	// session, different run, and events are broadcast per session. This
 	// mirrors "your subagent is working" onto that screen for the whole turn
@@ -1225,6 +1226,8 @@ func (ar *AgentRuntime) processMessage(ctx context.Context, userMessage string, 
 
 	// Clean up run tracking (but keep flow for potential visualization)
 	ar.events.ClearRun(runID)
+
+	ar.suggestNext(ctx, session.ID, agentName, trimmedMessage, response)
 
 	// LEARNING: Post-execution reflection for learning agents
 	if isLearning, ok := ctx.Value(sharedctx.BuddyLearningKey).(bool); ok && isLearning && agentName != "" {

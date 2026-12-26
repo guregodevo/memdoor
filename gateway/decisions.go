@@ -261,6 +261,7 @@ func (s *Server) installDecisions(db *sql.DB, messageService *message.Service) {
 	s.agent.SetToolRouter(&toolRouter{svc: svc, read: read})
 	s.agent.SetTurnVerdict(&turnVerdict{svc: svc, read: read})
 	s.agent.SetRuleKeeper(&ruleKeeper{svc: svc, read: read, reword: s.agent.rewordRule, book: tools.ProjectRules()})
+	s.agent.SetNextMessage(&nextMessage{svc: svc, read: read, write: s.agent.writeNextMessage})
 	s.taskDecider = newTaskDecider(svc, read)
 	s.agent.SetEffortJudge(&effortJudge{svc: svc})
 	// The result review's neighbours, each behind the methods it needs; a nil
@@ -291,6 +292,21 @@ func (s *Server) installDecisions(db *sql.DB, messageService *message.Service) {
 	// message, so an admin can switch it on or off without a restart.
 	messageService.SetMessageGate(&decisionMessageGate{svc: svc, read: read, ownChannel: s.isOwnChannel})
 	dlog().Info("Message gate attached", slog.Bool("enabled", isOn(read(settingDecisionGate))))
+}
+
+// canJudge is false when the service already knows it has no decision model
+// for agent.
+func canJudge(svc decision.Service, agent string) bool {
+	a, ok := svc.(decision.Availability)
+	return !ok || a.Available(agent)
+}
+
+// probabilitySetting is a threshold setting in (0, 1], else its default.
+func probabilitySetting(read func(key string) string, key string, def float64) float64 {
+	if p, err := strconv.ParseFloat(strings.TrimSpace(read(key)), 64); err == nil && p > 0 && p <= 1 {
+		return p
+	}
+	return def
 }
 
 func isOn(v string) bool {

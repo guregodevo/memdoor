@@ -95,4 +95,8 @@ const (
 	// gateway wrote. A workflow step, a scheduled check, a wake, an agent's
 	// mention and a peer's ask do not carry it.
 	FromPersonKey ContextKey = "from_person"
+
+	// SuggestNextKey (bool) marks a turn asked for by a client that shows a
+	// suggestion for the person's next message: a window, not a script.
+	SuggestNextKey ContextKey = "suggest_next"
 )
