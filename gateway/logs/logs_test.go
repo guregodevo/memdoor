@@ -528,3 +528,32 @@ func BenchmarkQueryEvents(b *testing.B) {
 		}
 	}
 }
+
+// A goroutine still unwinding after the gateway closed its logger must not
+// take the process down with a panic: New panics once the global logger is
+// gone, and a turn emitting a context update or a workflow finishing its run
+// did exactly that during shutdown (gateway.log: "panic: global logger not
+// initialized", twice: workflow_runs.go triggerWorkflow and
+// agent_runtime_session.go emitContextUpdate). After CloseGlobalLogger, New
+// hands out a detached logger that writes to stderr instead of panicking;
+// before any logger existed at all it still panics, because that is a real
+// startup ordering bug.
+func TestNewAfterCloseDoesNotPanic(t *testing.T) {
+	// The fail-fast panic is about a logger that never existed; other tests
+	// in this package leave the global one closed, so start from a live one
+	// and close it here, the way the gateway's shutdown does.
+	if err := InitGlobalLogger(t.TempDir(), false); err != nil {
+		t.Fatalf("InitGlobalLogger: %v", err)
+	}
+	if err := CloseGlobalLogger(); err != nil {
+		t.Fatalf("CloseGlobalLogger: %v", err)
+	}
+
+	// The panic the gateway logged.
+	late := New("Agent")
+	if late == nil {
+		t.Fatal("New returned nil after the logger was closed")
+	}
+	late.WithSession("workspace:w:channel:c").WithRun("run-1").Info("a turn still unwinding during shutdown")
+	late.WithError(context.Canceled).Warn("and an error line")
+}

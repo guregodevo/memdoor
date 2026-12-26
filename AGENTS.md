@@ -163,6 +163,7 @@ grep -r "duplicate_code" .    # Search before coding
 - `.agents/skills/test-tui.md` - Drive the real TUI from tmux: which gateway, which keys, what to assert
 - `.agents/skills/test-windows.md` - Test a change on Windows from a Mac: a temporary branch, main and the fix on GitHub's `windows-latest`
 - `.agents/skills/doc-writing.md` - How docs, READMEs, landing copy and llms.txt are written: an engineer's documentation, no AI slop (always-on for any doc change)
+- `.agents/skills/graceful-shutdown.md` - The gateway's stop order (the phases, which wait may not be unbounded, the logger before the database) and how a shutdown bug shows up in gateway.log
 
 ---
 
