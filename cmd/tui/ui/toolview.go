@@ -328,6 +328,13 @@ type writeView struct{ tool string }
 func (writeView) Colour() string { return colWrite }
 
 func (v writeView) Label(input string, width int) string {
+	return v.ResultLabel(input, "", width)
+}
+
+// ResultLabel names the first changed line of each file, "a.go:10, b.go:200",
+// from the numbers the diff rows get. The patch's own "@@ -44,6 +44,7 @@" is
+// not read: a model writes that range before the edit and often invents it.
+func (v writeView) ResultLabel(input, output string, width int) string {
 	name := displayName(v.tool)
 	for _, k := range []string{"file_path", "path"} {
 		if s := stringField(input, k); s != "" {
@@ -337,13 +344,23 @@ func (v writeView) Label(input string, width int) string {
 	// apply_patch carries its paths inside the patch body — every one of
 	// them: a two-file patch labelled with its first file read as an edit to
 	// that file alone, next to an error about the other (2026-09-28).
-	if paths := patchTargets(unwrapPatch(input)); len(paths) > 0 {
-		if len(paths) > 3 {
-			paths = append(paths[:3], fmt.Sprintf("+%d more", len(paths)-3))
-		}
-		return fmt.Sprintf("%s(%s)", name, strings.Join(paths, ", "))
+	patch := unwrapPatch(input)
+	paths := patchTargets(patch)
+	if len(paths) == 0 {
+		return genericLabel(name, input, width)
 	}
-	return genericLabel(name, input, width)
+	if output != "" {
+		_, first := numberPatch(strings.Split(patch, "\n"), output)
+		for i, p := range paths {
+			if n := first[p]; n > 0 {
+				paths[i] = fmt.Sprintf("%s:%d", p, n)
+			}
+		}
+	}
+	if len(paths) > 3 {
+		paths = append(paths[:3], fmt.Sprintf("+%d more", len(paths)-3))
+	}
+	return fmt.Sprintf("%s(%s)", name, strings.Join(paths, ", "))
 }
 
 // Body renders the change as a diff — the whole point of an edit frame is
@@ -353,7 +370,7 @@ func (v writeView) Body(r ToolRender) string {
 		// A failed patch changed nothing. Showing its diff under a plain
 		// "Update foo.go +1 −0" header reads as applied — the reader has to
 		// notice the error line underneath to learn otherwise.
-		return renderDiff(patch, fileEcho(r.Output), r.Expand, r.Err != "")
+		return renderDiff(patch, r.Output, r.Expand, r.Err != "")
 	}
 	return ""
 }
@@ -567,4 +584,18 @@ func patchTarget(patch string) (path, op string) {
 		}
 	}
 	return "", ""
+}
+
+// resultLabeller is a view whose call line can say more once the result is
+// known: where an edit landed.
+type resultLabeller interface {
+	ResultLabel(input, output string, width int) string
+}
+
+// callLabel is a call's line, on screen and in /copy.
+func callLabel(view ToolView, input, output string, width int) string {
+	if rl, ok := view.(resultLabeller); ok && output != "" {
+		return rl.ResultLabel(input, output, width)
+	}
+	return view.Label(input, width)
 }

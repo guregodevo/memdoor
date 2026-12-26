@@ -3,9 +3,13 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+
+	"memdoor/pkg/shell"
 )
 
 // Diff rendering.
@@ -29,95 +33,204 @@ const (
 	diffDelFG = colErr // dusty rose
 )
 
-// fileEcho pulls the post-edit file out of an apply_patch result — the tool
-// appends "<path> is now:\n<content>" so the model patches current text. It is
-// also what lets the diff carry REAL line numbers instead of invented ones.
-func fileEcho(output string) string {
-	i := strings.Index(output, " is now:\n")
-	if i < 0 {
-		return ""
-	}
-	return output[i+len(" is now:\n"):]
-}
+// echoedRow is one numbered line of an apply_patch result: "44:<text>".
+var echoedRow = regexp.MustCompile(`^(\d+):(.*)$`)
 
-// numberRows walks the patch against the file it produced and assigns each
-// displayed row its line number in that file. A removed line has no line in the
-// new file, so it takes the number of the position it occupied. Any row that
-// cannot be located gets no number rather than a wrong one.
-func numberRows(body []string, newContent string) []int {
-	nums := make([]int, len(body))
-	if newContent == "" {
-		return nums
-	}
-	newLines := strings.Split(strings.TrimRight(newContent, "\n"), "\n")
-	at := 0 // how far into the new file we have matched
-	same := func(a, b string) bool {
-		return strings.TrimRight(a, " \t") == strings.TrimRight(b, " \t")
-	}
-	// The file usually continues where we left off, so check that position
-	// FIRST and only search ahead when it doesn't match. Searching first breaks
-	// on blank lines — every empty line matches every other one, so the pointer
-	// leaps down the file and the rows after it lose their numbers.
-	find := func(text string) int {
-		if at < len(newLines) && same(newLines[at], text) {
-			return at
-		}
-		for j := at + 1; j < len(newLines) && j < at+40; j++ {
-			if same(newLines[j], text) {
-				return j
-			}
-		}
-		return -1
-	}
+// echoedFile heads one file's part of the result. The whole-file form is what
+// results stored before 2026-09-30 carry.
+var echoedFile = regexp.MustCompile(`^(.+) (?:now \(\d+ lines\), around the change|is now):$`)
 
-	// First pass: rows that still exist in the file can be located directly.
-	for i, line := range body {
-		switch {
-		case strings.HasPrefix(line, "-"), strings.HasPrefix(line, "@@"):
-			// resolved in the second pass / no line of its own
-		case strings.HasPrefix(line, "+"):
-			if j := find(strings.TrimPrefix(line, "+")); j >= 0 {
-				nums[i] = j + 1
-				at = j + 1
-			}
-		default:
-			if j := find(strings.TrimPrefix(line, " ")); j >= 0 {
-				nums[i] = j + 1
-				at = j + 1
-			}
-		}
-	}
-
-	// Second pass: a removed line has no line in the new file, so it takes the
-	// number of the line that replaced it — the next resolved row — which is
-	// where a reader looking at the file would find the change. Only when
-	// nothing follows does it fall back to the row before it.
-	for i, line := range body {
-		if !strings.HasPrefix(line, "-") {
+// echoedLines is each file's lines as an apply_patch result shows them, by path
+// and line number: the changed lines ±3, or the whole file in an older result.
+func echoedLines(output string) map[string]map[int]string {
+	files := map[string]map[int]string{}
+	var cur map[int]string
+	whole := false
+	for _, line := range strings.Split(strings.TrimRight(output, "\n"), "\n") {
+		if whole {
+			cur[len(cur)+1] = line
 			continue
 		}
-		for j := i + 1; j < len(body); j++ {
-			if nums[j] > 0 {
-				nums[i] = nums[j]
-				break
+		if m := echoedFile.FindStringSubmatch(line); m != nil {
+			key := echoKey(m[1])
+			if files[key] == nil {
+				files[key] = map[int]string{}
+			}
+			cur = files[key]
+			whole = strings.HasSuffix(line, " is now:")
+			continue
+		}
+		if m := echoedRow.FindStringSubmatch(line); m != nil && cur != nil {
+			if n, err := strconv.Atoi(m[1]); err == nil {
+				cur[n] = m[2]
 			}
 		}
-		if nums[i] == 0 {
-			for j := i - 1; j >= 0; j-- {
-				if nums[j] > 0 {
-					nums[i] = nums[j] + 1
-					break
+	}
+	return files
+}
+
+// echoKey is a patch's path as the tool answers with it: without the quotes and
+// stars a model puts round it, a Git Bash drive path in its Windows form.
+func echoKey(path string) string {
+	return shell.NativePath(strings.Trim(path, "`'\"* \t"))
+}
+
+// numberPatch gives each line of a patch its line number in the file the patch
+// produced, 0 where the result does not place it. first is the first changed
+// line of each updated file, so the call line and the rows cannot disagree.
+func numberPatch(lines []string, output string) (nums []int, first map[string]int) {
+	nums, first = make([]int, len(lines)), map[string]int{}
+	files := echoedLines(output)
+	path, op := "", ""
+	for i := 0; i < len(lines); {
+		if p, o := patchTarget(lines[i]); p != "" {
+			path, op = p, o
+		}
+		if isPatchControl(lines[i]) || strings.HasPrefix(lines[i], "@@") {
+			i++
+			continue
+		}
+		end := i
+		for end < len(lines) && !isPatchControl(lines[end]) && (op == "Add" || !strings.HasPrefix(lines[end], "@@")) {
+			end++
+		}
+		if op == "Add" {
+			// An added file is numbered by construction.
+			for k := i; k < end; k++ {
+				nums[k] = k - i + 1
+			}
+		} else {
+			header := ""
+			if i > 0 && strings.HasPrefix(lines[i-1], "@@") {
+				header = strings.TrimSpace(strings.TrimPrefix(lines[i-1], "@@"))
+			}
+			// The patch's last newline and a gap before the next file are not rows.
+			last := end
+			for last > i && lines[last-1] == "" {
+				last--
+			}
+			numberHunk(lines[i:last], header, files[echoKey(path)], nums[i:last])
+			for k := i; k < end; k++ {
+				changed := strings.HasPrefix(lines[k], "+") || strings.HasPrefix(lines[k], "-")
+				if changed && nums[k] > 0 && (first[path] == 0 || nums[k] < first[path]) {
+					first[path] = nums[k]
 				}
 			}
 		}
+		i = end
 	}
-	return nums
+	return nums, first
 }
 
-// renderDiff draws an apply_patch body with line numbers from the file the
-// patch produced. Capped unless the frame is expanded (ctrl+o), and the cap is
+func isPatchControl(line string) bool {
+	return strings.HasPrefix(strings.TrimSpace(line), "*** ")
+}
+
+// numberHunk places a hunk as a whole. Its context and "+" rows are consecutive
+// in the new file, so one start line numbers them all: the start where the most
+// rows agree with the echo. Matching row by row cannot tell one blank line or
+// "return nil" from the next. Two starts that agree equally leave the hunk
+// blank, unless its "@@" header names a line above one of them.
+//
+// A removed row has no line in the new file: it takes the number of the row
+// that follows it.
+func numberHunk(hunk []string, header string, echo map[int]string, nums []int) {
+	at := map[string][]int{}
+	for n, text := range echo {
+		text = strings.TrimRight(text, " \t")
+		at[text] = append(at[text], n)
+	}
+	var rows []string // the hunk as the new file has it
+	for _, line := range hunk {
+		if strings.HasPrefix(line, "-") {
+			continue
+		}
+		if line != "" && (line[0] == '+' || line[0] == ' ') {
+			line = line[1:]
+		}
+		rows = append(rows, strings.TrimRight(line, " \t"))
+	}
+
+	agree := map[int]int{} // start line -> rows the echo confirms
+	for k, text := range rows {
+		for _, n := range at[text] {
+			if n-k > 0 {
+				agree[n-k]++
+			}
+		}
+	}
+	// holds: the echo has row k there; known: it shows that line at all.
+	holds := func(start, k int) (holds, known bool) {
+		if k < 0 || k >= len(rows) {
+			return false, false
+		}
+		text, known := echo[start+k]
+		return known && strings.TrimRight(text, " \t") == rows[k], known
+	}
+	best, starts := 0, []int(nil)
+	for start, yes := range agree {
+		score := 2 * yes // agreeing rows, less the ones the echo contradicts
+		for k := range rows {
+			if _, known := holds(start, k); known {
+				score--
+			}
+		}
+		switch {
+		case starts == nil || score > best:
+			best, starts = score, []int{start}
+		case score == best:
+			starts = append(starts, start)
+		}
+	}
+	if len(starts) == 0 {
+		return
+	}
+	start := starts[0]
+	if len(starts) > 1 {
+		above := at[header]
+		if header == "" || len(above) != 1 {
+			return
+		}
+		start = 0
+		for _, s := range starts {
+			if s > above[0] && (start == 0 || s < start) {
+				start = s
+			}
+		}
+		if start == 0 {
+			return
+		}
+	}
+
+	// A row the echo does not show is numbered by position only when nothing
+	// in the hunk contradicts the start.
+	clean := true
+	for k := range rows {
+		if ok, known := holds(start, k); known && !ok {
+			clean = false
+		}
+	}
+	k := 0
+	for i, line := range hunk {
+		here, _ := holds(start, k)
+		if strings.HasPrefix(line, "-") {
+			before, _ := holds(start, k-1)
+			if clean || here || before {
+				nums[i] = start + k
+			}
+			continue
+		}
+		if clean || here {
+			nums[i] = start + k
+		}
+		k++
+	}
+}
+
+// renderDiff draws an apply_patch body with the line numbers the tool's result
+// gives. Capped unless the frame is expanded (ctrl+o), and the cap is
 // announced rather than silent.
-func renderDiff(patch, newContent string, expand, failed bool) string {
+func renderDiff(patch, output string, expand, failed bool) string {
 	lines := strings.Split(strings.TrimRight(patch, "\n"), "\n")
 
 	added, removed := 0, 0
@@ -166,24 +279,20 @@ func renderDiff(patch, newContent string, expand, failed bool) string {
 	// The body is everything but the `*** …` control lines, which the header
 	// already said.
 	var body []string
-	for _, line := range lines {
-		if !strings.HasPrefix(strings.TrimSpace(line), "*** ") {
-			body = append(body, line)
+	var nums []int
+	all, _ := numberPatch(lines, output)
+	for i, line := range lines {
+		if !isPatchControl(line) {
+			body, nums = append(body, line), append(nums, all[i])
 		}
 	}
 	// A leading or trailing empty row is a gutter bar with nothing beside it.
 	for len(body) > 0 && strings.TrimSpace(body[0]) == "" {
-		body = body[1:]
+		body, nums = body[1:], nums[1:]
 	}
 	for len(body) > 0 && strings.TrimSpace(body[len(body)-1]) == "" {
-		body = body[:len(body)-1]
+		body, nums = body[:len(body)-1], nums[:len(nums)-1]
 	}
-	// An added file is numbered by construction; an update is numbered against
-	// the file the patch produced.
-	if newContent == "" && op == "Add" {
-		newContent = strings.Join(strippedAdds(body), "\n")
-	}
-	nums := numberRows(body, newContent)
 
 	max := 14
 	if expand {
@@ -214,16 +323,6 @@ func renderDiff(patch, newContent string, expand, failed bool) string {
 		b.WriteString("\n  " + dim.Render(fmt.Sprintf("… +%d lines (ctrl+o)", len(body)-shown)))
 	}
 	return b.String()
-}
-
-// strippedAdds is the content an "Add File" patch creates — every line is new,
-// so the file it produces is the patch body with the + markers removed.
-func strippedAdds(body []string) []string {
-	out := make([]string, 0, len(body))
-	for _, l := range body {
-		out = append(out, strings.TrimPrefix(l, "+"))
-	}
-	return out
 }
 
 // unwrapPatch digs the patch text out of however the model wrapped it: one or

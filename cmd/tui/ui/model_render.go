@@ -140,7 +140,7 @@ func (m Model) renderMessage(msg Message) string {
 		// the tool does; its arguments stay dim, so a long transcript reads as a
 		// column of colour-coded verbs rather than a wall of grey.
 		view := viewFor(msg.ToolName)
-		toolCall := view.Label(msg.ToolInput, m.width)
+		toolCall := callLabel(view, msg.ToolInput, msg.ToolOutput, m.width)
 		nameStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(view.Colour())).Bold(true)
 		styledCall := toolStyle.Render(toolCall)
 		_, isCommand := view.(commandView)
