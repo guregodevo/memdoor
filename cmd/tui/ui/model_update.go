@@ -1207,6 +1207,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.refreshFollow()
 		return m, nil
 
+	case ruleKeptMsg:
+		m.note(msg.line)
+
 	case backgroundEndedMsg:
 		m.note(backgroundEndedLine(msg.input, msg.how))
 
