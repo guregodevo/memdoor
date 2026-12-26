@@ -402,8 +402,19 @@ func ApplyPatch(input json.RawMessage) (_ string, err error) {
 		}
 	}
 	// Every file the patch touches is this patch's alone until it is
-	// written or refused (file_lock.go).
-	defer LockFiles(targets...)()
+	// written or refused (file_lock.go). A Move's destination is a file the
+	// patch writes, so it is locked like any other target: leaving it out let a
+	// concurrent writer of the destination interleave with the move.
+	locked := append([]string(nil), targets...)
+	for i := range hunks {
+		if m := hunks[i].movePath; m != "" {
+			if params.Cwd != "" && !filepath.IsAbs(m) {
+				m = filepath.Join(params.Cwd, m)
+			}
+			locked = append(locked, m)
+		}
+	}
+	defer LockFiles(locked...)()
 	for i := range hunks {
 		h := &hunks[i]
 		if h.kind != "add" {
