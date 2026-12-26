@@ -495,7 +495,7 @@ func providerSpecOf(req connectRequest, api string) providers.ProviderSpec {
 
 // connectDecisions probes a decision provider with one real yes/no — the
 // only thing it answers — and keeps it. Decisions read it at the next
-// gateway start (decisions.go systemOneFromEnv).
+// gateway start (decisions.go chosenDecisionProvider).
 func connectDecisions(ctx context.Context, req connectRequest, key, source string) connectResult {
 	res := connectResult{ID: req.ID, API: providers.APIDecisions}
 	c, err := systemone.New(systemone.Config{BaseURL: req.Base, APIKey: key, Model: req.Model})

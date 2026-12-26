@@ -35,8 +35,8 @@ func TestDecisionModelSettingIsIgnored(t *testing.T) {
 	testenv.SetHome(t, t.TempDir())
 	t.Setenv(envSystemOneKey, "")
 	t.Setenv(envTypeSafeKey, "")
-	// The person's own OpenRouter key is the coding decision key by default
-	// (autoDecisionModel), so a shell that exports it would register one here.
+	// The person's own OpenRouter key is the coding decision key by
+	// default, so a shell that exports it would register one here.
 	t.Setenv("OPEN_ROUTER_API_KEY", "")
 	t.Setenv("OPENROUTER_API_KEY", "")
 	for _, old := range []string{"off", "systemone", "local"} {

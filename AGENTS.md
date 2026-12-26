@@ -70,7 +70,7 @@ grep -r "duplicate_code" .    # Search before coding
 # No on/off. JEV IS NOT PRO (2026-10-03): a decision key (MEMDOOR_SYSTEMONE_API_KEY),
 # else the person's OPENROUTER_API_KEY (on by default); never the broker.
 # Vendor key: an explicit decision key, else a connected provider that serves a decision model
-# (Provider.Decisions, providers/decisions.go, #480: the engine's own first; decisions.go).
+# (Provider.Decisions, providers/decisions.go, #480: the first that serves Jev, for every decision; decisions.go).
 # Settings, read per call: decision_tool_routing=on   decision_message_gate=on
 # memdoor decide was removed 2026-10-03; `memdoor savings` counts the judged reads (proof decisions run)
 # Agent tools: jgrep jread (coder); jlogs in no palette
@@ -185,7 +185,7 @@ grep -r "duplicate_code" .    # Search before coding
   maintainer: "remove pricing. It's enterprise, call me only"): no price on the
   site, in the CLI or in the docs; Enterprise is by writing to hello@memdoor.ai.
   A seat never supplies a key: every model
-  and decision call is on the user's own (`autoDecisionModel` never picks the
+  and decision call is on the user's own (`newDecisionService` never picks the
   broker; every chat request goes through a provider, `providers/factory.go`).
   Command line only — one binary, no app, no feature flags. The
   operator/administration commands are left out of `--help`

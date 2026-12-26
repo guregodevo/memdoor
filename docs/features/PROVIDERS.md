@@ -629,8 +629,8 @@ decision client speaks (`pkg/decision/systemone`), from the engine's
 `Decide` (one prefill per question, the probability read off the option
 letters). `connect local` on a keyless runtime also tries that endpoint at
 the runtime's origin and keeps it as `<id>-decisions` (API `decisions`,
-keyless); `providers.DecisionProvider()` returns it, and `systemOneFromEnv`
-accepts an empty key on localhost, so the decision model runs on the
+keyless); `providers.DecisionProvider()` returns it, and
+`chosenDecisionProvider` accepts an empty key on localhost, so the decision model runs on the
 machine with no key. The decision service is rebuilt on the spot
 (`gateway/decisions.go`: `wireDecisions` keeps `s.rewireDecisions`, the
 connect handler calls it after a decisions provider is kept or removed), so
@@ -834,15 +834,8 @@ cancelled it. Not yet: one complete sign-in with a real new account.
 ## Which provider answers decisions (2026-12-24)
 
 A connected provider that serves a decision model judges, on the key you
-gave that provider. The order, first match wins:
-
-| # | Source |
-|---|---|
-| 1 | a decision key or a decisions provider (`MEMDOOR_SYSTEMONE_API_KEY`, `memdoor connect typesafe`, a local decisions runtime) |
-| 2 | the OpenRouter key you code with, when OpenRouter is the engine |
-| 3 | the engine's own provider, when it serves a decision model |
-| 4 | the other connected providers that serve one, in the order `memdoor providers` prints them |
-| 5 | an OpenRouter key set next to a vendor key |
+gave that provider. The first that serves Jev judges every decision, then the
+next. The whole order is in [DECIDE.md](DECIDE.md#setup).
 
 A provider whose decision call was refused stands down for 10 minutes and
 the next in the order judges. `memdoor providers` marks the row that judges
