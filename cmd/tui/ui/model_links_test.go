@@ -92,3 +92,46 @@ func TestLinkifyBareFilesInSessionDir(t *testing.T) {
 func fileHref(dir, name string) string {
 	return "file:///" + strings.TrimPrefix(filepath.ToSlash(filepath.Join(dir, name)), "/")
 }
+
+// A finished run's files link to where they are, one link per name, also when
+// the line wraps; the folder's tail is never a path from the root.
+func TestARunsResultFilesAreLinks(t *testing.T) {
+	dir := t.TempDir()
+	runs := filepath.Join(dir, ".memdoor", "runs")
+	if err := os.MkdirAll(runs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"SWEEP-1.md", "a.md"} {
+		if err := os.WriteFile(filepath.Join(runs, f), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dir)
+	cwd, _ := os.Getwd()
+	for _, width := range []int{100, 48} {
+		m := Model{width: width}
+		got := m.formatNote("■ sweep done — results in .memdoor/runs/: SWEEP-1.md · a.md · gone.md")
+		for _, f := range []string{"SWEEP-1.md", "a.md"} {
+			if !strings.Contains(got, "\x1b]8;;"+fileHref(cwd, ".memdoor/runs/"+f)+"\x1b\\") {
+				t.Errorf("width %d: %s is not a link: %q", width, f, got)
+			}
+		}
+		if n := strings.Count(got, "\x1b]8;;file:"); n != 2 {
+			t.Errorf("width %d: %d links, want 2: %q", width, n, got)
+		}
+	}
+	for in, linked := range map[string]bool{
+		"… 9 more lines in .memdoor/runs/a.md": true,
+		".memdoor/runs/a.md:":                  true,
+		"see .memdoor/runs/gone.md":            false,
+		"either and/or/both":                   false,
+	} {
+		got := linkifyLine(in)
+		if strings.Contains(got, "\x1b]8;;") != linked {
+			t.Errorf("%q: link %v, want %v: %q", in, !linked, linked, got)
+		}
+		if linked && !strings.Contains(got, fileHref(cwd, ".memdoor/runs/a.md")) {
+			t.Errorf("%q links elsewhere: %q", in, got)
+		}
+	}
+}

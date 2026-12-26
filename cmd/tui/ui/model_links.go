@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/charmbracelet/lipgloss"
 )
 
 // model_links: every path and URL the TUI shows is clickable.
@@ -17,8 +19,14 @@ import (
 
 // linkTargets finds http(s) URLs and filesystem paths. A path starts with "~/"
 // or "/" and — for "/" — carries at least one more slash, so a slash command
-// ("/model", "/exit") stays plain text.
-var linkTargets = regexp.MustCompile(`(https?://[^\s\x00-\x1f\x7f<>"')\]]+)|((?:~|/)[\w.\-+@%/]+)`)
+// ("/model", "/exit") stays plain text. A relative path (".memdoor/runs/a.md")
+// is matched whole, so its tail is never taken for a path from the root. A
+// colour escape is matched to be stepped over: its "m" is not a folder.
+var linkTargets = regexp.MustCompile(`\x1b\[[0-9;]*m|(https?://[^\s\x00-\x1f\x7f<>"')\]]+)|((?:~|/)[\w.\-+@%/]+)|([\w.][\w.\-+@%]*/[\w.\-+@%/]*)`)
+
+// resultsIn is a finished run's line when its files share a folder
+// (gateway/workflow_runs.go resultsLine): the folder once, then the names.
+var resultsIn = regexp.MustCompile(`results in (.+?)/: (.+)$`)
 
 // bareFiles finds a file name the model wrote without a directory —
 // "REVIEW.md", "notes.txt", "out.json" — when it is not
@@ -64,8 +72,53 @@ func linkifyBareFiles(line string) string {
 	})
 }
 
+// linkifyResults links each file a finished run names after its folder, drawn
+// as a link so it is seen as one. line is the text before wrapping, which has
+// the folder and every name; wrapped is what the window shows.
+func linkifyResults(line, wrapped string) string {
+	sub := resultsIn.FindStringSubmatch(line)
+	if sub == nil {
+		return wrapped
+	}
+	style := lipgloss.NewStyle().Foreground(lipgloss.Color(colRead)).Underline(true)
+	at := strings.Index(wrapped, "results")
+	if at < 0 {
+		return wrapped
+	}
+	out, rest := wrapped[:at], wrapped[at:]
+	for _, name := range strings.Split(sub[2], " · ") {
+		href := sessionFile(filepath.Join(sub[1], name))
+		i := strings.Index(rest, name)
+		if href == "" || i < 0 {
+			continue
+		}
+		out += rest[:i] + hyperlink(href, style.Render(name))
+		rest = rest[i+len(name):]
+	}
+	return out + rest
+}
+
+// sessionFile is the href of a path relative to the session's directory, or ""
+// when nothing is there or the project is on another host.
+func sessionFile(rel string) string {
+	if RemoteDir() {
+		return ""
+	}
+	full, err := filepath.Abs(rel)
+	if err != nil {
+		return ""
+	}
+	if _, err := os.Stat(full); err != nil {
+		return ""
+	}
+	return fileURL(full)
+}
+
 func linkifyPaths(line string) string {
 	return linkTargets.ReplaceAllStringFunc(line, func(match string) string {
+		if strings.HasPrefix(match, "\x1b") {
+			return match
+		}
 		// Trailing punctuation belongs to the sentence, not the target.
 		trimmed := strings.TrimRight(match, ".,;:)]'\"")
 		tail := match[len(trimmed):]
@@ -108,6 +161,9 @@ func linkHref(target string) string {
 			return ""
 		}
 		return fileURL(filepath.Join(home, target[2:]))
+	}
+	if !strings.HasPrefix(target, "/") {
+		return sessionFile(target)
 	}
 	// "/x" alone is a slash command or a bare root segment; a path has depth.
 	if strings.Count(target, "/") < 2 || strings.Trim(target, "/") == "" {

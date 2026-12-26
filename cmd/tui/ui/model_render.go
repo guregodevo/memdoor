@@ -738,7 +738,7 @@ func (m Model) formatMarkdown(text string) string {
 		}
 		// Paths and URLs become clickable AFTER wrapping, so the link escape
 		// is never split across lines (model_links.go).
-		formatted = append(formatted, linkifyLine(wrappedLine))
+		formatted = append(formatted, linkifyLine(linkifyResults(line, wrappedLine)))
 	}
 
 	return strings.Join(formatted, "\n")
