@@ -301,6 +301,24 @@ func (m *Model) note(content string) {
 	}
 }
 
+// cronNote shows a scheduled check's latest answer, one line per check: an
+// answer takes the place of the last one while nothing but other checks' notes
+// came after it. Once a turn has followed, the old answer is what that turn
+// acted on, so it stays and the new one is a new line.
+func (m *Model) cronNote(jobID, text string) {
+	for i := len(m.messages) - 1; i >= 0 && m.messages[i].CronJob != ""; i-- {
+		if m.messages[i].CronJob == jobID {
+			m.messages[i].Content, m.messages[i].Timestamp = text, time.Now()
+			if m.viewport.Height > 0 {
+				m.refreshFollow()
+			}
+			return
+		}
+	}
+	m.note(text)
+	m.messages[len(m.messages)-1].CronJob = jobID
+}
+
 // modelSearchArg reports whether /model's argument is a name to search for:
 // not empty, not auto, not a rung number, not a model id (vendor/name) and
 // not provider:model, which the route takes as they are.

@@ -821,9 +821,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case cronAnswerMsg:
 		// A scheduled check reporting back. It is not a turn of this window —
 		// no spinner, no "esc to interrupt" — just what it found, in the flow.
-		m.note(msg.text)
-		m.viewport.SetContent(m.renderMessages())
-		m.gotoBottom()
+		m.cronNote(msg.jobID, msg.text)
 		return m, nil
 
 	case settingRefusedMsg:
