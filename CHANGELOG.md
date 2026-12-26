@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- With a decision model connected, a correction that holds for the project ("no, we keep one function per file here") is now saved to its `AGENTS.md` and shown in the window; set `decision_keep_rules` to `off` to turn this off.
+
 ## v1.512.0-wiki — 2026-10-06
 
 ### Added
