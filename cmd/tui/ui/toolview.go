@@ -417,7 +417,9 @@ func (v writeView) Body(r ToolRender) string {
 		// A failed patch changed nothing. Showing its diff under a plain
 		// "Update foo.go +1 −0" header reads as applied — the reader has to
 		// notice the error line underneath to learn otherwise.
-		return renderDiff(patch, fileEcho(r.Output), r.Expand, r.Err != "")
+		// The whole output goes in: the tool's numbered echo ("44:<text>") is
+		// the only line-number source a live result carries.
+		return renderDiff(patch, r.Output, r.Expand, r.Err != "")
 	}
 	return ""
 }

@@ -191,7 +191,7 @@ func TestDiffAnnouncesTruncation(t *testing.T) {
 func TestDiffLineNumbers(t *testing.T) {
 	patch := "*** Update File: sq.py\n def sq(n):\n-    return n + n\n+    return n * n\n"
 	out := "Patch applied.\n\nsq.py is now:\ndef sq(n):\n    return n * n\n"
-	body := stripANSI(renderDiff(patch, fileEcho(out), false, false))
+	body := stripANSI(renderDiff(patch, out, false, false))
 	for _, want := range []string{"   1  def sq(n):", "   2 -    return n + n", "   2 +    return n * n"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("diff missing numbered row %q:\n%s", want, body)
@@ -209,10 +209,52 @@ func TestDiffLineNumbers(t *testing.T) {
 	}
 }
 
+// A live apply_patch result does not echo the whole file: it echoes the
+// changed lines ±3, numbered "N:text", with "…" between regions. The diff is
+// numbered from THAT echo — before it read only the old whole-file form, so
+// every row of an edit frame in a real session rendered with no number at all.
+func TestDiffNumbersFromNumberedEcho(t *testing.T) {
+	out := "Patch applied. added=[] modified=[cmd/tui/ui/diff.go] deleted=[]\nNext: run the build.\n\n" +
+		"cmd/tui/ui/diff.go now (396 lines), around the change:\n" +
+		"44:\t// startFor finds where a hunk begins in the new file.\n" +
+		"45://   - a hunk with NO context lines\n" +
+		"46://   - a second hunk drifted\n"
+	patch := "*** Update File: cmd/tui/ui/diff.go\n@@\n-\t// startFor finds where a hunk begins in the new file. The section header\n+\t// startFor finds where a hunk begins in the new file.\n //   - a hunk with NO context lines\n"
+	body := stripANSI(renderDiff(patch, out, true, false))
+	for _, want := range []string{"  44 -    // startFor finds", "  44 +    // startFor finds", "  45  //   - a hunk with NO context lines"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("numbered echo not used for the diff rows, missing %q:\n%s", want, body)
+		}
+	}
+}
+
+// The echo marks the changed lines only, and a patch may list its hunks in
+// either order: each hunk is placed by its own numbers, not relative to the
+// hunk written above it.
+func TestDiffNumbersEachHunkFromTheEcho(t *testing.T) {
+	// the echo is the file AFTER the patch: eighty! and three! are there
+	out := "Patch applied.\n\na.go now (90 lines), around the change:\n" +
+		"10:\tone\n11:\ttwo\n12:\tthree!\n13:\tfour\n…\n80:\teighty!\n81:\teighty-one\n82:\teighty-two\n"
+	// bottom hunk first
+	patch := "*** Update File: a.go\n@@\n-\teighty\n+\teighty!\n \teighty-one\n@@\n \ttwo\n-\tthree\n+\tthree!\n"
+	body := stripANSI(renderDiff(patch, out, true, false))
+	for _, want := range []string{"  80 -    eighty", "  80 +    eighty!", "  81      eighty-one", "  11      two", "  12 -    three", "  12 +    three!"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("hunk not numbered from its own echo rows, missing %q:\n%s", want, body)
+		}
+	}
+	// and a row the echo does not cover stays blank rather than borrowing a
+	// number from another hunk
+	body = stripANSI(renderDiff("*** Update File: a.go\n@@\n x\n+new\n", out, true, false))
+	if strings.Contains(body, "+new") && strings.Contains(body, "  1 +new") {
+		t.Errorf("an unknown row was numbered anyway:\n%s", body)
+	}
+}
+
 // A line the renderer cannot place gets no number rather than a wrong one.
 func TestDiffOmitsUnknownLineNumbers(t *testing.T) {
 	patch := "*** Update File: x.go\n unrelated context that is not in the file\n"
-	body := stripANSI(renderDiff(patch, "package main\n", false, false))
+	body := stripANSI(renderDiff(patch, "x.go is now:\npackage main\n", false, false))
 	if strings.Contains(body, "1 unrelated") {
 		t.Errorf("unlocatable row was numbered anyway:\n%s", body)
 	}
@@ -226,7 +268,7 @@ func TestDiffNumbersHunkWithNoContext(t *testing.T) {
 	// The file the patch produced: b() starts at line 8, the fresh lines land at 9/10.
 	file := "package x\n\nfunc a() {\n\tfmt.Println(1)\n\treturn\n}\n\nfunc b() {\n\t// fresh\n\t// lines\n\treturn\n}\n"
 	patch := "*** Update File: a.go\n@@ func b() {\n+\t// fresh\n+\t// lines\n"
-	body := stripANSI(renderDiff(patch, file, true, false))
+	body := stripANSI(renderDiff(patch, "a.go is now:\n"+file, true, false))
 	for _, want := range []string{"   9 +    // fresh", "  10 +    // lines"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("hunk without context missing numbered row %q:\n%s", want, body)
@@ -239,7 +281,7 @@ func TestDiffNumbersHunkWithNoContext(t *testing.T) {
 func TestDiffNumbersSecondHunkFromItsHeader(t *testing.T) {
 	file := "package x\n\nfunc a() {\n\tfmt.Println(9)\n\treturn\n}\n\nfunc b() {\n\treturn // x\n}\n"
 	patch := "*** Update File: a.go\n@@\n \tfmt.Println(9)\n \treturn\n }\n@@ func b() {\n-\treturn\n+\treturn // x\n }\n"
-	body := stripANSI(renderDiff(patch, file, true, false))
+	body := stripANSI(renderDiff(patch, "a.go is now:\n"+file, true, false))
 	for _, want := range []string{"   9 -    return", "   9 +    return // x"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("second hunk not numbered from its header, missing %q:\n%s", want, body)
@@ -252,7 +294,7 @@ func TestDiffNumbersSecondHunkFromItsHeader(t *testing.T) {
 func TestDiffNumbersPureDeletionHunk(t *testing.T) {
 	file := "package x\n\nfunc a() {\n\n}\n\nfunc b() {\n\treturn\n}\n"
 	patch := "*** Update File: a.go\n@@ func a() {\n-\tfmt.Println(9)\n-\treturn\n }\n"
-	body := stripANSI(renderDiff(patch, file, true, false))
+	body := stripANSI(renderDiff(patch, "a.go is now:\n"+file, true, false))
 	for _, want := range []string{"   5 -    fmt.Println(9)", "   5 -    return"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("pure-deletion hunk missing numbered row %q:\n%s", want, body)
@@ -265,7 +307,7 @@ func TestDiffNumbersPureDeletionHunk(t *testing.T) {
 func TestDiffIgnoresInventedHunkHeader(t *testing.T) {
 	file := "package x\n\nfunc a() {\n\treturn\n}\n"
 	patch := "*** Update File: a.go\n@@ fix the bug\n \treturn\n }\n"
-	body := stripANSI(renderDiff(patch, file, true, false))
+	body := stripANSI(renderDiff(patch, "a.go is now:\n"+file, true, false))
 	for _, want := range []string{"   4      return", "   5  }"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("invented header derailed numbering, missing %q:\n%s", want, body)

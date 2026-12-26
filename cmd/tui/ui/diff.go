@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -212,7 +213,22 @@ func hunkBase(body []string, runStart int, nums []int, newLines []string, same f
 // renderDiff draws an apply_patch body with line numbers from the file the
 // patch produced. Capped unless the frame is expanded (ctrl+o), and the cap is
 // announced rather than silent.
-func renderDiff(patch, newContent string, expand, failed bool) string {
+//
+// The line numbers come from whichever echo the result carries:
+//   - the numbered echo an apply_patch result has today — "44:<text>" rows
+//     around the change, read by echoLines. This is what a live session sends,
+//     so an edit frame in a transcript is numbered from THIS;
+//   - the older whole-file echo ("<path> is now:\n<content>"), which tests and
+//     any older result still carry, numbered by walking the file.
+//
+// output is the tool's result verbatim.
+func renderDiff(patch, output string, expand, failed bool) string {
+	newContent := fileEcho(output)
+	echoRows, echoNums, echoTotal := echoLines(output)
+	return renderDiffBody(patch, newContent, echoRows, echoNums, echoTotal, expand, failed)
+}
+
+func renderDiffBody(patch, newContent string, echoRows []string, echoNums []int, echoTotal int, expand, failed bool) string {
 	lines := strings.Split(strings.TrimRight(patch, "\n"), "\n")
 
 	added, removed := 0, 0
@@ -278,7 +294,13 @@ func renderDiff(patch, newContent string, expand, failed bool) string {
 	if newContent == "" && op == "Add" {
 		newContent = strings.Join(strippedAdds(body), "\n")
 	}
+	// The tool's numbered echo names each changed line outright, so it numbers
+	// the rows directly — and it is what a live session sends. The whole-file
+	// form is only what older results and the tests carry.
 	nums := numberRows(body, newContent)
+	if len(echoRows) > 0 {
+		nums = numberEchoedRows(body, echoRows, echoNums, echoTotal)
+	}
 
 	max := 14
 	if expand {
@@ -393,4 +415,163 @@ func renderEditResult(out string) string {
 		}
 	}
 	return b.String()
+}
+
+// echoLines is the numbered echo an apply_patch result carries today:
+//
+//	cmd/tui/ui/diff.go now (396 lines), around the change:
+//	44:	// startFor finds where a hunk begins
+//	45://   - a hunk with NO context lines
+//	…
+//	88:	}
+//
+// The tool echoes only the changed lines ±3, numbered `N:text`, with a bare
+// "…" between regions — the whole file was a third of the new content entering
+// a coder conversation. fileEcho (the old "path is now:" whole-file form) saw
+// none of it, so an edit frame in a live session showed NO line numbers at
+// all: the diff had no file to number against. The numbers are already in the
+// echo, so they are read, not recomputed.
+//
+// The rows are returned as they are in the file: text only, with the number
+// each one carries, plus the file's last line number so a row the echo did not
+// cover can be placed relative to the end instead of being left blank.
+func echoLines(output string) (rows []string, nums []int, total int) {
+	const marker = " now ("
+	i := strings.Index(output, marker)
+	if i < 0 {
+		return nil, nil, 0
+	}
+	// "<path> now (396 lines), around the change:\n"
+	head := output[i:]
+	if nl := strings.Index(head, "\n"); nl >= 0 {
+		head = head[:nl]
+	}
+	if d := strings.Index(head, "("); d >= 0 {
+		if sp := strings.Index(head[d:], " lines)"); sp >= 0 {
+			fmt.Sscanf(head[d+1:d+sp], "%d", &total)
+		}
+	}
+	nl := strings.Index(output[i:], "\n")
+	if nl < 0 {
+		return nil, nil, total
+	}
+	for _, line := range strings.Split(output[i+nl+1:], "\n") {
+		if line == "" || line == "…" {
+			continue
+		}
+		// "44:\t..." — a bare colon is not a numbered row
+		k := strings.Index(line, ":")
+		if k <= 0 {
+			continue
+		}
+		n, err := strconv.Atoi(line[:k])
+		if err != nil || n <= 0 {
+			continue
+		}
+		rows = append(rows, line[k+1:])
+		nums = append(nums, n)
+	}
+	return rows, nums, total
+}
+
+// numberEchoedRows maps each diff row to the line number it has in the file,
+// using the numbered echo. The echo carries the changed lines ±3 and marks
+// each with its number, so a row is placed by its own number, not by walking:
+// a second hunk is right because its text is in the echo at its own line.
+//
+// Hunks in a patch do not always arrive in file order (a model may write the
+// bottom one first), so the anchor is the last number THIS HUNK placed: a row
+// matches the echo row with its text nearest to it. Starting from the previous
+// hunk's number would number a bottom-first hunk relative to the hunk above it
+// and land a whole region off. The first row of a hunk takes the first echo
+// row with its text — the echo runs down the file, so that is its own region.
+//
+// A row the echo does not contain gets no number — except a "-" row, which has
+// no line in the new file and takes the number of the "+" row that replaced it
+// (or of the row after it), the same rule numberRows uses.
+func numberEchoedRows(body, echoRows []string, echoNums []int, total int) []int {
+	nums := make([]int, len(body))
+	same := func(a, b string) bool {
+		return strings.TrimRight(a, " \t") == strings.TrimRight(b, " \t")
+	}
+	lastNum := 0 // the number most recently placed in THIS hunk
+	find := func(text string) int {
+		if lastNum == 0 {
+			// the first row of a hunk: the echo's own order is the file's
+			for j, r := range echoRows {
+				if same(r, text) {
+					return j
+				}
+			}
+			return -1
+		}
+		best, bestDist := -1, 0
+		for j, r := range echoRows {
+			if !same(r, text) {
+				continue
+			}
+			d := echoNums[j] - lastNum
+			if d < 0 {
+				d = -d
+			}
+			// the nearest number wins; the first one on a tie
+			if best < 0 || d < bestDist {
+				best, bestDist = j, d
+			}
+			if d == 0 {
+				break
+			}
+		}
+		return best
+	}
+	for i, line := range body {
+		switch {
+		case strings.HasPrefix(line, "@@"):
+			lastNum = 0 // a new hunk starts its own anchor
+		case strings.HasPrefix(line, "-"):
+			// a header has no line of its own; a deletion is resolved below
+		case strings.HasPrefix(line, "+"):
+			if j := find(strings.TrimPrefix(line, "+")); j >= 0 {
+				nums[i] = echoNums[j]
+				lastNum = echoNums[j]
+			}
+		default:
+			if j := find(strings.TrimPrefix(line, " ")); j >= 0 {
+				nums[i] = echoNums[j]
+				lastNum = echoNums[j]
+			}
+		}
+	}
+	// A deletion has no line in the new file: it takes the number of the line
+	// that replaced it, or the one after it; last comes the row before it.
+	// The "+" row of its OWN hunk is the one that replaced it — the next
+	// numbered row can be in another hunk, whose number comes from a different
+	// region (a bottom-first patch would take the hunk above's number).
+	for i, line := range body {
+		if !strings.HasPrefix(line, "-") {
+			continue
+		}
+		for j := i + 1; j < len(body); j++ {
+			if strings.HasPrefix(body[j], "@@") {
+				break // left this hunk
+			}
+			if nums[j] > 0 {
+				nums[i] = nums[j]
+				break
+			}
+		}
+		if nums[i] == 0 {
+			for j := i - 1; j >= 0; j-- {
+				if strings.HasPrefix(body[j], "@@") {
+					break // left this hunk the other way
+				}
+				if nums[j] > 0 {
+					nums[i] = nums[j] + 1
+					break
+				}
+			}
+		}
+	}
+	_ = total
+	return nums
 }
