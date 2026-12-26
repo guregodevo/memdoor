@@ -197,6 +197,61 @@ func TestDiffOmitsUnknownLineNumbers(t *testing.T) {
 	}
 }
 
+// A hunk with no context lines — a bare "@@" followed by additions — has no
+// row the walk could anchor, so its rows used to render with no number at all.
+// The "@@" section header names a line that IS in the file and is where the
+// hunk resumes.
+func TestDiffNumbersHunkWithNoContext(t *testing.T) {
+	// The file the patch produced: b() starts at line 8, the fresh lines land at 9/10.
+	file := "package x\n\nfunc a() {\n\tfmt.Println(1)\n\treturn\n}\n\nfunc b() {\n\t// fresh\n\t// lines\n\treturn\n}\n"
+	patch := "*** Update File: a.go\n@@ func b() {\n+\t// fresh\n+\t// lines\n"
+	body := stripANSI(renderDiff(patch, file, true, false))
+	for _, want := range []string{"   9 +    // fresh", "  10 +    // lines"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("hunk without context missing numbered row %q:\n%s", want, body)
+		}
+	}
+}
+
+// Each hunk starts from its own header. Before, a second hunk was numbered
+// from wherever the first one ended, so its rows drifted upward.
+func TestDiffNumbersSecondHunkFromItsHeader(t *testing.T) {
+	file := "package x\n\nfunc a() {\n\tfmt.Println(9)\n\treturn\n}\n\nfunc b() {\n\treturn // x\n}\n"
+	patch := "*** Update File: a.go\n@@\n \tfmt.Println(9)\n \treturn\n }\n@@ func b() {\n-\treturn\n+\treturn // x\n }\n"
+	body := stripANSI(renderDiff(patch, file, true, false))
+	for _, want := range []string{"   9 -    return", "   9 +    return // x"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("second hunk not numbered from its header, missing %q:\n%s", want, body)
+		}
+	}
+}
+
+// A hunk that only deletes lines resolves nothing in the first pass; its rows
+// number by position from the line below the header.
+func TestDiffNumbersPureDeletionHunk(t *testing.T) {
+	file := "package x\n\nfunc a() {\n\n}\n\nfunc b() {\n\treturn\n}\n"
+	patch := "*** Update File: a.go\n@@ func a() {\n-\tfmt.Println(9)\n-\treturn\n }\n"
+	body := stripANSI(renderDiff(patch, file, true, false))
+	for _, want := range []string{"   5 -    fmt.Println(9)", "   5 -    return"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("pure-deletion hunk missing numbered row %q:\n%s", want, body)
+		}
+	}
+}
+
+// A header the model invented ("@@ fix the bug") is a label, not a line of the
+// file: the walk must ignore it and not number from a position it never found.
+func TestDiffIgnoresInventedHunkHeader(t *testing.T) {
+	file := "package x\n\nfunc a() {\n\treturn\n}\n"
+	patch := "*** Update File: a.go\n@@ fix the bug\n \treturn\n }\n"
+	body := stripANSI(renderDiff(patch, file, true, false))
+	for _, want := range []string{"   4      return", "   5  }"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("invented header derailed numbering, missing %q:\n%s", want, body)
+		}
+	}
+}
+
 // The patch arrives wrapped in whatever envelope the model produced.
 func TestUnwrapPatch(t *testing.T) {
 	cases := []string{

@@ -44,6 +44,19 @@ func fileEcho(output string) string {
 // displayed row its line number in that file. A removed line has no line in the
 // new file, so it takes the number of the position it occupied. Any row that
 // cannot be located gets no number rather than a wrong one.
+//
+// Three shapes used to leave rows blank or misplaced, and each is answered by
+// an anchor the patch itself carries:
+//   - a hunk with NO context lines (a bare "@@\n+added\n") never matched, since
+//     the walk started at line 1 — the "@@" section header names a line that IS
+//     in the file, so the walk resumes there;
+//   - a second hunk drifted, numbered from wherever the first one ended — each
+//     hunk starts from its own header;
+//   - a hunk of pure deletions resolved nothing at all — it numbers by position
+//     from the line below the header (or below the last numbered row above).
+//
+// A header that names text the file does not contain ("@@ fix the bug" — a
+// label, not an anchor) is ignored, never trusted.
 func numberRows(body []string, newContent string) []int {
 	nums := make([]int, len(body))
 	if newContent == "" {
@@ -73,7 +86,17 @@ func numberRows(body []string, newContent string) []int {
 	// First pass: rows that still exist in the file can be located directly.
 	for i, line := range body {
 		switch {
-		case strings.HasPrefix(line, "-"), strings.HasPrefix(line, "@@"):
+		case strings.HasPrefix(line, "@@"):
+			// A header names a line that is in the file; resuming there is
+			// right even when the same text recurs later, so search from the
+			// pointer and take the nearest occurrence.
+			hdr := strings.TrimSpace(strings.TrimPrefix(line, "@@"))
+			if hdr != "" {
+				if j := find(hdr); j >= 0 {
+					at = j + 1
+				}
+			}
+		case strings.HasPrefix(line, "-"):
 			// resolved in the second pass / no line of its own
 		case strings.HasPrefix(line, "+"):
 			if j := find(strings.TrimPrefix(line, "+")); j >= 0 {
@@ -92,6 +115,10 @@ func numberRows(body []string, newContent string) []int {
 	// number of the line that replaced it — the next resolved row — which is
 	// where a reader looking at the file would find the change. Only when
 	// nothing follows does it fall back to the row before it.
+	//
+	// A hunk of pure deletions (every row "-") resolves nothing in pass 1, so
+	// the anchor comes from the hunk header instead: the header names a line
+	// that IS in the file, and the deletion starts right after it.
 	for i, line := range body {
 		if !strings.HasPrefix(line, "-") {
 			continue
@@ -111,7 +138,75 @@ func numberRows(body []string, newContent string) []int {
 			}
 		}
 	}
+	// Third pass: a hunk made of nothing but deletions had nothing pass 1 could
+	// anchor, so its rows number by position from the line below the header.
+	for i := 0; i < len(body); {
+		if nums[i] > 0 {
+			i++
+			continue
+		}
+		j := i
+		for j < len(body) && nums[j] == 0 {
+			j++
+		}
+		run := body[i:j]
+		if allRemoved(run) {
+			if base := hunkBase(body, i, nums, newLines, same); base > 0 {
+				for k := range run {
+					nums[i+k] = base + k
+				}
+			}
+		}
+		i = j
+	}
 	return nums
+}
+
+// allRemoved reports whether every row of a run is a deletion: a hunk with no
+// context and no additions has nothing pass 1 could anchor.
+func allRemoved(run []string) bool {
+	if len(run) == 0 {
+		return false
+	}
+	for _, l := range run {
+		if !strings.HasPrefix(l, "-") {
+			return false
+		}
+	}
+	return true
+}
+
+// hunkBase is the line a pure-deletion run starts at: the line after its "@@"
+// section header when the file holds that header line, or the line after the
+// nearest numbered row above the run. 0 when nothing anchors it — a guess is
+// worse than a blank.
+func hunkBase(body []string, runStart int, nums []int, newLines []string, same func(a, b string) bool) int {
+	for k := runStart - 1; k >= 0; k-- {
+		if strings.HasPrefix(body[k], "@@") {
+			hdr := strings.TrimSpace(strings.TrimPrefix(body[k], "@@"))
+			// The header names the line ABOVE the deletion, so its occurrence
+			// nearest the rows already numbered above the run is the right one.
+			from := 0
+			for m := runStart - 1; m >= 0; m-- {
+				if nums[m] > 0 {
+					from = nums[m]
+					break
+				}
+			}
+			for j := from; j < len(newLines); j++ {
+				if same(newLines[j], hdr) {
+					return j + 2 // the line after the header line
+				}
+			}
+			break
+		}
+	}
+	for k := runStart - 1; k >= 0; k-- {
+		if nums[k] > 0 {
+			return nums[k] + 1
+		}
+	}
+	return 0
 }
 
 // renderDiff draws an apply_patch body with line numbers from the file the
