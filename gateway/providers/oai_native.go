@@ -47,7 +47,13 @@ type oaiClient struct {
 	// default of its own unless told — a local runtime, or the company
 	// gateway on the chat shape in front of one (reasoning.go).
 	effortToHost bool
+	// namesModel: the Memdoor box, whose gateway (gpudoor) places a call by
+	// headerModel and does not parse the prompt for it.
+	namesModel bool
 }
+
+// headerModel carries a call's model to a Memdoor box's gateway.
+const headerModel = "X-Memdoor-Model"
 
 // stallAfter is how long this client's provider may send nothing.
 func (c *oaiClient) stallAfter() time.Duration {
@@ -215,6 +221,9 @@ func (m *oaiMessages) New(ctx context.Context, params llm.MessageNewParams) (*ll
 		if m.client.vendor {
 			setVendorHeaders(req.Header)
 			setAttributionHeaders(ctx, req.Header)
+		}
+		if m.client.namesModel {
+			req.Header.Set(headerModel, reqBody.Model)
 		}
 
 		requestStart = time.Now()
