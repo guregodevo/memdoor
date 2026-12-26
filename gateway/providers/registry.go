@@ -155,7 +155,11 @@ func (p Provider) Client(ctx context.Context, model string) LLMClient {
 	if p.API == APIChatGPT {
 		return newChatGPTClient(model)
 	}
-	return newVendorClient(ctx, &re, model)
+	c := newVendorClient(ctx, &re, model)
+	if box, ok := c.(*oaiClient); ok && p.ID == shared.BoxID {
+		box.namesModel = true
+	}
+	return c
 }
 
 // providersFileSpec is the on-disk shape: what /connect writes. ProviderSpec

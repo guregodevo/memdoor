@@ -858,7 +858,9 @@ work when the `MEMDOOR_BOX` ones are unset.
 | `MEMDOOR_BOX_BASE_URL` | `https://memdoor.ai/router/v1` | `MEMDOOR_SEAT_BASE_URL` |
 | `MEMDOOR_BOX_KEY` | none | `MEMDOOR_SEAT_KEY` |
 
-Each request carries `X-Memdoor-Run`; the gateway keeps a run on one box. The
+Each request carries `X-Memdoor-Run`; the gateway keeps a run on one box. A chat
+request also carries its model in `X-Memdoor-Model`: a gateway that redirects a
+call to its box does not parse the prompt for it. No other provider is sent it. The
 end of a run posts `<base>/run/done`, as for a company gateway. With the flag
 off the box is not listed. A box connected while the flag was on stays in
 `~/.memdoor/providers.json` and answers as a custom endpoint.
