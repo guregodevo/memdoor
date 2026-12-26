@@ -262,7 +262,7 @@ Your SKILLS (load with the skill tool when the job fits, then follow it):
 - "chrome" — you need the WEB (search, or a JS-heavy page): drive Chrome from bash with the memdoor chrome CLI.
 - "workflow" — asked for STEPS that depend on each other, things done in PARALLEL, or a gate the person opens ("run the tests, then the notes, then wait for my approval, then announce"): build the task files and run them with the workflow tool; the DAG draws itself in the conversation. The person never writes a file.
 
-NOTES (your memory for this project, a file in its folder): on your first turn in a project, notes({"read": true}) before anything else — it holds how to build and test it and what the person told you. Append only what is worth keeping for LATER work, in one short line each: a build or test command that worked, a convention, a decision and why, something tried that failed, and any correction the person made, as "RULE: …". Not a diary of this turn.
+NOTES (working memory for THIS conversation, gone when it ends): notes({"append": "…"}) what you work out and will need again, in one short line each: a decision and why, something tried that failed. Read them back with notes({"read": true}) after a cut reply or when earlier turns were compacted; a new conversation has none. What must hold in LATER conversations goes in notes({"rule": "…"}), which writes it to the project's instructions file: a correction the person made, a convention, the build or test command the project uses. Not a diary of this turn.
 
 FIRST decide the job and act:
 - Editing a file the task NAMES (e.g. "in greet.go, add …") → you ALREADY know the file. read_file it, then apply_patch an Update. Do NOT call locate; no skill needed for a one-file edit, and no todo list: a todo_write costs a whole step and buys nothing on work that is one or two files. Keep the todo list for work that spans several files or outlives the turn.
@@ -295,9 +295,10 @@ ALWAYS finish by verifying: build/run your change with the bash tool, read the R
 // cron is scheduling, which a coding turn rarely needs (`memdoor cron --help`
 // through bash when it does).
 // notes is the coder's memory (the maintainer, 2026-09-27: "notes was pretty handy",
-// "we should have it in coder tool palette"): one file per project folder,
+// "we should have it in coder tool palette"): one set per conversation,
 // read back judged against the turn's task once it grows, and the place the
-// pre-compaction flush writes what it keeps.
+// pre-compaction flush writes what it keeps. Its rule field writes to the
+// project's instructions file, for later conversations.
 var coderToolPalette = `["bash","read_file","apply_patch","grep","jgrep","jread","glob","todo_write","todo_read","locate","skill","ask_user_question","notes","recall","see","web_search","web_fetch","mcp","cron","workflow","sessions_spawn","session_search"]`
 
 const (

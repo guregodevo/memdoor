@@ -47,3 +47,23 @@ func TestFlushReplyText(t *testing.T) {
 		t.Errorf("only the text is a note, got %q", got)
 	}
 }
+
+// The prompt describes the notes tool as it works: appended notes end with the
+// conversation, and a correction outlives it only through the rule field.
+func TestTheCoderPromptMatchesTheNotesTool(t *testing.T) {
+	_, section, found := strings.Cut(coderSystemPrompt, "NOTES (")
+	if !found {
+		t.Fatal("the coder's prompt has no NOTES section")
+	}
+	section, _, _ = strings.Cut(section, "\n")
+	for _, want := range []string{"THIS conversation", `notes({"rule": "…"})`} {
+		if !strings.Contains(section, want) {
+			t.Errorf("the NOTES section must say %q: %s", want, section)
+		}
+	}
+	for _, wrong := range []string{"memory for this project", "RULE:", "first turn in a project"} {
+		if strings.Contains(section, wrong) {
+			t.Errorf("the NOTES section must not say %q: notes end with the conversation", wrong)
+		}
+	}
+}
