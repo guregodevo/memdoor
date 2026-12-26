@@ -12,9 +12,8 @@ import (
 	"memdoor/pkg/decision"
 )
 
-// startLocalRuntime connects a runtime on this host; judges says whether it serves the
-// decisions route.
-func startLocalRuntime(t *testing.T, judges bool) *httptest.Server {
+// decisionsServer answers every decision yes, or 404 when it does not judge.
+func decisionsServer(t *testing.T, judges bool) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !judges || r.URL.Path != "/v1/systemone" {
@@ -25,6 +24,14 @@ func startLocalRuntime(t *testing.T, judges bool) *httptest.Server {
 		_, _ = w.Write([]byte(`{"model":"m","answers":{"q":{"type":"noul","noul":0.9,"confidence":0.9}}}`))
 	}))
 	t.Cleanup(srv.Close)
+	return srv
+}
+
+// startLocalRuntime connects a runtime on this host; judges says whether it serves the
+// decisions route.
+func startLocalRuntime(t *testing.T, judges bool) *httptest.Server {
+	t.Helper()
+	srv := decisionsServer(t, judges)
 	if err := providers.SaveProvider(providers.ProviderSpec{ID: "local", Name: "Local", API: providers.APIChat, Base: srv.URL + "/v1", Keyless: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -47,6 +54,8 @@ func judgeBecomes(svc decision.Service, want string) string {
 // its own; when it stops, the call it misses is answered by the next.
 func TestALocalRuntimeThatJudgesGoesFirst(t *testing.T) {
 	decisionKeys(t, "", "TYPESAFE_API_KEY")
+	// api.typesafe.ai refuses the test's key, and a refused judge stands down.
+	t.Setenv(envSystemOneURL, decisionsServer(t, true).URL)
 	srv := startLocalRuntime(t, true)
 	svc, _ := judgeOf(t)
 	if got := judgeBecomes(svc, "local"); got != "local" {
@@ -57,7 +66,10 @@ func TestALocalRuntimeThatJudgesGoesFirst(t *testing.T) {
 	}
 	srv.Close()
 	q, _ := decision.Boolean("?", "", "")
-	_ = svc.Evaluate(t.Context(), decision.Request{State: "s", Questions: map[string]decision.Question{"q": q}}, decision.Options{Timeout: 50 * time.Millisecond})
+	out := svc.Evaluate(t.Context(), decision.Request{State: "s", Questions: map[string]decision.Question{"q": q}}, decision.Options{Timeout: 5 * time.Second})
+	if !out.OK() {
+		t.Fatalf("the next provider did not answer: %+v", out)
+	}
 	if p, _, ok := svc.(decision.Judging).Judge("coder"); !ok || p.ID() == "local" {
 		t.Fatalf("the runtime is down: %v %v", p, ok)
 	}
