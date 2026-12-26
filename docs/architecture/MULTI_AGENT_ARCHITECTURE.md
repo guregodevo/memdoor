@@ -164,7 +164,7 @@ ending does not take the woken turn down with it. Two callers:
 - a scheduled check's answer, from `postCronAnswer`: the `cron` tool's job
   answers into the session that scheduled it; `cronAnswerWakes` lets it sleep
   on when the answer is `HEARTBEAT_OK` (under 100 characters) or the same as
-  the last run's, and otherwise wakes the conversation with "⏱ <job>, the check
+  the last run's, and otherwise wakes the conversation with "Cron <job>, the check
   you scheduled, answered: …".
 
 ## Peers: an agent on another gateway (experimental)
