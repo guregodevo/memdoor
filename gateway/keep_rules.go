@@ -8,8 +8,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
+	"memdoor/gateway/infra"
 	"memdoor/gateway/logs"
 	"memdoor/pkg/decision"
 	"memdoor/pkg/llm"
@@ -55,6 +57,9 @@ type ruleKeeper struct {
 	read   func(key string) string
 	reword func(ctx context.Context, agent, message string) (string, error)
 	book   notes.RuleBook
+
+	mu   sync.Mutex
+	open map[*watchedMessage]bool // the turns being watched
 }
 
 // SetRuleKeeper installs the keeper; nil keeps nothing.
@@ -65,7 +70,7 @@ type watchedMessage struct {
 	keeper *ruleKeeper
 	agent  string
 	dir    string
-	before string      // the instructions file when the turn started
+	before string      // the instructions file when the turn started, less what the gateway wrote since
 	rule   chan string // the rule to keep, "" for none; one value
 }
 
@@ -90,6 +95,14 @@ func (k *ruleKeeper) watch(ctx context.Context, agent, message string, codebase 
 		return nil
 	}
 	w := &watchedMessage{keeper: k, agent: agent, dir: dir, before: readRulesFile(dir), rule: make(chan string, 1)}
+	k.mu.Lock()
+	if k.open == nil {
+		k.open = map[*watchedMessage]bool{}
+	}
+	k.open[w] = true
+	k.mu.Unlock()
+	// Esc ends the turn, not the question: the message still states its rule.
+	ctx = context.WithoutCancel(ctx)
 	go func() {
 		if !k.lasting(ctx, agent, message) || mode == "shadow" {
 			w.rule <- ""
@@ -168,6 +181,7 @@ func (w *watchedMessage) keep(ctx context.Context) string {
 	if w == nil {
 		return ""
 	}
+	defer w.close()
 	var rule string
 	select {
 	case rule = <-w.rule:
@@ -180,13 +194,14 @@ func (w *watchedMessage) keep(ctx context.Context) string {
 	k := w.keeper
 	log := logs.New("Decisions")
 	text := readRulesFile(w.dir)
+	before := w.startedFrom()
 	kept := notes.RulesIn(text)
-	byCoder := newRules(notes.RulesIn(w.before), kept)
+	byCoder := newRules(notes.RulesIn(before), kept)
 	switch {
 	case len(byCoder) == 1:
 		rule = byCoder[0]
 		kept = without(kept, rule)
-	case text != w.before:
+	case text != before:
 		return "" // the coder wrote it, in its own way
 	}
 	same, replaced, elsewhere := k.compare(ctx, w.agent, rule, kept, text)
@@ -201,12 +216,61 @@ func (w *watchedMessage) keep(ctx context.Context) string {
 		log.Warn("Rule not kept", slog.String("error", err.Error()))
 		return "⚠ the rule was not kept: " + err.Error()
 	}
+	k.wrote(w, text)
 	log.Info("Rule kept", slog.String("agent", w.agent), slog.Bool("by_coder", len(byCoder) == 1), slog.Int("replaced", len(replaced)))
 	name, err := filepath.Rel(w.dir, path)
 	if err != nil {
 		name = path
 	}
 	return keptLine(name, rule, replaced, elsewhere)
+}
+
+func (w *watchedMessage) close() {
+	w.keeper.mu.Lock()
+	defer w.keeper.mu.Unlock()
+	delete(w.keeper.open, w)
+}
+
+func (w *watchedMessage) startedFrom() string {
+	w.keeper.mu.Lock()
+	defer w.keeper.mu.Unlock()
+	return w.before
+}
+
+// wrote tells the other turns watched in w's project that the gateway changed
+// the instructions file, which read `was` before: an interrupted turn's rule is
+// written while the next turn runs, and is not that turn's coder's work.
+func (k *ruleKeeper) wrote(w *watchedMessage, was string) {
+	now := readRulesFile(w.dir)
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for other := range k.open {
+		if other != w && other.dir == w.dir && other.before == was {
+			other.before = now
+		}
+	}
+}
+
+// ruleKeptEvent carries the line of a rule kept after its turn ended, in
+// "state". The window writes it as a note: the next turn may be running.
+const ruleKeptEvent = "rule_kept"
+
+// keepAfterStop keeps the rule of a turn that was interrupted or failed,
+// without holding the turn's end up.
+func (ar *AgentRuntime) keepAfterStop(ctx context.Context, w *watchedMessage, sessionID string) {
+	if w == nil {
+		return
+	}
+	go func() {
+		line := w.keep(context.WithoutCancel(ctx))
+		if line == "" {
+			return
+		}
+		// A run of its own: the screen drops what follows a run's end.
+		runID := generateID("rule")
+		ar.events.EmitEvent(runID, infra.EventStreamTool, sessionID, map[string]interface{}{"event": ruleKeptEvent, "state": line})
+		ar.events.ClearRun(runID)
+	}()
 }
 
 func keptLine(file, rule string, replaced, elsewhere []string) string {
