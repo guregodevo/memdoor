@@ -18,16 +18,16 @@ import (
 // note, so nothing is lost either way.
 func copyText(label, text string, lines int) string {
 	if err := clipboard.WriteAll(text); err == nil {
-		return fmt.Sprintf("Copied %s to the clipboard (%d lines).", label, lines)
+		return fmt.Sprintf("Copied %s to the clipboard (%d line%s).", label, lines, plural(lines))
 	}
 	if st, err := os.Stdout.Stat(); err == nil && st.Mode()&os.ModeCharDevice != 0 {
 		_, _ = os.Stdout.WriteString(osc52(text))
 	}
 	path := copyFile()
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
-		return fmt.Sprintf("Copied %s to your terminal's clipboard, if it takes OSC 52: this machine has no clipboard of its own (%d lines).", label, lines)
+		return fmt.Sprintf("Copied %s to your terminal's clipboard, if it takes OSC 52: this machine has no clipboard of its own (%d line%s).", label, lines, plural(lines))
 	}
-	return fmt.Sprintf("Copied %s to your terminal's clipboard, if it takes OSC 52, and to %s: this machine has no clipboard of its own (%d lines).", label, path, lines)
+	return fmt.Sprintf("Copied %s to your terminal's clipboard, if it takes OSC 52, and to %s: this machine has no clipboard of its own (%d line%s).", label, path, lines, plural(lines))
 }
 
 // osc52 is the escape that asks the terminal to set its clipboard: the

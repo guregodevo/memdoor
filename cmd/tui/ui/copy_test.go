@@ -75,6 +75,11 @@ func TestCopySlashCommand(t *testing.T) {
 	if last.Role != "system" || !(strings.Contains(last.Content, "Copied") || strings.Contains(last.Content, "Couldn't copy")) {
 		t.Errorf("expected a Copied/Couldn't-copy note, got %+v", last)
 	}
+	// "> second", a blank line, "two": the newline that ends the text is not a
+	// line of its own.
+	if !strings.Contains(last.Content, "(3 lines)") {
+		t.Errorf("the note counts the lines copied, want 3: %q", last.Content)
+	}
 	// Where the clipboard works (macOS pbcopy here), it holds the last interaction.
 	if !clipboard.Unsupported {
 		got, _ := clipboard.ReadAll()
