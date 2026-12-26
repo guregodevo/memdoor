@@ -1,9 +1,11 @@
 package ui
 
 import (
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -22,7 +24,19 @@ import (
 // ("/model", "/exit") stays plain text. A relative path (".memdoor/runs/a.md")
 // is matched whole, so its tail is never taken for a path from the root. A
 // colour escape is matched to be stepped over: its "m" is not a folder.
-var linkTargets = regexp.MustCompile(`\x1b\[[0-9;]*m|(https?://[^\s\x00-\x1f\x7f<>"')\]]+)|((?:~|/)[\w.\-+@%/]+)|([\w.][\w.\-+@%]*/[\w.\-+@%/]*)`)
+var linkTargets = linkPattern(runtime.GOOS == "windows")
+
+// linkPattern is linkTargets' expression. On Windows a path may also use
+// backslashes and start at a drive (C:\Users\g\a.md, C:/Users/g/a.md).
+func linkPattern(windows bool) *regexp.Regexp {
+	const escape, url = `\x1b\[[0-9;]*m`, `(https?://[^\s\x00-\x1f\x7f<>"')\]]+)`
+	if windows {
+		return regexp.MustCompile(escape + `|` + url +
+			`|(\b[A-Za-z]:[\\/][\w.\-+@%~\\/]+)|((?:~|/)[\w.\-+@%\\/]+)|([\w.][\w.\-+@%]*[\\/][\w.\-+@%\\/]*)`)
+	}
+	return regexp.MustCompile(escape + `|` + url +
+		`|((?:~|/)[\w.\-+@%/]+)|([\w.][\w.\-+@%]*/[\w.\-+@%/]*)`)
+}
 
 // resultsIn is a finished run's line when its files share a folder
 // (gateway/workflow_runs.go resultsLine): the folder once, then the names.
@@ -141,13 +155,13 @@ func hyperlink(url, text string) string {
 
 // fileURL is a file's href, in slashes with the empty authority a URL needs:
 // file:///C:/… on Windows, where "file://C:\…" is not a URL at all and a
-// terminal cannot open it.
+// terminal cannot open it. A space or an accent in a folder is escaped.
 func fileURL(path string) string {
 	p := filepath.ToSlash(path)
 	if !strings.HasPrefix(p, "/") {
 		p = "/" + p
 	}
-	return "file://" + p
+	return (&url.URL{Scheme: "file", Path: p}).String()
 }
 
 // linkHref turns a match into a URL, or "" when it is not worth linking.
@@ -155,12 +169,15 @@ func linkHref(target string) string {
 	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
 		return target
 	}
-	if strings.HasPrefix(target, "~/") {
+	if strings.HasPrefix(target, "~/") || strings.HasPrefix(target, `~\`) {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return ""
 		}
 		return fileURL(filepath.Join(home, target[2:]))
+	}
+	if filepath.VolumeName(target) != "" {
+		return fileURL(target)
 	}
 	if !strings.HasPrefix(target, "/") {
 		return sessionFile(target)

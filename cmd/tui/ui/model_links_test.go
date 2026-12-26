@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -90,13 +91,13 @@ func TestLinkifyBareFilesInSessionDir(t *testing.T) {
 // fileHref is the href a clicked file gets: a file:// URL in slashes, with the
 // empty authority a URL needs (file:///C:/… on Windows).
 func fileHref(dir, name string) string {
-	return "file:///" + strings.TrimPrefix(filepath.ToSlash(filepath.Join(dir, name)), "/")
+	return "file:///" + strings.ReplaceAll(strings.TrimPrefix(filepath.ToSlash(filepath.Join(dir, name)), "/"), " ", "%20")
 }
 
 // A finished run's files link to where they are, one link per name, also when
 // the line wraps; the folder's tail is never a path from the root.
 func TestARunsResultFilesAreLinks(t *testing.T) {
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "my project")
 	runs := filepath.Join(dir, ".memdoor", "runs")
 	if err := os.MkdirAll(runs, 0o755); err != nil {
 		t.Fatal(err)
@@ -132,6 +133,45 @@ func TestARunsResultFilesAreLinks(t *testing.T) {
 		}
 		if linked && !strings.Contains(got, fileHref(cwd, ".memdoor/runs/a.md")) {
 			t.Errorf("%q links elsewhere: %q", in, got)
+		}
+	}
+}
+
+// What the Windows pattern takes for a path, checked on every system.
+func TestTheWindowsLinkPattern(t *testing.T) {
+	re := linkPattern(true)
+	for in, want := range map[string]string{
+		`saved C:\Users\g\a.md ok`:             `C:\Users\g\a.md`,
+		`saved C:/Users/g/a.md ok`:             `C:/Users/g/a.md`,
+		`C:\Users\RUNNER~1\a.md`:               `C:\Users\RUNNER~1\a.md`,
+		`more lines in .memdoor\runs\a.md`:     `.memdoor\runs\a.md`,
+		`more lines in .memdoor/runs/a.md`:     `.memdoor/runs/a.md`,
+		`https://memdoor.ai/docs`:              `https://memdoor.ai/docs`,
+		`run /model to see it, no paths here.`: `/model`,
+	} {
+		if got := re.FindString(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}
+
+// On Windows a path written with backslashes or from a drive opens the file.
+func TestWindowsPathsAreLinks(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("drive paths are Windows'")
+	}
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "runs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "runs", "a.md"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	cwd, _ := os.Getwd()
+	for _, in := range []string{`runs\a.md`, `runs/a.md`, filepath.Join(cwd, "runs", "a.md"), filepath.ToSlash(filepath.Join(cwd, "runs", "a.md"))} {
+		if got, want := linkifyLine("see "+in), "see "+hyperlink(fileHref(cwd, "runs/a.md"), in); got != want {
+			t.Errorf("%s:\n got %q\nwant %q", in, got, want)
 		}
 	}
 }
