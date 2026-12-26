@@ -102,8 +102,7 @@ On a box you can ssh to (a VPS, a Mac mini, Cloud Shell), with nothing installed
 
 Workflows: say the steps in the window and it writes them as files in the repo;
 memdoor workflow run <name> reruns them with no one watching, and a gate waits
-for your yes. Pro (memdoor login) is what memdoor.ai hosts: workflow state across
-machines, and the relay for a gateway kept to localhost.`,
+for your yes. Workflows run on this gateway, on your own machine or a box: one YAML per task, done when its target exists, a gate where a person approves, a resume by partition, free; a local cron (memdoor cron add) runs one on a schedule. memdoor login is the memdoor.ai account sign-in, not needed for any of it; Enterprise is by writing to hello@memdoor.ai.`,
 	// SilenceUsage stops cobra from dumping the full --help block
 	// after every RunE error. Subcommands inherit this — routine
 	// errors ("not authenticated", "no LLM key") print just the

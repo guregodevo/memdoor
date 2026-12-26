@@ -72,7 +72,7 @@ Windows: `irm https://memdoor.ai/install.ps1 | iex`
 - Docs: https://memdoor.ai/docs/getting-started
 - Features, with the comparison to other coding agents: https://memdoor.ai/features — one page each: https://memdoor.ai/compare/claude-code, /compare/codex-cli, /compare/gemini-cli, /compare/aider, /compare/pi
 - Workflows: https://memdoor.ai/workflows (catalog), https://memdoor.ai/docs/workflows (guide), https://memdoor.ai/docs/cron (schedules)
-- Open-weight models, no key: https://memdoor.ai/docs/open-weight (memdoorllm on your machine, or Ollama, llama.cpp, vLLM, LM Studio; memdoor connect local, the window, the team-solve workflow on your GPU)
+- Open-weight models, no key: https://memdoor.ai/docs/open-weight (a runtime on your own machine or the box is a provider: memdoorllm, Ollama, llama.cpp, vLLM or LM Studio; memdoor connect local; the window; @box:coder reaches the box's model)
 - Team mode: https://memdoor.ai/docs/team-mode (Shift+Tab; a turn as the team-solve workflow on your project and model; never worse than the single call)
 - Team solve, the result: https://memdoor.ai/docs/team-solve (five Qwen3.8-27B agents at 9.8 of 10 against Fable 5's 8.0 on LiveCodeBench Hard, all runs published)
 - Remote control: https://memdoor.ai/docs/remote
