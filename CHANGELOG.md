@@ -22,6 +22,7 @@
 
 ### Fixed
 
+- Windows, `memdoor run`, editor sessions and peer turns started in the same second each get their own conversation. All but one fell back to the shared `general` conversation, with the history of the launches that had before them.
 - A scheduled check runs as the agent that scheduled it, with its tools, and its answer wakes the conversation, on a workspace whose id is not its slug. It ran as the default agent there, with no shell.
 - A check whose agent cannot be found stops and says so in the window, and an answer that could not wake the conversation says so too.
 - A word such as `up`, `end` or `enter` that reaches the input in one burst (ssh, tmux, dictation) is typed, not taken for the key of that name.

@@ -156,7 +156,7 @@ func runTUI(opts tuiOptions) error {
 			// Resuming: the id was recorded when the conversation started.
 			channelName, channelID = opts.resumeChannel, opts.resumeChannelID
 		default:
-			fresh := "tui-" + time.Now().Format("0102-150405")
+			fresh := newConversationName("tui")
 			if id, cerr := c.createChannel(fresh); cerr == nil && id != "" {
 				// Carry the id the create returned. Looking it up again by name
 				// does not work: /api/channels pages ORDER BY name, so a channel
@@ -203,7 +203,7 @@ func runTUI(opts tuiOptions) error {
 		}
 		pageConfig := w.pageConfig
 		newPage := func(agent string, page int) (ui.Model, error) {
-			fresh := "tui-" + agent + "-" + time.Now().Format("0102-150405")
+			fresh := newConversationName("tui-" + agent)
 			id, cerr := c.createChannel(fresh)
 			if cerr != nil || id == "" {
 				return ui.Model{}, fmt.Errorf("no channel for the %s page: %v", agent, cerr)
