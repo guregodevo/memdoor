@@ -135,9 +135,6 @@ export function FeaturesPage() {
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             <a href="/docs/remote" className="font-semibold text-white underline underline-offset-4">
-              See it on a phone
-            </a>
-            <a href="/docs/remote" className="text-neutral-300 underline underline-offset-4 hover:text-white">
               How it works
             </a>
             <a href="/enterprise" className="text-neutral-500 underline underline-offset-4 hover:text-white">

@@ -29,7 +29,7 @@ const CATALOG: Entry[] = [
     what: "GVS5H's multi-agent harness for hard programming problems: a planner, ideators, a manager and workers, each from a fresh context, talking only through files, with a script that runs the samples deciding success. The authors' own loop, rebuilt as a workflow with their exact prompts on Qwen3.8-27B, solved 49 of 50 runs on the first ten LiveCodeBench Hard problems over five passes (10, 10, 10, 10, 9): a mean of 9.8 against 9.6 for the authors' own harness and 8.0 for Fable 5 alone, every run published. On these ten the authors' own data put Fable at 80 and their harness at 96, the gap the workflow reproduces; across their full 100, 92.4 and 90.4.",
     steps: 'plan → ideate-a + ideate-b → solve → test → review → repair → verify',
     run: 'memdoor workflow run team-solve --wait',
-    cast: { src: '/team-solve.cast', poster: 'npt:8:25' },
+    cast: { src: '/team-solve-2026-12-27.cast', poster: 'npt:1:30' },
     source: { label: 'GVS5H: five Qwen3.8-27B models match Fable 5 on LiveCodeBench Hard', href: 'https://github.com/slee-persis/GVS5H' },
     results: { label: 'All 50 runs: every request, reply, program, grade and cost', href: 'https://github.com/guregodevo/memdoor/tree/main/examples/workflows/team-solve/bench/results/parity-5pass' },
     result: { label: '9.8 of 10 against Fable 5\'s 8.0: the result, on one page', href: '/docs/team-solve' },
@@ -60,7 +60,7 @@ const CATALOG: Entry[] = [
     steps: 'vet + tests → changelog → approve → announce',
     gate: 'Nothing is announced until you approve.',
     run: 'memdoor workflow run release-check',
-    cast: { src: '/workflow-release.cast', poster: 'npt:0:31' },
+    cast: { src: '/workflow-release-2026-12-27.cast', poster: 'npt:0:35.3' },
   },
   {
     name: 'digest',
@@ -68,7 +68,7 @@ const CATALOG: Entry[] = [
     what: "The project's last ten commits, summarized in three bullets and written to DIGEST.md.",
     steps: 'log → summary → digest',
     run: 'memdoor workflow run digest',
-    cast: { src: '/workflow-digest.cast', poster: 'npt:0:30' },
+    cast: { src: '/workflow-digest-2026-12-27.cast', poster: 'npt:0:17.5' },
   },
   {
     name: 'ship',
@@ -86,7 +86,7 @@ const CATALOG: Entry[] = [
     steps: 'review → approve → fix → check',
     gate: 'You read the review before anything is changed.',
     run: 'memdoor workflow run review --partition <commit>',
-    cast: { src: '/workflow-review.cast', poster: 'npt:0:48' },
+    cast: { src: '/workflow-review-2026-12-27.cast', poster: 'npt:1:00.2' },
   },
   {
     name: 'tui-check',
@@ -94,7 +94,7 @@ const CATALOG: Entry[] = [
     what: 'The real terminal, tested: a tmux pane runs memdoor tui against the gateway, types a prompt in a scratch project, keeps the screen, and the assertion is on the file the turn made — never on the echoed prompt, which is how its own first run passed falsely.',
     steps: 'tui → assert',
     run: 'memdoor workflow run tui-check',
-    cast: { src: '/workflow-tui-check.cast', poster: 'npt:0:25' },
+    cast: { src: '/workflow-tui-check-2026-12-27.cast', poster: 'npt:0:7.2' },
   },
 ];
 

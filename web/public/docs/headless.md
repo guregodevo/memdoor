@@ -72,7 +72,7 @@ exit code.
 | 3 | in a pipe, the agent asked a question nobody could answer and took the default; `--yes` answers the first option instead. At a terminal you answer it there. |
 | 130 | ctrl-c or a TERM signal ended it; the conversation keeps what ran, `memdoor resume <id>` continues it |
 
-![A turn from a script: the answer on stdout, the exit code, then the same run opened in a window](/headless.cast)
+![A turn from a script: the answer on stdout, the exit code, then the same run opened in a window](/headless-2026-12-27.cast#0:18.5)
 
 Each run is a conversation. Its id is on stderr at the end; `memdoor resume
 <id>` opens it in a window. `--conversation <id>` continues one.

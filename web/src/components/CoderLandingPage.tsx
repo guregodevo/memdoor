@@ -388,8 +388,8 @@ export function CoderLandingPage() {
           </p>
           <div className="mx-auto mb-10 w-full max-w-3xl">
             <Cast
-              src="/workflow-release.cast"
-              poster="npt:0:31"
+              src="/workflow-release-2026-12-27.cast"
+              poster="npt:0:35.3"
               caption="A real run: two steps in parallel, a merge, the run waiting at the gate until a person approves."
             />
           </div>
@@ -453,7 +453,7 @@ export function CoderLandingPage() {
               Recorded sessions.
             </h2>
             <p className="mx-auto mb-10 max-w-2xl text-center text-sm text-neutral-400">
-              Click one to play. Nothing is cut or staged.
+              Click one to play. Real sessions, with the waits shortened.
             </p>
             <DemoGallery />
             <p className="mt-8 text-center text-sm text-neutral-400">

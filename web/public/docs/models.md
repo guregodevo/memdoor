@@ -116,7 +116,7 @@ memdoor model providers z-ai/glm-5.3 # its hosts: precision, context, uptime, pr
 
 Models that cannot call a tool are left out: they cannot run an agent turn.
 
-![/model: each agent's ladder at real prices; pin a rung or any model](/demo-model.cast)
+![/model: each agent's ladder at real prices; pin a rung or any model](/demo-model-2026-12-27.cast#0:4.3)
 
 ## Pinning one
 

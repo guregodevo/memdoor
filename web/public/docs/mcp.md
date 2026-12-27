@@ -4,7 +4,7 @@ The coder uses tools from MCP servers you connect: issue tracker, database,
 docs, any service with an MCP server. Add one with `/mcp` in the TUI or
 `memdoor mcp` in a shell.
 
-![/mcp: a URL, a command line, a .mcp.json snippet, or the registry](/demo-mcp.cast)
+![/mcp: a URL, a command line, a .mcp.json snippet, or the registry](/demo-mcp-2026-12-27.cast#0:7.4)
 
 ## Adding one
 
