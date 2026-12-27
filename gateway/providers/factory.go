@@ -18,20 +18,35 @@ func NewClientFactory() *ClientFactory {
 
 // GetClientFor is the client for one agent's turn.
 func (f *ClientFactory) GetClientFor(ctx context.Context, agent string) (LLMClient, error) {
+	if p, model, ok := answering(ctx, agent); ok {
+		return p.Client(ctx, model), nil
+	}
+	return nil, fmt.Errorf("no model is configured: set a provider key (OPENROUTER_API_KEY, ANTHROPIC_API_KEY, …) or run memdoor connect")
+}
+
+// PromptCacheFor is how the provider answering agent's turn caches the prompt.
+func PromptCacheFor(ctx context.Context, agent string) CacheMode {
+	p, model, ok := answering(ctx, agent)
+	if !ok {
+		return CacheUnknown
+	}
+	return readerFor(p).PromptCache(ctx, p, model)
+}
+
+// answering is the provider and the model that answer agent's turn: the pinned
+// model, else the active engine's, else the first connected provider's.
+func answering(ctx context.Context, agent string) (Provider, string, bool) {
 	if m := ModelFromContext(ctx); m != "" {
 		if p, model, ok := FindModel(ctx, m); ok {
-			return p.Client(ctx, model.ID), nil
+			return p, model.ID, true
 		}
 	}
 	if re := ActiveRemoteEngine(); re != nil {
 		if p, ok := FindProvider(providerOfEngine(re)); ok && p.Connected() {
-			return p.Client(ctx, re.AnsweringModel(ctx, agent)), nil
+			return p, re.AnsweringModel(ctx, agent), true
 		}
 	}
-	if c, ok := connectedClient(ctx); ok {
-		return c, nil
-	}
-	return nil, fmt.Errorf("no model is configured: set a provider key (OPENROUTER_API_KEY, ANTHROPIC_API_KEY, …) or run memdoor connect")
+	return connectedModel(ctx)
 }
 
 // ModelName is the label a request carries before a provider names its
@@ -39,19 +54,10 @@ func (f *ClientFactory) GetClientFor(ctx context.Context, agent string) (LLMClie
 // gateway/context/limits.go.
 const ModelName = "default"
 
-// connectedClient answers a turn when no engine is active but a provider is
-// connected (memdoor connect keeps it in ~/.memdoor/providers.json and sets
-// no engine): the first connected chat provider on its first model. Without it a
-// connect-only setup read "ready" and every turn failed (review, 2026-10-04).
-func connectedClient(ctx context.Context) (LLMClient, bool) {
-	if p, model, ok := connectedModel(ctx); ok {
-		return p.Client(ctx, model), true
-	}
-	return nil, false
-}
-
 // connectedModel is the first connected chat provider and the first model it
-// lists: what answers when no engine was chosen at start.
+// lists: what answers when no engine was chosen at start (memdoor connect keeps
+// a provider in ~/.memdoor/providers.json and sets no engine). Without it a
+// connect-only setup read "ready" and every turn failed (review, 2026-10-04).
 func connectedModel(ctx context.Context) (Provider, string, bool) {
 	for _, p := range Providers() {
 		if !p.Connected() || p.API == APIDecisions {

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"memdoor/gateway/providers"
 	"memdoor/pkg/decision"
 	"memdoor/tools"
 )
@@ -277,5 +278,32 @@ func TestSubmittedToolsLeavesOutWhatTheTurnNames(t *testing.T) {
 	}
 	if got := submittedTools(withTurnToolsWithout(context.Background(), nil), all); len(got) != 3 {
 		t.Fatalf("nothing named: %v", got)
+	}
+}
+
+// Where the provider caches at breakpoints, the tools open the prompt: a turn
+// that narrows them writes the whole conversation to the cache again.
+func TestAProviderThatCachesAtBreakpointsKeepsTheToolbox(t *testing.T) {
+	for _, tc := range []struct {
+		setting string
+		mode    providers.CacheMode
+		narrows bool
+	}{
+		{"", providers.CacheMarked, false},
+		{"", providers.CacheAutomatic, true},
+		{"", providers.CacheUnknown, true},
+		{"on", providers.CacheMarked, true},
+		{"off", providers.CacheAutomatic, false},
+	} {
+		d := &familyDecider{choice: "answer", conf: 0.9}
+		r := &toolRouter{svc: d, read: func(string) string { return tc.setting },
+			cacheMode: func(context.Context, string) providers.CacheMode { return tc.mode }}
+		allow, without := r.routeTurn(context.Background(), "coder", "where is X")
+		if (allow != nil) != tc.narrows || without != nil {
+			t.Errorf("setting %q on %s: allow %v, without %v, want narrowed %v", tc.setting, tc.mode, allow, without, tc.narrows)
+		}
+		if asked := d.last.Questions != nil; asked != tc.narrows {
+			t.Errorf("setting %q on %s: asked the decision model %v, want %v", tc.setting, tc.mode, asked, tc.narrows)
+		}
 	}
 }

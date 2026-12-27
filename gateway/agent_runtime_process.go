@@ -254,13 +254,6 @@ func (ar *AgentRuntime) processMessage(ctx context.Context, userMessage string, 
 	// (mcp_tools.go).
 	ctx = withMCPTools(ctx)
 
-	// before_prompt_build: contributors may narrow the tools submitted for this
-	// turn (turn_tools.go). The decision-model router is one; it fails open.
-	allow, without := ar.toolRouter.routeTurn(ctx, agentName, userMessage)
-	if allow != nil {
-		ctx = withTurnToolsAllow(ctx, allow)
-	}
-	ctx = withTurnToolsWithout(ctx, without)
 	// Add new user message
 	userMsg := llm.NewUserMessage(llm.NewTextBlock(userMessage))
 	conversation = append(conversation, userMsg)
@@ -330,6 +323,16 @@ func (ar *AgentRuntime) processMessage(ctx context.Context, userMessage string, 
 		ctx = context.WithValue(ctx, sharedctx.SortKey, sessionString(session, sessionSortKey))
 		ctx = context.WithValue(ctx, sharedctx.OrderKey, sessionString(session, sessionOrderKey))
 	}
+
+	// before_prompt_build: contributors may narrow the tools submitted for this
+	// turn (turn_tools.go). The decision-model router is one; it fails open.
+	// After the pin: what it does depends on the model that answers.
+	allow, without := ar.toolRouter.routeTurn(ctx, agentName, userMessage)
+	if allow != nil {
+		ctx = withTurnToolsAllow(ctx, allow)
+	}
+	ctx = withTurnToolsWithout(ctx, without)
+
 	effort, effortFrom := ar.turnEffort(ctx, session, agentName, userMessage)
 	// A workflow task's model line may set the reply limit (`max_tokens N`),
 	// sent as asked (replyLimit).

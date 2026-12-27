@@ -15,7 +15,7 @@ import (
 // every turn waited eight minutes for a broker brain, then failed. A
 // connected OpenRouter (a built-in kept in the file) went out with no key:
 // its engine was copied from the environment's. Mutation checks: drop the
-// connectedClient fallback and GetClientFor errors; copy ByokEngine() in
+// connectedModel fallback and GetClientFor errors; copy ByokEngine() in
 // Provider.Engine again and the OpenRouter request carries no key.
 func TestAConnectedProviderAnswersWithNoEngine(t *testing.T) {
 	for _, tc := range []struct{ id, api, key string }{
