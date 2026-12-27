@@ -514,6 +514,10 @@ On Anthropic's own API the last tool schema is marked too. A marked prompt costs
 1.25x the input price when it is written to the cache, so a prompt sent only
 once costs more.
 
+Every turn sends the same tools, because a changed tool list loses the cache.
+Measured on twelve providers: [DECIDE.md](DECIDE.md), Tool routing; with costs:
+[Your key and the models](https://memdoor.ai/docs/your-key#prompt-caching).
+
 ## How a provider knows it is Memdoor (2026-10-24)
 
 Nothing phones home. Some providers read an app header and some do not.
