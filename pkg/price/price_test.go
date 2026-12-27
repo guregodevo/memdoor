@@ -26,3 +26,12 @@ func TestACurrencyIsShownWithItsOwnSign(t *testing.T) {
 		t.Fatal("blank is dollars, euros are not")
 	}
 }
+
+func TestAnUnstatedPriceIsNotShownAsFree(t *testing.T) {
+	if got := USD.FormatStated(0, true); got != "?" {
+		t.Errorf("unstated: %q", got)
+	}
+	if got := USD.FormatStated(0, false); got != "$0.00" {
+		t.Errorf("free: %q", got)
+	}
+}

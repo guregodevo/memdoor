@@ -53,3 +53,15 @@ func (c Currency) Symbol() string {
 func (c Currency) Format(perMillion float64) string {
 	return fmt.Sprintf("%s%.2f", c.Symbol(), perMillion)
 }
+
+// Unstated is shown for a price the provider does not state: zero would read
+// as free.
+const Unstated = "?"
+
+// FormatStated is Format, or Unstated when the provider states no price.
+func (c Currency) FormatStated(perMillion float64, noPrice bool) string {
+	if noPrice {
+		return Unstated
+	}
+	return c.Format(perMillion)
+}

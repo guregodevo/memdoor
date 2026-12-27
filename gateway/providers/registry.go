@@ -72,7 +72,9 @@ type Model struct {
 	OutPerM float64 `json:"out_per_m,omitempty"`
 	// Currency is what InPerM and OutPerM are in; blank is dollars.
 	Currency price.Currency `json:"currency,omitempty"`
-	Provider string         `json:"provider,omitempty"`
+	// NoPrice says the provider states no price, so a zero is unknown, not free.
+	NoPrice  bool   `json:"no_price,omitempty"`
+	Provider string `json:"provider,omitempty"`
 	// MaxOutput is the reply cap the reference states (reference.go); 0 =
 	// unknown.
 	MaxOutput int `json:"max_output,omitempty"`
@@ -374,6 +376,7 @@ func builtInProviders() []Provider {
 		Provider{ID: VendorLLMGateway, Name: "LLM Gateway", API: APIChat, Base: envOr("LLMGATEWAY_BASE_URL", llmGatewayDefaultBase), Key: os.Getenv("LLMGATEWAY_API_KEY"), KeySource: "env LLMGATEWAY_API_KEY", Context: llmGatewayDefaultContext, BuiltIn: true},
 		Provider{ID: VendorVercel, Name: "Vercel AI Gateway", API: APIChat, Base: envOr("VERCEL_BASE_URL", vercelDefaultBase), Key: vercelKey(), KeySource: "env " + vercelKeyVar(), Context: vercelDefaultContext, BuiltIn: true},
 		Provider{ID: VendorAIMLAPI, Name: "AI/ML API", API: APIChat, Base: envOr("AIMLAPI_BASE_URL", aimlapiDefaultBase), Key: os.Getenv("AIMLAPI_API_KEY"), KeySource: "env AIMLAPI_API_KEY", Context: aimlapiDefaultContext, BuiltIn: true},
+		Provider{ID: VendorPacket, Name: "packet.ai", API: APIChat, Base: envOr("PACKET_AI_BASE_URL", packetDefaultBase), Key: os.Getenv("PACKET_AI_API_KEY"), KeySource: "env PACKET_AI_API_KEY", Context: packetDefaultContext, BuiltIn: true},
 		Provider{ID: OpenRouterID, Name: "OpenRouter", API: APIOpenRouter, Base: OpenRouterBase, Key: byokEnvKey(), KeySource: "env " + ByokKeyVar(), Context: byokCtxLen, BuiltIn: true},
 		Provider{ID: TypeSafeID, Name: "TypeSafe (Jev, decisions)", API: APIDecisions, Base: envOr("MEMDOOR_SYSTEMONE_URL", typesafeDefault), Key: typesafeKey(), KeySource: "env " + typesafeKeyVar(), BuiltIn: true},
 	)
@@ -504,6 +507,9 @@ func ModelsOf(ctx context.Context, p Provider) ([]Model, error) {
 					list[i].InPerM, list[i].OutPerM = lim.InPerM, lim.OutPerM
 				}
 			}
+		}
+		if list[i].InPerM > 0 || list[i].OutPerM > 0 {
+			list[i].NoPrice = false // the reference stated one
 		}
 	}
 	if err != nil && len(list) == 0 {
@@ -740,6 +746,8 @@ func providerOfEngine(re *RemoteEngine) string {
 		return VendorVercel
 	case re.Vendor == VendorAIMLAPI:
 		return VendorAIMLAPI
+	case re.Vendor == VendorPacket:
+		return VendorPacket
 	}
 	return ""
 }
