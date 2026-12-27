@@ -85,6 +85,7 @@ const docsStructure: DocEntry[] = [
     children: [
       { title: 'No key: run on an open-weight model', path: 'open-weight' },
       { title: 'Team solve: the result', path: 'team-solve' },
+      { title: 'Team solve 35B: the result', path: 'team-solve-35b' },
     ],
   },
   {
