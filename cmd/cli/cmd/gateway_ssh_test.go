@@ -18,9 +18,11 @@ import (
 
 // fakeSSH is an ssh that forwards the -L port it is given and lives until
 // its stdin ends, as the real one with `cat` on the box does; with
-// FAKE_SSH_DENY set it refuses the way a box without our key does.
+// FAKE_SSH_DENY set it refuses the way a box without our key does. It
+// forwards in one loop, with no thread: on a CI runner short of threads one
+// refused start ended the forward for good (2026-12-27).
 const fakeSSH = `#!/usr/bin/env python3
-import os, socket, sys, threading
+import os, select, socket, sys
 args = sys.argv[1:]
 if os.environ.get("FAKE_SSH_DENY"):
     sys.stderr.write("me@box: Permission denied (publickey).\n"); sys.exit(255)
@@ -29,28 +31,27 @@ if args[-1] == "cat":
     lh, lp, rh, rp = spec.rsplit(":", 3)
     srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind((lh, int(lp))); srv.listen(8)
-    def pipe(a, b):
-        try:
-            while True:
-                d = a.recv(65536)
-                if not d: break
-                b.sendall(d)
-        except OSError: pass
-        finally:
-            try: b.shutdown(socket.SHUT_WR)
-            except OSError: pass
-    def serve():
-        while True:
-            c, _ = srv.accept()
-            try:
-                r = socket.create_connection((rh, int(rp)))
-            except OSError:
-                c.close(); continue  # as ssh: a forward nobody answers closes that one connection
-            threading.Thread(target=pipe, args=(c, r), daemon=True).start()
-            threading.Thread(target=pipe, args=(r, c), daemon=True).start()
-    threading.Thread(target=serve, daemon=True).start()
-    sys.stdin.buffer.read()
-    sys.exit(0)
+    peer = {}  # each open end of a forwarded connection -> the other end
+    while True:
+        ready, _, _ = select.select([sys.stdin, srv, *peer], [], [])
+        for r in ready:
+            if r is sys.stdin:
+                if not os.read(0, 65536): sys.exit(0)
+            elif r is srv:
+                c, _ = srv.accept()
+                try: g = socket.create_connection((rh, int(rp)))
+                except OSError:
+                    c.close(); continue  # as ssh: a forward nobody answers closes that one connection
+                peer[c], peer[g] = g, c
+            elif r in peer:
+                try:
+                    d = r.recv(65536)
+                    if d: peer[r].sendall(d); continue
+                except OSError: pass
+                other = peer.pop(r)  # this end is done: say so to the other, which may still be sending
+                try: other.shutdown(socket.SHUT_WR)
+                except OSError: pass
+                if other not in peer: r.close(); other.close()
 box = os.environ.get("FAKE_SSH_BOX")
 if box:
     cmd = args[-1]
