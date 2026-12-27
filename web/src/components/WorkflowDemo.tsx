@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import 'asciinema-player/dist/bundle/asciinema-player.css';
 
-// WorkflowDemo plays REAL `memdoor tui` sessions, recorded 2026-10-02 on a
+// WorkflowDemo plays REAL `memdoor tui` sessions, the workflow one recorded 2026-12-27 on a
 // clean checkout of this repository: one sentence typed, the coder loading
 // the workflow skill, writing the task files, calling its workflow tool, and
 // the DAG drawing itself in the window until `■ … done`. Each cast is the
@@ -46,8 +46,8 @@ const TAKES = [
     key: 'workflows',
     label: 'Workflows',
     ask: 'Vet and tests in parallel, release notes from the last 8 commits, wait for my approval, announce.',
-    cast: '/workflow-release.cast',
-    poster: 'npt:0:31',
+    cast: '/workflow-release-2026-12-27.cast',
+    poster: 'npt:0:35.3',
     what: 'two at once → a merge → waits for you → goes on',
   },
   {
@@ -77,9 +77,10 @@ const TAKES = [
     key: 'cost',
     label: 'Cost saving',
     ask: 'Where does a turn give up when the same tool keeps failing?',
-    cast: '/demo.cast',
-    poster: 'npt:0:12',
-    what: 'jgrep kept 6 of 29 hunks, jread 4 of 41 sections · −49% tokens on this turn',
+    // Recorded 2026-12-27, v1.852.0 on glm-5.3-flash, Jev judging.
+    cast: '/judged-reads-2026-12-27.cast',
+    poster: 'npt:0:8.6',
+    what: 'jgrep kept 10 of 15 hunks · the answer with its files and lines',
   },
 ] as const;
 

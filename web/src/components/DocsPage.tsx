@@ -300,7 +300,7 @@ export function DocsPage() {
                     components={{
                       pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
                       img: ({ src, alt }) =>
-                        src && src.endsWith('.cast') ? <Cast src={src} caption={alt || undefined} /> : <img src={src} alt={alt} />,
+                        src && /\.cast(#|$)/.test(src) ? <Cast src={src.split('#')[0]} poster={src.includes('#') ? `npt:${src.split('#')[1]}` : undefined} caption={alt || undefined} /> : <img src={src} alt={alt} />,
                       h2: ({ children }) => <h2 id={slugify(nodeText(children))}>{children}</h2>,
                       h3: ({ children }) => <h3 id={slugify(nodeText(children))}>{children}</h3>,
                       a: ({ href, children, ...props }) => {

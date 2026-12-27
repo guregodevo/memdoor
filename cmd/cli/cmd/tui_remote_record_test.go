@@ -14,8 +14,7 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-// The landing page's recording (web/public/remote.cast, played by
-// web/src/components/RemoteDemo.tsx) is made here: this joins a live
+// A recording of /remote as the phone receives it is made here: this joins a live
 // conversation as its browser, asks for a phone-sized terminal, types a
 // question a key at a time and writes every screen frame the page would draw
 // to an asciinema v2 cast. Skipped unless asked for:
@@ -23,7 +22,7 @@ import (
 //	cd /tmp/memdoor && MEMDOOR_REMOTE_URL=http://localhost:18789 \
 //	    MEMDOOR_BILLING_TOKEN=<local gateway token> memdoor tui   # then /remote
 //	MEMDOOR_REMOTE_URL=http://localhost:18789 REC_ID=<the link's id> \
-//	    REC_OUT=web/public/remote.cast REC_Q="<the question>" \
+//	    REC_OUT=remote.cast REC_Q="<the question>" \
 //	    go test ./cmd/cli/cmd/ -run TestRecordRemoteCast -v
 func TestRecordRemoteCast(t *testing.T) {
 	id, out, question := os.Getenv("REC_ID"), os.Getenv("REC_OUT"), os.Getenv("REC_Q")

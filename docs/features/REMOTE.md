@@ -169,8 +169,3 @@ MEMDOOR_BILLING_TOKEN=<your local gateway token> memdoor tui
 Then `/remote`, and open the link in a browser on the same machine (WebCrypto
 needs https or localhost). For the page's own code, `cd web && npx vite` proxies
 `/api/relay` to the gateway.
-
-## The landing page's recording
-
-`web/public/remote.cast` is a real session recorded on the browser's side of the
-relay at 50x34: see the comment in `web/src/components/RemoteDemo.tsx`.
