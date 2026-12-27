@@ -109,10 +109,10 @@ else, so it never approves a repo's own servers by the way.
   `mcp__list_resources` and `mcp__read_resource` (Claude Code's two
   tools), not one tool per resource.
 - An agent whose palette carries `mcp` gets them; the coder's does.
-- Cost: every tool's schema travels on every request. With the decision
-  model, tool routing offers an `mcp` family only on a turn whose project
-  has connected servers, its description naming them, so the schemas go
-  only on turns that need them. Without it, they go on every turn.
+- Cost: every tool's schema travels on every request. The
+  provider's prompt cache covers the repeats. With `decision_tool_routing`
+  on, tool routing offers an `mcp` family, its description naming the
+  servers, so the schemas go only on turns that need them.
 
 ## Prompts
 

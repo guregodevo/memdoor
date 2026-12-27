@@ -10,7 +10,7 @@ when two did, a whole log when ten lines answered. That text stays in the
 conversation and is resent on later calls.
 
 The fix: a decision model filters search hits, file sections and logs
-against the task, selects the tools the turn needs and checks progress.
+against the task and checks progress.
 A stalled turn stops instead of spending more calls.
 
 Measured: 44 runs, 22 pairs with decisions off and on, 22 of 22 tasks

@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"memdoor/gateway/providers"
 	"memdoor/pkg/decision"
 	"memdoor/tools"
 )
@@ -174,29 +173,32 @@ func hasTool(xs []string, x string) bool {
 	return false
 }
 
-// A fresh workspace has no settings rows, and the per-turn toolbox must still
-// work: it is one of the three things the product is sold on (onboarding walk,
-// 2026-09-27). Explicit off is still off.
-func TestToolRoutingIsOnByDefault(t *testing.T) {
-	for _, on := range []string{"", "on", "1", "true", "anything"} {
+// The tools open the prompt: a turn with other tools than the last one loses
+// the provider's cache of the conversation, so a fresh workspace, which has no
+// settings rows, sends the same tools every turn and asks no routing question.
+func TestToolRoutingIsOffByDefault(t *testing.T) {
+	for _, on := range []string{"on", "1", "true"} {
 		if !toolRoutingOn(on) {
-			t.Errorf("%q must leave routing on", on)
+			t.Errorf("%q must turn routing on", on)
 		}
 	}
-	for _, off := range []string{"off", "OFF", "0", "false", "no"} {
+	for _, off := range []string{"", " ", "off", "OFF", "0", "false", "no"} {
 		if toolRoutingOn(off) {
-			t.Errorf("%q must turn routing off", off)
+			t.Errorf("%q must leave routing off", off)
 		}
 	}
-	// And the router follows: a workspace with no setting still narrows.
 	settings := map[string]string{}
-	r := &toolRouter{svc: &familyDecider{choice: "change", conf: 0.9}, read: func(k string) string { return settings[k] }}
-	if allow := r.route(context.Background(), "coder", "fix the throttle test"); allow == nil {
-		t.Error("a fresh workspace must still get a narrowed toolbox")
+	d := &familyDecider{choice: "change", conf: 0.9}
+	r := &toolRouter{svc: d, read: func(k string) string { return settings[k] }}
+	if allow, without := r.routeTurn(context.Background(), "coder", "fix the throttle test"); allow != nil || without != nil {
+		t.Errorf("a fresh workspace keeps the whole toolbox: allow %v, without %v", allow, without)
 	}
-	settings[settingToolRouting] = "off"
-	if allow := r.route(context.Background(), "coder", "fix the throttle test"); allow != nil {
-		t.Error("decision_tool_routing=off must be honoured")
+	if d.last.Questions != nil {
+		t.Error("a fresh workspace must not ask the routing question")
+	}
+	settings[settingToolRouting] = "on"
+	if allow := r.route(context.Background(), "coder", "fix the throttle test"); allow == nil {
+		t.Error("decision_tool_routing=on must narrow")
 	}
 }
 
@@ -278,32 +280,5 @@ func TestSubmittedToolsLeavesOutWhatTheTurnNames(t *testing.T) {
 	}
 	if got := submittedTools(withTurnToolsWithout(context.Background(), nil), all); len(got) != 3 {
 		t.Fatalf("nothing named: %v", got)
-	}
-}
-
-// Where the provider caches at breakpoints, the tools open the prompt: a turn
-// that narrows them writes the whole conversation to the cache again.
-func TestAProviderThatCachesAtBreakpointsKeepsTheToolbox(t *testing.T) {
-	for _, tc := range []struct {
-		setting string
-		mode    providers.CacheMode
-		narrows bool
-	}{
-		{"", providers.CacheMarked, false},
-		{"", providers.CacheAutomatic, true},
-		{"", providers.CacheUnknown, true},
-		{"on", providers.CacheMarked, true},
-		{"off", providers.CacheAutomatic, false},
-	} {
-		d := &familyDecider{choice: "answer", conf: 0.9}
-		r := &toolRouter{svc: d, read: func(string) string { return tc.setting },
-			cacheMode: func(context.Context, string) providers.CacheMode { return tc.mode }}
-		allow, without := r.routeTurn(context.Background(), "coder", "where is X")
-		if (allow != nil) != tc.narrows || without != nil {
-			t.Errorf("setting %q on %s: allow %v, without %v, want narrowed %v", tc.setting, tc.mode, allow, without, tc.narrows)
-		}
-		if asked := d.last.Questions != nil; asked != tc.narrows {
-			t.Errorf("setting %q on %s: asked the decision model %v, want %v", tc.setting, tc.mode, asked, tc.narrows)
-		}
 	}
 }

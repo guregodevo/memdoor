@@ -137,7 +137,7 @@ Each door with its exit codes: [Headless, then attached](/docs/headless).
 
 ## The decision model
 
-Judged reads, the per-turn toolbox and the stop instead of a loop. Free.
+Judged reads and the stop instead of a loop. Free.
 Enabled by an OpenRouter key or a decision key (`memdoor connect typesafe`)
 beside any chat provider. With neither, tools return unjudged output.
 

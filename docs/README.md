@@ -82,7 +82,7 @@ Feature-focused walkthroughs (`docs/features/`):
 - **[Authentication](features/authentication.md)**
 - **[Browser Automation](features/BROWSER_AUTOMATION.md)** — `memdoor chrome run` DSL
 - **[Channels & Threading](features/channels-and-threading.md)**
-- **[Decisions](features/DECIDE.md)** — Jev through OpenRouter: jgrep / jread / jlogs, per-turn tool routing, the message gate
+- **[Decisions](features/DECIDE.md)** — Jev through OpenRouter: jgrep / jread / jlogs, the message gate
 - **[Scheduled checks and cron jobs](features/cron-jobs.md)** — the coder's own `cron` tool, and `memdoor cron add`
 - **[Workflows](features/WORKFLOWS.md)** — a DAG of agent tasks from a sentence, on mario (free; the hosted run state is Pro)
 - **[MCP servers](features/MCP.md)** — `/mcp`: the person's servers, OAuth, the registry

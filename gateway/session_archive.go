@@ -53,8 +53,7 @@ func archiveSettingOn(read func(key string) string) bool {
 	return switchOn(read(settingSessionArchive))
 }
 
-// switchOn is off for the spellings the rest of the gateway takes for off
-// (tool_routing.go toolRoutingOn).
+// switchOn is off for the spellings the rest of the gateway takes for off.
 func switchOn(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "off", "0", "false", "no":

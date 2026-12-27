@@ -236,15 +236,19 @@ func usageView(header string, decisions bool, m meterMonth, s savings.Summary) s
 		}
 	}
 	if t := s.TokensSaved(); t > 0 {
-		fmt.Fprintf(&b, "\nThe decision model kept **≈%s input tokens** out of those requests: %s of judged reads and %s of tool schemas.",
-			humanCount(t), humanBytes(s.JudgedRaw-s.JudgedKept), humanBytes(s.ToolboxSaved))
+		fmt.Fprintf(&b, "\nThe decision model kept **≈%s input tokens** out of those requests: %s of judged reads",
+			humanCount(t), humanBytes(s.JudgedRaw-s.JudgedKept))
+		if s.ToolboxSaved > 0 {
+			fmt.Fprintf(&b, " and %s of tool schemas", humanBytes(s.ToolboxSaved))
+		}
+		b.WriteString(".")
 		if s.EarlyStops > 0 {
 			fmt.Fprintf(&b, " %d turn%s ended for want of progress.", s.EarlyStops, plural(s.EarlyStops))
 		}
 		b.WriteString("\n`memdoor savings` prices it.\n")
 	} else {
 		if decisions {
-			b.WriteString("\nThe decision model has kept nothing out yet this month: it works through jgrep, jread and the per-turn toolbox.\n")
+			b.WriteString("\nThe decision model has kept nothing out yet this month: it works through jgrep and jread.\n")
 		} else {
 			b.WriteString("\nThe decision model is off: `memdoor connect typesafe` turns it on with any provider (or an OpenRouter key).\n")
 		}
