@@ -616,6 +616,7 @@ type catalogModel struct {
 	InPerM   float64        `json:"in_per_m"`
 	OutPerM  float64        `json:"out_per_m"`
 	Currency price.Currency `json:"currency"`
+	NoPrice  bool           `json:"no_price"`
 }
 
 // searchModelCatalog asks the gateway for the catalogue (it reads the
@@ -651,7 +652,7 @@ func renderModelCatalog(query string, models []catalogModel) string {
 		if prov == "" {
 			prov = "openrouter"
 		}
-		fmt.Fprintf(&b, "  %-10s %-40s %5dk  %s / %s  %s\n", prov, m.ID, m.Context/1000, m.Currency.Format(m.InPerM), m.Currency.Format(m.OutPerM), m.Name)
+		fmt.Fprintf(&b, "  %-10s %-40s %5dk  %s / %s  %s\n", prov, m.ID, m.Context/1000, m.Currency.FormatStated(m.InPerM, m.NoPrice), m.Currency.FormatStated(m.OutPerM, m.NoPrice), m.Name)
 	}
 	b.WriteString("/model <id> pins one for this conversation; /model <provider>:<id> when two providers list it.")
 	return b.String()
@@ -717,7 +718,7 @@ func tuiModelCatalog(q, provider string) ([]ui.CatalogModel, error) {
 	}
 	out := make([]ui.CatalogModel, 0, len(models))
 	for _, m := range models {
-		out = append(out, ui.CatalogModel{ID: m.ID, Provider: m.Provider, Name: m.Name, Context: m.Context, Band: m.Band, InPerM: m.InPerM, OutPerM: m.OutPerM, Currency: m.Currency})
+		out = append(out, ui.CatalogModel{ID: m.ID, Provider: m.Provider, Name: m.Name, Context: m.Context, Band: m.Band, InPerM: m.InPerM, OutPerM: m.OutPerM, Currency: m.Currency, NoPrice: m.NoPrice})
 	}
 	return out, nil
 }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- packet.ai (Token Factory) is a provider: `memdoor connect packet`, or `PACKET_AI_API_KEY`.
+
 ### Changed
 
 - With a decision model connected, a correction that holds for the project ("no, we keep one function per file here") is now saved to its `AGENTS.md` and shown in the window; set `decision_keep_rules` to `off` to turn this off.

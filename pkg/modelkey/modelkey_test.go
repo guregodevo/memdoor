@@ -154,3 +154,13 @@ func TestTheNameBreaksATieAndFindsAShapelessKey(t *testing.T) {
 		}
 	}
 }
+
+func TestPacketKeyIsFoundByItsShape(t *testing.T) {
+	if ps := ProvidersOf("hai_tf-" + strings.Repeat("aB3", 10)); len(ps) != 1 || ps[0] != ProviderPacket {
+		t.Errorf("a Token Factory key: %v", ps)
+	}
+	// The key of packet.ai's GPU API runs no model.
+	if ps := ProvidersOf("pk_live_" + strings.Repeat("aB3", 10)); ps != nil {
+		t.Errorf("a GPU API key: %v", ps)
+	}
+}

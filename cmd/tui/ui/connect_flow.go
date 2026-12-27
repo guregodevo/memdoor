@@ -85,6 +85,7 @@ var standardConnectKinds = []ConnectKind{
 	{"groq", "Groq", "chat", "https://api.groq.com/openai/v1", "an API key from console.groq.com", false, "GROQ_API_KEY", false},
 	{"baseten", "Baseten", "chat", "https://inference.baseten.co/v1", "an API key from app.baseten.co", false, "BASETEN_API_KEY", false},
 	{"llmgateway", "LLM Gateway (one key, many vendors)", "chat", "https://api.llmgateway.io/v1", "an API key from llmgateway.io", false, "LLMGATEWAY_API_KEY", false},
+	{"packet", "packet.ai (Token Factory)", "chat", "https://api.packet.ai/v1", "a Token Factory key (hai_tf-…) from dash.packet.ai, after verifying a phone", false, "PACKET_AI_API_KEY", false},
 	{"gateway", "Company AI gateway", "", "https://ai-gateway.example.com/ai", "the base before /v1; a personal or service-account token", true, "", false},
 	{"custom", "Any OpenAI-compatible endpoint", "", "https://host/v1", "a base URL and its key", true, "", false},
 	// Anthropic is the last chat provider on the list (the maintainer,

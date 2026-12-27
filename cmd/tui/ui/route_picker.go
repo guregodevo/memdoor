@@ -37,6 +37,7 @@ type CatalogModel struct {
 	InPerM   float64        // list price per million input tokens
 	OutPerM  float64        // per million output tokens
 	Currency price.Currency // what the prices are in; blank is dollars
+	NoPrice  bool           // the provider states no price
 }
 
 // ProviderSummary is one provider as a bare /model-search lists them.
@@ -486,7 +487,7 @@ func (m Model) renderRoutePicker() string {
 			if prov == "" {
 				prov = "openrouter"
 			}
-			rows = append(rows, fmt.Sprintf("%-10s %-40s %5dk  %s  %s", prov, c.ID, c.Context/1000, priceCell(c.InPerM, c.OutPerM, c.Currency), c.Name))
+			rows = append(rows, fmt.Sprintf("%-10s %-40s %5dk  %s  %s", prov, c.ID, c.Context/1000, priceCell(c.InPerM, c.OutPerM, c.Currency, c.NoPrice), c.Name))
 		}
 	} else {
 		how := hostSorts[p.sortIdx].label
@@ -500,7 +501,7 @@ func (m Model) renderRoutePicker() string {
 			if q == "" || q == "unknown" {
 				q = "—"
 			}
-			row := fmt.Sprintf("%2d. %-22s %-6s %5dk  %3d%%  %s  %s", i+1, h.Slug, q, h.Context/1000, h.Uptime, priceCell(h.InPerM, h.OutPerM, ""), h.Name)
+			row := fmt.Sprintf("%2d. %-22s %-6s %5dk  %3d%%  %s  %s", i+1, h.Slug, q, h.Context/1000, h.Uptime, priceCell(h.InPerM, h.OutPerM, "", false), h.Name)
 			if h.Excluded {
 				row += "  (never used: policy)"
 			} else if !h.Tools {
@@ -556,6 +557,6 @@ func (m Model) renderRoutePicker() string {
 
 // priceCell is "$0.04 / $0.50" padded to a column: the real list price per
 // million tokens, in and out.
-func priceCell(in, out float64, c price.Currency) string {
-	return fmt.Sprintf("%7s / %-7s", c.Format(in), c.Format(out))
+func priceCell(in, out float64, c price.Currency, noPrice bool) string {
+	return fmt.Sprintf("%7s / %-7s", c.FormatStated(in, noPrice), c.FormatStated(out, noPrice))
 }

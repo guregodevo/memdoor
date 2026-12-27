@@ -372,8 +372,8 @@ steps in before its quota ran out. The maintainer enabled billing on the key and
   for input and `generated` for output, per `per` tokens. `reasoning` marks
   Thinking. `z-ai/glm-5.3-flash` ($0.15 / $0.50, 1M / 131k) leads the list so
   `memdoor connect aimlapi` probes it. The key has no shape `pkg/modelkey`
-  checks, so it is found under its name. AI/ML API is last in the vendor
-  order, after Vercel. Every request to `api.aimlapi.com`, and no other host,
+  checks, so it is found under its name. AI/ML API follows Vercel in the
+  vendor order. Every request to `api.aimlapi.com`, and no other host,
   carries `X-AIMLAPI-Source: agent/memdoor`, the header AI/ML API reads
   (`TestATurnOnAIMLAPICarriesItsSource`); `MEMDOOR_OPENROUTER_ATTRIBUTION=0`
   leaves it off.
@@ -394,6 +394,15 @@ steps in before its quota ran out. The maintainer enabled billing on the key and
   The answer names the model by its alias (`glm-5.3-flash`), so the status
   line shows that name after the first turn; the alias resolves to the same
   model.
+
+- **packet.ai** (2026-12-27): a built-in provider and `/connect` kind
+  (`packet`, `PACKET_AI_API_KEY`, base `https://api.packet.ai/v1`;
+  `PACKET_AI_BASE_URL` replaces it), the OpenAI chat shape. Its list states a
+  model's window and status under `hai`. A model that is not ready is left out.
+  The list states no price: `memdoor providers --models packet`,
+  `memdoor model search` and the picker show `?`, and a first start cannot pick
+  the cheapest model (#206). Name one with `MEMDOOR_MODEL`. packet.ai is last
+  in the vendor order.
 
 
 - **Attribution as a field** (`gateway/providers/attribution.go`): user, team,

@@ -150,10 +150,10 @@ func TestProviderPickerThenAProvidersModels(t *testing.T) {
 // A price is drawn in the currency its provider states: a euro figure with
 // a dollar sign reads as a different price.
 func TestThePriceCellKeepsTheCurrency(t *testing.T) {
-	if got := priceCell(0.2, 0.6, ""); got != "  $0.20 / $0.60  " {
+	if got := priceCell(0.2, 0.6, "", false); got != "  $0.20 / $0.60  " {
 		t.Fatalf("dollars as before: %q", got)
 	}
-	if got := priceCell(0.09, 0.28, price.EUR); got != "  €0.09 / €0.28  " {
+	if got := priceCell(0.09, 0.28, price.EUR, false); got != "  €0.09 / €0.28  " {
 		t.Fatalf("euros: %q", got)
 	}
 }
