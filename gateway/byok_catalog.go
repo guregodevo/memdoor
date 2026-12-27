@@ -27,7 +27,9 @@ type byokModel struct {
 	Band    string  `json:"band"`
 	InPerM  float64 `json:"in_per_m"`
 	OutPerM float64 `json:"out_per_m"`
-	Created int64   `json:"created"`
+	// CacheWritePerM: the price of writing the prompt cache, 0 when none is stated.
+	CacheWritePerM float64 `json:"cache_write_per_m,omitempty"`
+	Created        int64   `json:"created"`
 	// Reasoning: the model takes OpenRouter's reasoning parameter.
 	Reasoning bool `json:"reasoning,omitempty"`
 	// MaxOutput: the top host's completion cap (top_provider.max_completion_tokens).
@@ -52,7 +54,7 @@ func byokModels(key string) ([]providers.Model, error) {
 	}
 	out := make([]providers.Model, 0, len(list))
 	for _, m := range list {
-		out = append(out, providers.Model{ID: m.ID, Name: m.Name, Context: m.Context, Tools: m.Tools, InPerM: m.InPerM, OutPerM: m.OutPerM, MaxOutput: m.MaxOutput, Thinking: m.Reasoning})
+		out = append(out, providers.Model{ID: m.ID, Name: m.Name, Context: m.Context, Tools: m.Tools, InPerM: m.InPerM, OutPerM: m.OutPerM, CacheWritePerM: m.CacheWritePerM, MaxOutput: m.MaxOutput, Thinking: m.Reasoning})
 	}
 	return out, nil
 }
@@ -96,6 +98,7 @@ func (c *byokCatalog) models(key string) ([]byokModel, error) {
 			Pricing       struct {
 				Prompt     string `json:"prompt"`
 				Completion string `json:"completion"`
+				CacheWrite string `json:"input_cache_write"`
 			} `json:"pricing"`
 			TopProvider struct {
 				MaxCompletionTokens int `json:"max_completion_tokens"`
@@ -123,9 +126,10 @@ func (c *byokCatalog) models(key string) ([]byokModel, error) {
 		}
 		in, _ := strconv.ParseFloat(m.Pricing.Prompt, 64)
 		outP, _ := strconv.ParseFloat(m.Pricing.Completion, 64)
+		cacheWrite, _ := strconv.ParseFloat(m.Pricing.CacheWrite, 64)
 		out = append(out, byokModel{
 			ID: m.ID, Name: m.Name, Context: m.ContextLength, Tools: true,
-			Band: byokBand(in), InPerM: in * 1e6, OutPerM: outP * 1e6, Created: m.Created, Reasoning: reasoning,
+			Band: byokBand(in), InPerM: in * 1e6, OutPerM: outP * 1e6, CacheWritePerM: cacheWrite * 1e6, Created: m.Created, Reasoning: reasoning,
 			MaxOutput: m.TopProvider.MaxCompletionTokens,
 		})
 	}

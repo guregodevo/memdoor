@@ -1,6 +1,8 @@
 package gateway
 
 import (
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -28,5 +30,29 @@ func TestCatalogueIsNotFetchedWithoutAKey(t *testing.T) {
 	var c byokCatalog
 	if _, err := c.models(""); err == nil || !strings.Contains(err.Error(), "no OpenRouter key") {
 		t.Fatalf("empty key must not fetch: %v", err)
+	}
+}
+
+type cannedReply string
+
+func (c cannedReply) RoundTrip(r *http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(string(c))), Request: r}, nil
+}
+
+// The cache-write price says which Qwen models need a cache breakpoint
+// (providers/prompt_cache.go).
+func TestTheCatalogueKeepsTheCacheWritePrice(t *testing.T) {
+	old := http.DefaultTransport
+	http.DefaultTransport = cannedReply(`{"data":[
+		{"id":"qwen/a","supported_parameters":["tools"],"pricing":{"prompt":"0.000001","input_cache_write":"0.00000125"}},
+		{"id":"qwen/b","supported_parameters":["tools"],"pricing":{"prompt":"0.000001"}}]}`)
+	defer func() { http.DefaultTransport = old }()
+	var c byokCatalog
+	list, err := c.models("k")
+	if err != nil || len(list) != 2 {
+		t.Fatalf("%+v %v", list, err)
+	}
+	if list[0].CacheWritePerM != 1.25 || list[1].CacheWritePerM != 0 {
+		t.Fatalf("cache-write prices: %+v", list)
 	}
 }
