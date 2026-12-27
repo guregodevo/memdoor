@@ -33,7 +33,7 @@ Shift+Tab flips it: [team mode](/docs/team-mode)), the thinking effort
 (ctrl+t cycles auto, low, medium, high), then
 the keys that apply. The header names the version that runs.
 
-![A question on this repository: judged reads, the answer with file:line](/demo.cast)
+![One sentence: two files read and changed, a test added, the tests run, the receipt line](/fix-and-test.cast)
 
 ## In its own worktree
 

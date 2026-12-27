@@ -57,6 +57,15 @@ const DEMOS = [
     note: 'the panel: runs, and a run\'s graph with every task\'s time',
   },
   {
+    // Recorded 2026-12-27 on a two-file Python project, the released v1.852.0 on glm-5.3-flash. The frames are the
+    // session's own; the last one is held so it can be read.
+    title: 'A fix, its test, the receipt',
+    ask: 'reject discounts above 100% with a ValueError, add a test, run the tests',
+    cast: '/fix-and-test.cast',
+    poster: 'npt:0:15',
+    note: 'two files read → one diff → tests run → ✓ checked: 2 files changed · PASS · 15 s',
+  },
+  {
     // Recorded 2026-12-26 on a two-file Go project, the window on glm-5.3-flash, Jev judging.
     title: 'The suggested next message',
     ask: 'Why does TestTotal fail? Explain only, change nothing. Then Tab and Enter.',
