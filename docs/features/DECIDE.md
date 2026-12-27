@@ -153,7 +153,7 @@ the hint names that provider and its reason instead.
 
 | setting (`PUT /api/workspace/settings`) | values | effect |
 |---|---|---|
-| `decision_tool_routing` | `on` / `off` | narrow the tools each turn submits (below) |
+| `decision_tool_routing` | empty (default) / `on` / `off` | narrow the tools each turn submits (below). Empty narrows except on a provider that caches at breakpoints; `on` narrows there too |
 | `tool_families` | JSON | override or add routing families per agent |
 | `decision_turn_verdict` | `on` (default) / `off` | ask whether a turn-ending reply only announces work, and retry it once |
 | `decision_turn_stop` | `on` (default) / `off` | when the shadow score says the last steps made no progress, ask whether the run is stuck and end it with a wrap-up |
@@ -299,6 +299,12 @@ Since 2026-09-30 it carries `web_search` and `web_fetch`
 ([WEB_SEARCH.md](WEB_SEARCH.md)): the `research` family is theirs, and
 `investigate` has them too, for an error message or a library the machine
 has no answer for.
+Since 2026-12-27 a turn keeps the whole toolbox when the provider caches at
+breakpoints (`marked` in [PROVIDERS.md](PROVIDERS.md), Prompt caching): Claude,
+and some Qwen models on OpenRouter. The tools open the prompt there. A turn with
+other tools than the last one writes the whole conversation to the cache again,
+at 1.25x the input price. No routing question is asked. Setting
+`decision_tool_routing` to `on` narrows there too.
 
 **Turn-end verdict** (`gateway/turn_verdict.go`) — a reply
 with no tool call ends the turn. When it ends on an announcement ("Now
