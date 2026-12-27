@@ -22,7 +22,7 @@ const euRouterList = `{"object":"list","data":[
  {"id":"glm-5.3-flash","name":"GLM 5.3 Flash","context_length":1048576,
   "architecture":{"input_modalities":["text"]},"top_provider":{"context_length":1048576,"max_completion_tokens":131072},
   "supported_parameters":["max_tokens","tools","tool_choice","reasoning_effort","stream"],"supported_api_endpoints":["chat.completions","responses"],
-  "pricing":{"prompt":"0.0000001","completion":"0.00000035","currency":"USD"}},
+  "pricing":{"prompt":"0.0000001","completion":"0.00000035","input_cache_write":"0.000000125","currency":"USD"}},
  {"id":"mistral-small-3.2-24b","name":"Mistral Small 3.2","context_length":131072,
   "architecture":{"input_modalities":["text","image"]},"top_provider":{"context_length":131072,"max_completion_tokens":131072},
   "supported_parameters":["tools","tool_choice"],"supported_api_endpoints":["chat.completions"],
@@ -67,10 +67,10 @@ func TestEURouterListsChatModelsWithToolsInTheirOwnCurrency(t *testing.T) {
 		t.Fatalf("only chat models with tools: %+v", list)
 	}
 	glm, mistral := list[0], list[1]
-	if glm.Context != 1048576 || glm.MaxOutput != 131072 || !glm.Tools || !glm.Effort || !glm.Thinking || !nearly(glm.InPerM, 0.1) || !nearly(glm.OutPerM, 0.35) || glm.Currency != "" {
+	if glm.Context != 1048576 || glm.MaxOutput != 131072 || !glm.Tools || !glm.Effort || !glm.Thinking || !nearly(glm.InPerM, 0.1) || !nearly(glm.OutPerM, 0.35) || !nearly(glm.CacheWritePerM, 0.125) || glm.Currency != "" {
 		t.Fatalf("glm-5.3-flash as its list states it, in dollars: %+v", glm)
 	}
-	if !nearly(mistral.InPerM, 0.09) || !nearly(mistral.OutPerM, 0.28) || mistral.Currency != price.EUR || mistral.Effort || strings.Join(mistral.Inputs, "+") != "text+image" {
+	if !nearly(mistral.InPerM, 0.09) || !nearly(mistral.OutPerM, 0.28) || mistral.CacheWritePerM != 0 || mistral.Currency != price.EUR || mistral.Effort || strings.Join(mistral.Inputs, "+") != "text+image" {
 		t.Fatalf("mistral-small in euros: %+v", mistral)
 	}
 	if b, _ := json.Marshal(glm); strings.Contains(string(b), "currency") {

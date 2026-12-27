@@ -8,22 +8,30 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"memdoor/internal/testenv"
 	"memdoor/pkg/llm"
 )
 
-func qwenCatalogue(t *testing.T) {
+// holdList puts a provider's model list in memory, as a pin lookup leaves it.
+func holdList(t *testing.T, id string, list ...Model) {
 	t.Helper()
-	list := []Model{{ID: "qwen/qwen3.6-plus", CacheWritePerM: 0.40625}, {ID: "qwen/qwen3.8-27b"}, {ID: "openai/gpt-6.2-sol", CacheWritePerM: 2.5}}
-	old, oldHeld := OpenRouterModels, OpenRouterCatalog
-	OpenRouterModels = func(string) ([]Model, error) { return list, nil }
-	OpenRouterCatalog = func() ([]Model, bool) { return list, true }
-	t.Cleanup(func() { OpenRouterModels, OpenRouterCatalog = old, oldHeld })
+	modelLists.mu.Lock()
+	modelLists.at[id], modelLists.list[id] = time.Now(), list
+	modelLists.mu.Unlock()
+	t.Cleanup(func() { ForgetModels(id) })
 }
 
 func TestEveryProviderSaysHowItCaches(t *testing.T) {
-	qwenCatalogue(t)
+	holdList(t, OpenRouterID,
+		Model{ID: "anthropic/claude-haiku-5.5", InPerM: 0.1, CacheWritePerM: 0.125},
+		Model{ID: "qwen/qwen3.6-plus", InPerM: 0.325, CacheWritePerM: 0.40625},
+		Model{ID: "qwen/qwen3.8-27b", InPerM: 0.6},
+		Model{ID: "google/gemini-3.8-flash", InPerM: 1.5, CacheWritePerM: 0.083},
+		Model{ID: "nobody/knows-this-one", InPerM: 1, CacheWritePerM: 1.25})
+	holdList(t, VendorEURouter, Model{ID: "claude-haiku-5-5", InPerM: 0.11, CacheWritePerM: 0.1375}, Model{ID: "mistral-large", InPerM: 2})
+	holdList(t, VendorAIMLAPI, Model{ID: "anthropic/claude-haiku-5.5", InPerM: 0.1, CacheWritePerM: 0.125})
 	for _, tc := range []struct {
 		id, api, model string
 		want           CacheMode
@@ -33,7 +41,9 @@ func TestEveryProviderSaysHowItCaches(t *testing.T) {
 		{OpenRouterID, APIOpenRouter, "anthropic/claude-haiku-5.5", CacheMarked},
 		{OpenRouterID, APIOpenRouter, "qwen/qwen3.6-plus", CacheMarked},
 		{OpenRouterID, APIOpenRouter, "qwen/qwen3.8-27b", CacheAutomatic},
-		{OpenRouterID, APIOpenRouter, "openai/gpt-6.2-sol", CacheAutomatic},
+		{OpenRouterID, APIOpenRouter, "google/gemini-3.8-flash", CacheAutomatic},
+		{OpenRouterID, APIOpenRouter, "nobody/knows-this-one", CacheMarked},
+		{OpenRouterID, APIOpenRouter, "not/listed", CacheAutomatic},
 		{VendorEURouter, APIChat, "claude-haiku-5-5", CacheMarked},
 		{VendorEURouter, APIChat, "mistral-large", CacheUnknown},
 		{VendorAIMLAPI, APIChat, "anthropic/claude-haiku-5.5", CacheMarked},
@@ -43,7 +53,7 @@ func TestEveryProviderSaysHowItCaches(t *testing.T) {
 		{"openai", APIResponses, "gpt-6-sol", CacheAutomatic},
 		{"custom", APIChat, "claude-haiku-5-5", CacheUnknown},
 	} {
-		p := Provider{ID: tc.id, API: tc.api}
+		p := Provider{ID: tc.id, API: tc.api, Key: "k"}
 		if got := readerFor(p).PromptCache(context.Background(), p, tc.model); got != tc.want {
 			t.Errorf("%s %s = %s, want %s", tc.id, tc.model, got, tc.want)
 		}
@@ -80,6 +90,7 @@ func askAs(t *testing.T, p Provider, model string) string {
 }
 
 func TestTheChatShapeMarksTheSystemPromptAndTheLastMessage(t *testing.T) {
+	holdList(t, VendorEURouter, Model{ID: "claude-haiku-5-5", InPerM: 0.11, CacheWritePerM: 0.1375})
 	body := askAs(t, Provider{ID: VendorEURouter, API: APIChat}, "claude-haiku-5-5")
 	var sent struct {
 		Messages []struct {
@@ -138,16 +149,44 @@ func TestAMessageWithoutASystemPromptIsStillMarked(t *testing.T) {
 	}
 }
 
-// A Qwen model's cache mode is decided from the catalogue in memory: when
-// nothing is held yet (a cold start, a fetch would block the turn's start),
-// the model stays on the automatic answer and nothing is fetched.
-func TestAColdCatalogueLeavesQwenAutomatic(t *testing.T) {
-	old, oldHeld := OpenRouterModels, OpenRouterCatalog
-	OpenRouterModels = func(string) ([]Model, error) { return nil, nil }
-	OpenRouterCatalog = func() ([]Model, bool) { return nil, false }
-	defer func() { OpenRouterModels, OpenRouterCatalog = old, oldHeld }()
-	p := Provider{ID: OpenRouterID, API: APIOpenRouter}
-	if got := readerFor(p).PromptCache(context.Background(), p, "qwen/qwen3.6-plus"); got != CacheAutomatic {
-		t.Fatalf("no held catalogue: got %s, want automatic", got)
+// The mode is read from the list the pin was found in: a second read of the
+// catalogue, which ages on its own clock, would block the turn's start.
+func TestTheCacheModeOfAPinReadsTheListItWasFoundIn(t *testing.T) {
+	clearProviderEnv(t)
+	t.Setenv("OPENROUTER_API_KEY", "k")
+	reads := 0
+	old := OpenRouterModels
+	OpenRouterModels = func(string) ([]Model, error) {
+		reads++
+		return []Model{{ID: "qwen/qwen3.6-plus", Context: 1000, InPerM: 0.325, OutPerM: 1.95, MaxOutput: 10, CacheWritePerM: 0.40625}}, nil
+	}
+	defer func() { OpenRouterModels = old }()
+	for turn := 1; turn <= 2; turn++ {
+		p, m, ok := FindModel(context.Background(), "qwen/qwen3.6-plus")
+		if !ok {
+			t.Fatal("the pin is listed")
+		}
+		if got := readerFor(p).PromptCache(context.Background(), p, m.ID); got != CacheMarked {
+			t.Errorf("turn %d: %s, want marked", turn, got)
+		}
+	}
+	if reads != 1 {
+		t.Errorf("the catalogue was read %d times, want once", reads)
+	}
+}
+
+// A model declared by hand takes the prices its provider lists, the cache
+// write's among them.
+func TestADeclaredModelTakesTheCacheWritePrice(t *testing.T) {
+	old := OpenRouterModels
+	OpenRouterModels = func(string) ([]Model, error) {
+		return []Model{{ID: "qwen/qwen3.6-plus", Context: 1000, InPerM: 0.325, OutPerM: 1.95, MaxOutput: 10, CacheWritePerM: 0.40625}}, nil
+	}
+	defer func() { OpenRouterModels = old }()
+	ForgetModels(OpenRouterID)
+	t.Cleanup(func() { ForgetModels(OpenRouterID) })
+	p := Provider{ID: OpenRouterID, API: APIOpenRouter, Key: "k", Models: []Model{{ID: "qwen/qwen3.6-plus"}}}
+	if got := readerFor(p).PromptCache(context.Background(), p, "qwen/qwen3.6-plus"); got != CacheMarked {
+		t.Fatalf("got %s, want marked", got)
 	}
 }

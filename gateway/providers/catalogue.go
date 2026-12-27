@@ -612,6 +612,7 @@ func (euRouterReader) ListModels(ctx context.Context, p Provider) ([]Model, erro
 			Pricing    struct {
 				Prompt     string `json:"prompt"`
 				Completion string `json:"completion"`
+				CacheWrite string `json:"input_cache_write"`
 				Currency   string `json:"currency"`
 			} `json:"pricing"`
 		} `json:"data"`
@@ -630,7 +631,7 @@ func (euRouterReader) ListModels(ctx context.Context, p Provider) ([]Model, erro
 		}
 		out = append(out, Model{ID: d.ID, Name: name, Context: d.ContextLength, MaxOutput: d.TopProvider.MaxCompletionTokens, Tools: true,
 			Inputs: d.Architecture.InputModalities, Effort: contains(d.Parameters, "reasoning_effort"), Thinking: contains(d.Parameters, "reasoning_effort"),
-			InPerM: perMillion(d.Pricing.Prompt), OutPerM: perMillion(d.Pricing.Completion), Currency: price.Parse(d.Pricing.Currency).Kept()})
+			InPerM: perMillion(d.Pricing.Prompt), OutPerM: perMillion(d.Pricing.Completion), CacheWritePerM: perMillion(d.Pricing.CacheWrite), Currency: price.Parse(d.Pricing.Currency).Kept()})
 	}
 	return sortModels(out), nil
 }
@@ -827,6 +828,8 @@ func (aimlapiReader) ListModels(ctx context.Context, p Provider) ([]Model, error
 				m.InPerM = u.Price * 1_000_000 / u.Per
 			case "generated":
 				m.OutPerM = u.Price * 1_000_000 / u.Per
+			case "cache_write":
+				m.CacheWritePerM = u.Price * 1_000_000 / u.Per
 			}
 		}
 		out = append(out, m)
