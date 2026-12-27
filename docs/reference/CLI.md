@@ -193,8 +193,6 @@ The slash commands of `memdoor` (the window). `/` lists them with what each does
 | `/mcp` | The MCP servers the coder can use: add one, sign in, see their state (/mcp add, login, test, on, off, remove, trust) |
 | `/update` | Install the newest memdoor build; the window restarts into this conversation |
 | `/dir` | Re-root the session on another directory (bare /dir shows the current one) |
-| `/share` | A read-only link to this conversation, end-to-end encrypted, secrets removed |
-| `/unshare` | Delete this conversation's shared links |
 | `/context` | View current context usage and status |
 | `/compact` | Summarize the conversation now; /compact <focus> says what to keep in mind |
 | `/handoff` | The model summarizes goals, decisions, progress and next steps; a clean session starts from it |

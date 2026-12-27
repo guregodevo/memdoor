@@ -9,6 +9,7 @@
 ### Changed
 
 - `memdoor --help`, the first line of a window, `/help` and the `/` menu no longer mention remote control. `memdoor remote` and `/remote` work as before.
+- `/help` and the `/` menu no longer list `/share` and `/unshare`: sharing on memdoor.ai is off.
 - Every turn sends the same tools, so the provider's prompt cache holds from one turn to the next. The decision model no longer picks the tools per turn unless `decision_tool_routing` is set to `on`.
 - On OpenRouter, EUrouter and AI/ML API, a model whose cache write is priced above its input is asked to cache the prompt: Claude, and some Qwen and OpenAI models today. A repeated prompt costs less; the first call costs up to 25% more.
 - With a decision model connected, a correction that holds for the project ("no, we keep one function per file here") is now saved to its `AGENTS.md` and shown in the window; set `decision_keep_rules` to `off` to turn this off.

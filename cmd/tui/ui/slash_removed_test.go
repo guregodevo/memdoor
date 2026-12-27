@@ -26,18 +26,16 @@ func TestRemovedSlashCommandsAreUnknown(t *testing.T) {
 	}
 }
 
-// /remote is in neither /help nor the dropdown (the maintainer, 2026-12-28)
-// and still runs when typed.
-func TestRemoteRunsAndIsNotListed(t *testing.T) {
-	if strings.Contains(slashHelpText(), "/remote") {
-		t.Error("/help lists /remote")
-	}
-	for _, c := range loadSlashCommands("coder") {
-		if strings.HasPrefix(c, "/remote") {
-			t.Errorf("the dropdown lists %q", c)
+// /remote, /share and /unshare are in neither /help nor the dropdown (the
+// maintainer, 2026-12-28) and still run when typed.
+func TestUnlistedCommandsStillRun(t *testing.T) {
+	listed := slashHelpText() + strings.Join(loadSlashCommands("coder"), "\n")
+	for _, cmd := range []string{"/remote", "/share", "/unshare"} {
+		if strings.Contains(listed, cmd) {
+			t.Errorf("%s is listed", cmd)
 		}
-	}
-	if !isNetworkCmd("/remote off") {
-		t.Error("/remote does not run when typed")
+		if !isNetworkCmd(cmd) {
+			t.Errorf("%s does not run when typed", cmd)
+		}
 	}
 }

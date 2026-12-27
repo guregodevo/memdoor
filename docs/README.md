@@ -86,7 +86,7 @@ Feature-focused walkthroughs (`docs/features/`):
 - **[MCP servers](features/MCP.md)** — `/mcp`: the person's servers, OAuth, the registry
 - **[Providers](features/PROVIDERS.md)** — each provider with its own model list, `/connect`, the company gateway, attribution
 - **[Hooks](features/HOOKS.md)** — Memdoor's own hooks beside `tool_guards`
-- **[Remote control](features/REMOTE.md)** — the terminal on your phone, sealed end to end; `/share`
+- **[Remote control](features/REMOTE.md)** — the terminal on your phone, sealed end to end
 - **[Web search](features/WEB_SEARCH.md)** — OpenRouter's search tool on the person's key
 - **[Hashline edits](features/HASHLINE.md)** — line-anchored edits as an alternative to the patch format
 - **[Multi-Agent Collaboration](features/multi-agent-collaboration.md)** — `@mention`-based A2A
