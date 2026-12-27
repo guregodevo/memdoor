@@ -110,6 +110,7 @@ a credential, where that credential came from, and which one is answering.
 						InPerM   float64        `json:"in_per_m"`
 						OutPerM  float64        `json:"out_per_m"`
 						Currency price.Currency `json:"currency"`
+						NoPrice  bool           `json:"no_price"`
 					} `json:"models"`
 				} `json:"providers"`
 			}
@@ -140,7 +141,7 @@ a credential, where that credential came from, and which one is answering.
 					if m.Thinking {
 						extra += " · thinking"
 					}
-					fmt.Printf("  %-44s %5dk%s %s  %s / %s  %s%s\n", m.ID, m.Context/1000, mark, out, m.Currency.Format(m.InPerM), m.Currency.Format(m.OutPerM), m.Name, extra)
+					fmt.Printf("  %-44s %5dk%s %s  %s / %s  %s%s\n", m.ID, m.Context/1000, mark, out, m.Currency.FormatStated(m.InPerM, m.NoPrice), m.Currency.FormatStated(m.OutPerM, m.NoPrice), m.Name, extra)
 				}
 				fmt.Println("  (~ after a context = a guess: set it in ~/.memdoor/providers.json or MEMDOOR_MODEL_CONTEXT)")
 				return nil

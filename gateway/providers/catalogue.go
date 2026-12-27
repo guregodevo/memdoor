@@ -31,6 +31,7 @@ import (
 //	EUrouter    GET /api/v1/models        context_length, top_provider.max_completion_tokens, pricing + currency, supported_parameters, supported_api_endpoints (2026-11-08)
 //	LLM Gateway GET /v1/models            context_length, max_output, pricing, architecture.output_modalities, supported_parameters, deactivated_at (2026-11-09)
 //	AI/ML API   GET /v1/models?include=all info.contextLength, info.outputMax, pricing units, modalities, capabilities, type (2026-11-07)
+//	packet.ai   GET /v1/models            hai.context_length, hai.status, hai.type; no price (2026-12-27, from its docs)
 //
 // A ModelReader is one of those, behind the registry: ModelsOf and GetModel
 // call it, fill what it leaves empty from the catalogue and the reference
@@ -72,6 +73,8 @@ func readerFor(p Provider) ModelReader {
 		return vercelReader{}
 	case VendorAIMLAPI:
 		return aimlapiReader{}
+	case VendorPacket:
+		return packetReader{}
 	case ChatGPTID:
 		return chatgptReader{}
 	}
@@ -850,4 +853,43 @@ func firstPositive(n ...int) int {
 		}
 	}
 	return 0
+}
+
+// ---- packet.ai -----------------------------------------------------------
+
+// packetReader reads packet.ai Token Factory's list: what it states of a model
+// is under "hai". One whose status is not ready answers no call, so it is left
+// out. It states no price and no longest reply.
+type packetReader struct{}
+
+func (packetReader) ListModels(ctx context.Context, p Provider) ([]Model, error) {
+	var raw struct {
+		Data []struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+			Hai  struct {
+				ContextLength int    `json:"context_length"`
+				Status        string `json:"status"`
+			} `json:"hai"`
+		} `json:"data"`
+	}
+	if err := getJSON(ctx, modelsURL(p.Base), bearer(p), &raw); err != nil {
+		return nil, err
+	}
+	out := make([]Model, 0, len(raw.Data))
+	for _, d := range raw.Data {
+		if d.ID == "" || (d.Hai.Status != "" && d.Hai.Status != "ready") {
+			continue
+		}
+		name := d.Name
+		if name == "" {
+			name = d.ID
+		}
+		out = append(out, Model{ID: d.ID, Name: name, Context: d.Hai.ContextLength, Tools: true, NoPrice: true})
+	}
+	return sortModels(out), nil
+}
+
+func (r packetReader) GetModel(ctx context.Context, p Provider, id string) (Model, error) {
+	return fromList(ctx, r, p, id)
 }

@@ -196,6 +196,15 @@ Nemotron. Ids carry case. Type them as listed.
   first, so `memdoor connect aimlapi` probes it.
 - Requests carry `X-AIMLAPI-Source: agent/memdoor`, to that host only.
 
+## packet.ai
+
+- **Key**: `PACKET_AI_API_KEY`, a Token Factory key (`hai_tf-…`) from
+  dash.packet.ai · base `https://api.packet.ai/v1`; `PACKET_AI_BASE_URL`
+  replaces it. `memdoor connect packet` takes the key. The account's phone must
+  be verified first. The key of its GPU API (`pk_live_…`) is refused.
+- **Its API states**: `hai.context_length` and `hai.status`. Only models ready
+  now are listed. No price is stated, so the model lists show `?`.
+
 ## Anthropic
 
 - **Key**: `ANTHROPIC_API_KEY` · base `https://api.anthropic.com`

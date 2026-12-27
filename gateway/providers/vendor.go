@@ -39,6 +39,7 @@ import (
 //	LLMGATEWAY_API_KEY=…          [LLMGATEWAY_BASE_URL=https://api.llmgateway.io/v1]   one key, many vendors
 //	AI_GATEWAY_API_KEY=… (or VERCEL_API_KEY) [VERCEL_BASE_URL=https://ai-gateway.vercel.sh/v1]   Vercel AI Gateway
 //	AIMLAPI_API_KEY=…             [AIMLAPI_BASE_URL=https://api.aimlapi.com/v1]   AI/ML API, one key, many vendors
+//	PACKET_AI_API_KEY=…       [PACKET_AI_BASE_URL=https://api.packet.ai/v1]   packet.ai Token Factory
 //	MEMDOOR_MODEL=<model id>      optional: with none, the gateway picks the
 //	                              cheapest model that passed model check on
 //	                              that vendor (vendor_default_model.go, #206);
@@ -71,6 +72,7 @@ const (
 	VendorLLMGateway = "llmgateway"
 	VendorVercel     = "vercel"
 	VendorAIMLAPI    = "aimlapi"
+	VendorPacket     = "packet"
 	// VendorGateway is a company's own AI gateway speaking the OpenAI
 	// Responses API (responses.go); VendorGatewayChat the same gateway on
 	// the chat/completions shape (AI_GATEWAY_API=chat).
@@ -115,6 +117,10 @@ const (
 	aimlapiHost           = "api.aimlapi.com"
 	aimlapiDefaultBase    = "https://" + aimlapiHost + "/v1"
 	aimlapiDefaultContext = 128_000
+	// packet.ai Token Factory: OpenAI-compatible, a price per token. The key
+	// (hai_tf-…) is not the one of its GPU API (pk_live_…).
+	packetDefaultBase    = "https://api.packet.ai/v1"
+	packetDefaultContext = 128_000
 )
 
 // VendorEngine is the engine for a gateway holding a company's vendor key,
@@ -175,6 +181,7 @@ func vendorKeys() []vendorKey {
 		{VendorLLMGateway, "LLMGATEWAY_API_KEY", "LLMGATEWAY_BASE_URL", llmGatewayDefaultBase, llmGatewayDefaultContext},
 		{VendorVercel, vercelKeyVar(), "VERCEL_BASE_URL", vercelDefaultBase, vercelDefaultContext},
 		{VendorAIMLAPI, "AIMLAPI_API_KEY", "AIMLAPI_BASE_URL", aimlapiDefaultBase, aimlapiDefaultContext},
+		{VendorPacket, "PACKET_AI_API_KEY", "PACKET_AI_BASE_URL", packetDefaultBase, packetDefaultContext},
 	}
 }
 

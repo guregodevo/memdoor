@@ -31,16 +31,16 @@ func TestConnectFlowPicksTypesProbesAndSays(t *testing.T) {
 	if cmd := m.connectCommand(nil); cmd != nil || m.connect == nil || m.connect.step != connectStepKind {
 		t.Fatal("/connect opens the kind picker")
 	}
-	if v := m.renderConnect(lipglossPlain(), lipglossPlain()); !strings.Contains(v, "which kind") || !strings.Contains(v, "1. Sign in with OpenRouter") || !strings.Contains(v, "2. ChatGPT") || !strings.Contains(v, "3. Local runtime") || !strings.Contains(v, "4. OpenRouter") || !strings.Contains(v, "5. AI/ML API") || !strings.Contains(v, "6. EUrouter") || !strings.Contains(v, "7. Vercel AI Gateway") || !strings.Contains(v, "17. Anthropic") {
+	if v := m.renderConnect(lipglossPlain(), lipglossPlain()); !strings.Contains(v, "which kind") || !strings.Contains(v, "1. Sign in with OpenRouter") || !strings.Contains(v, "2. ChatGPT") || !strings.Contains(v, "3. Local runtime") || !strings.Contains(v, "4. OpenRouter") || !strings.Contains(v, "5. AI/ML API") || !strings.Contains(v, "6. EUrouter") || !strings.Contains(v, "7. Vercel AI Gateway") || !strings.Contains(v, "18. Anthropic") {
 		t.Fatalf("picker: %q", v)
 	}
 	// Anthropic is the last chat provider (2026-11-20), past the digits:
-	// sixteen downs and Enter.
-	for i := 0; i < 16; i++ {
+	// seventeen downs and Enter.
+	for i := 0; i < 17; i++ {
 		m.connectKey(press(tea.KeyDown))
 	}
 	if h, _ := m.connectKey(press(tea.KeyEnter)); !h || m.connect.kind.ID != "anthropic" || m.connect.step != connectStepBase || m.input.Value() != "https://api.anthropic.com" {
-		t.Fatalf("the 17th row picks Anthropic and prefills its base: %+v %q", m.connect, m.input.Value())
+		t.Fatalf("the 18th row picks Anthropic and prefills its base: %+v %q", m.connect, m.input.Value())
 	}
 	if h, _ := m.connectKey(press(tea.KeyEnter)); !h || m.connect.step != connectStepKey || m.connect.base != "https://api.anthropic.com" {
 		t.Fatalf("enter keeps the base: %+v", m.connect)

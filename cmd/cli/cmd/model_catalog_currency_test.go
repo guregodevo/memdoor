@@ -23,3 +23,13 @@ func TestModelSearchPrintsEachPriceInItsCurrency(t *testing.T) {
 		t.Fatalf("a euro price printed as dollars:\n%s", out)
 	}
 }
+
+func TestTheCatalogueShowsAnUnstatedPriceAsUnknown(t *testing.T) {
+	out := renderModelCatalog("flash", []catalogModel{
+		{ID: "unpriced-flash", Provider: "packet", NoPrice: true},
+		{ID: "vendor/flash:free", Provider: "openrouter"},
+	})
+	if !strings.Contains(out, "? / ?") || strings.Count(out, "$0.00 / $0.00") != 1 {
+		t.Fatalf("an unstated price is ?, a free one $0.00:\n%s", out)
+	}
+}
