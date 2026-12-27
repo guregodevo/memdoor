@@ -885,16 +885,8 @@ func (m Model) renderMCPPanel() string {
 		if maxRows < 6 {
 			maxRows = 6
 		}
-		if len(rows) > maxRows {
-			start := p.index - maxRows/2
-			if start < 0 {
-				start = 0
-			}
-			if start > len(rows)-maxRows {
-				start = len(rows) - maxRows
-			}
-			rows = rows[start : start+maxRows]
-		}
+		start, end := rowWindow(p.index, len(rows), maxRows)
+		rows = rows[start:end]
 		b.WriteString(box(strings.Join(rows, "\n")+errLine) + "\n")
 		b.WriteString(keys.Render("↑↓ move · enter add · esc back"))
 		return b.String()

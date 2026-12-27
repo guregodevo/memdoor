@@ -2,6 +2,7 @@ package ui
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/charmbracelet/lipgloss"
 	"memdoor/internal/testenv"
 	"os"
@@ -714,5 +715,64 @@ func TestAStepShowsItsCallsAndCtrlOExpandsThem(t *testing.T) {
 	}
 	if strings.Contains(got, "more (ctrl+o)") {
 		t.Errorf("ctrl+o: nothing left hidden:\n%s", got)
+	}
+}
+
+// The list opens on the newest run: an Enter opens a graph and starts nothing.
+// The built-in workflows had grown past the runs, which sat out of sight.
+func TestTheWorkflowListOpensOnTheNewestRun(t *testing.T) {
+	m := NewModel("http://x", "ws/demo", "chan", "", nil)
+	m.width, m.height = 100, 40
+	started := 0
+	m.workflow = WorkflowOps{Run: func(string, string, string) (WorkflowRun, error) { started++; return WorkflowRun{}, nil }}
+	var files []WorkflowEntry
+	for i := 0; i < 28; i++ {
+		files = append(files, WorkflowEntry{Name: fmt.Sprintf("flow-%02d", i)})
+	}
+	var runs []WorkflowRun
+	for i := 0; i < 7; i++ {
+		runs = append(runs, WorkflowRun{ID: fmt.Sprintf("digest-%d", i), Workflow: "digest", State: "done"})
+	}
+	m.workflowPanel = &workflowPanelState{screen: workflowScreenList}
+	m.updateWorkflowPanel(workflowListMsg{runs: runs, files: files})
+
+	out := m.renderWorkflowPanel()
+	if h := lipgloss.Height(out); h > m.height-6 {
+		t.Fatalf("the panel is %d lines on a %d-line screen", h, m.height)
+	}
+	for _, want := range []string{"digest-0", "flow-00", "↓ 23 more"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("%q is not on the screen:\n%s", want, out)
+		}
+	}
+	if cmd := m.workflowKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
+		cmd()
+	}
+	if p := m.workflowPanel; started != 0 || p.run == nil || p.run.ID != "digest-0" {
+		t.Fatalf("enter on the list as it opens: started %d, run %+v", started, p.run)
+	}
+
+	// Every row is reached, the older runs last.
+	m.workflowPanel.screen, m.workflowPanel.run = workflowScreenList, nil
+	for i := 0; i < 60; i++ {
+		m.workflowKey(tea.KeyMsg{Type: tea.KeyDown})
+	}
+	if out := m.renderWorkflowPanel(); !strings.Contains(out, "digest-6") || !strings.Contains(out, "↑ 23 more") {
+		t.Fatalf("the last row is not on the screen:\n%s", out)
+	}
+}
+
+// A run started since the last read moves the rows; the selection stays on the
+// workflow it was on, or Enter would start another one.
+func TestARefreshKeepsTheSelectedWorkflow(t *testing.T) {
+	m := NewModel("http://x", "ws/demo", "chan", "", nil)
+	m.width, m.height = 100, 40
+	files := []WorkflowEntry{{Name: "digest"}, {Name: "ship"}}
+	m.workflowPanel = &workflowPanelState{screen: workflowScreenList}
+	m.updateWorkflowPanel(workflowListMsg{files: files})
+	m.updateWorkflowPanel(workflowListMsg{runs: []WorkflowRun{{ID: "digest-1", Workflow: "digest"}}, files: files})
+	p := m.workflowPanel
+	if got := p.rows()[p.index].key(); got != "workflow:digest" {
+		t.Fatalf("the selection moved to %q", got)
 	}
 }

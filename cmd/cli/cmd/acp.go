@@ -8,7 +8,6 @@ import (
 	"os"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/coder/acp-go-sdk"
 	"github.com/spf13/cobra"
@@ -94,7 +93,7 @@ func (r *gatewayRunner) NewConversation(ctx context.Context, cwd string) (string
 	if err := modelGate(r.c); err != nil {
 		return "", err
 	}
-	id, err := r.c.createChannel("acp-" + time.Now().Format("0102-150405"))
+	id, err := r.c.createChannel(newConversationName("acp"))
 	if err != nil {
 		if gen, gerr := r.c.resolveChannelID("general"); gerr == nil {
 			return gen, nil
