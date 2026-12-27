@@ -497,6 +497,23 @@ steps in before its quota ran out. The maintainer enabled billing on the key and
   `-86m`, refused tool calls (HTTP 400, under 200 ms each);
   `openai/gpt-oss-20b` passed in 1.6 s and serves the gateway.
 
+## Prompt caching (2026-12-27)
+
+Every call resends the conversation. A provider says how it caches that prompt
+in the `PromptCache` method of its reader (`gateway/providers/prompt_cache.go`).
+The method is part of `ModelReader`, so a new provider does not compile without
+it.
+
+| Mode | Memdoor sends | Providers |
+|---|---|---|
+| `marked` | `cache_control` on the system prompt and the last message | Anthropic; Claude on OpenRouter, EUrouter and AI/ML API; on OpenRouter, the Qwen models with a cache-write price |
+| `automatic` | Nothing | OpenAI, ChatGPT, DeepSeek, Gemini, Groq, xAI, packet.ai, LLM Gateway; the other models on OpenRouter |
+| `unknown` | Nothing | Baseten, Vercel AI Gateway, an endpoint added by hand; the other models on EUrouter and AI/ML API |
+
+On Anthropic's own API the last tool schema is marked too. A marked prompt costs
+1.25x the input price when it is written to the cache, so a prompt sent only
+once costs more.
+
 ## How a provider knows it is Memdoor (2026-10-24)
 
 Nothing phones home. Some providers read an app header and some do not.

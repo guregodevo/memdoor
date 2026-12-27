@@ -26,19 +26,26 @@ type chatMessage struct {
 	// Images turns the content into parts: the text, then each picture as
 	// an image_url data URL. Requests only.
 	Images []chatImage `json:"-"`
+	// Cache is a breakpoint on the text (prompt_cache.go). Requests only.
+	Cache *llm.CacheControl `json:"-"`
 }
 
 type chatImage struct{ MediaType, Data string }
 
-// MarshalJSON writes the content as parts when the message carries pictures.
+// MarshalJSON writes the content as parts when the message carries pictures
+// or a cache breakpoint.
 func (m chatMessage) MarshalJSON() ([]byte, error) {
 	type plain chatMessage
-	if len(m.Images) == 0 {
+	if len(m.Images) == 0 && m.Cache == nil {
 		return json.Marshal(plain(m))
 	}
 	parts := []map[string]any{}
 	if m.Content != "" {
-		parts = append(parts, map[string]any{"type": "text", "text": m.Content})
+		text := map[string]any{"type": "text", "text": m.Content}
+		if m.Cache != nil {
+			text["cache_control"] = m.Cache
+		}
+		parts = append(parts, text)
 	}
 	for _, im := range m.Images {
 		parts = append(parts, map[string]any{"type": "image_url",

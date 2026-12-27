@@ -49,6 +49,8 @@ type oaiClient struct {
 	// namesModel: the Memdoor box, whose gateway (gpudoor) places a call by
 	// headerModel and does not parse the prompt for it.
 	namesModel bool
+	// cache is how the provider caches the prompt (prompt_cache.go).
+	cache CacheMode
 }
 
 // headerModel carries a call's model to a Memdoor box's gateway.
@@ -95,6 +97,10 @@ func (m *oaiMessages) New(ctx context.Context, params llm.MessageNewParams) (*ll
 		if systemText != "" {
 			messages = append([]chatMessage{{Role: "system", Content: systemText}}, messages...)
 		}
+	}
+
+	if m.client.cache == CacheMarked {
+		markChatCache(messages)
 	}
 
 	// Always stream — gives us time-to-first-token in the response
