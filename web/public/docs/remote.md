@@ -1,7 +1,5 @@
 # Remote control
 
-![/remote: the same terminal on a phone, sealed end to end](/remote.cast)
-
 `/remote` in the TUI prints a link and a QR code. The page is the TUI,
 running on your computer and drawn on your phone.
 
