@@ -688,7 +688,7 @@ Third batch ("yes try it"):
     only on its fourth check): attempt 1 failed at the target, attempt 2 →
     `✓ second done 23s`. The limit is the task's YAML, nothing else.
 11. **A cross-workflow requirement** (`project_id: release, table_pattern:
-    changelog, external: true` from `ship`): with `CHANGELOG.md` there,
+    changelog, external: true` from another workflow): with `CHANGELOG.md` there,
     `changelog skipped (external)` and `announce` ran (answered the file's
     first heading); with it removed, the run **waited** without a turn. The
     sibling's own target is what is checked — `pkg/workflow` reads

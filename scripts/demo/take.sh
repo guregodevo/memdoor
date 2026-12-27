@@ -5,8 +5,8 @@ REPO=$(cd "$(dirname "$0")/../.." && pwd)
 sess=$1; cast=$2; script=$3; until=$4; limit=$5; dir=/tmp/memdoor-$sess
 tmux kill-session -t $sess 2>/dev/null
 # DEMO_DIR=<project>: the session runs THERE instead of in a clean checkout — a
-# workflow of this repo's own (ship builds, pushes and deploys; a scratch
-# checkout has no node_modules and no remote), recorded where it really runs.
+# workflow that needs node_modules or a remote, which a scratch checkout has
+# not, recorded where it really runs.
 if [ -n "$DEMO_DIR" ]; then dir=$DEMO_DIR; else
 rm -rf $dir && mkdir -p $dir && git -C $REPO archive HEAD | tar -x -C $dir && (cd $dir && git init -q && git add -A >/dev/null 2>&1 && git -c user.email=demo@memdoor.ai -c user.name=demo commit -q -m checkout)
 [ -d $REPO/.memdoor/workflows/digest ] && mkdir -p $dir/.memdoor/workflows && cp -R $REPO/.memdoor/workflows/digest $dir/.memdoor/workflows/

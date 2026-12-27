@@ -332,17 +332,15 @@ export function CoderLandingPage() {
         <CoderHeader dark />
         <section className="mx-auto grid w-full max-w-7xl grid-cols-1 items-start gap-12 px-6 pb-16 pt-12 sm:px-12 sm:pt-16 lg:grid-cols-[1fr_1.2fr] lg:gap-14">
           <div className="text-center lg:text-left">
-            {/* The headline is team mode (the maintainer, 2026-11-06: "Auto Mode >> Team Mode.
-                Make a team of small models solve problem frontier model can't"): the
-                Shift+Tab switch as the kicker, the contrast as the title. "beats", not
-                "solves what it can't": the proof is a score, 9.8 to 8.0 of 10. */}
-            <div className="mb-3 text-xs uppercase tracking-widest text-neutral-400">Shift+Tab: auto mode → team mode</div>
+            {/* The headline says what it is and what it gives (the maintainer, 2026-12-27:
+                "just say Open coding Agent", "Frontier results"); Team Mode, the how, is
+                the line under it. No key to press here: the docs have it. */}
             <h1 className="mb-5 text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl xl:text-6xl">
-              Team Mode: cheap models,{' '}
+              Open coding agent,{' '}
               <span className="text-emerald-400">frontier results</span>.
             </h1>
             <p className="mx-auto mb-3 max-w-xl text-xl font-medium text-neutral-100 lg:mx-0">
-              The open coding agent in one Go binary. Press Shift+Tab and Go Team Mode.
+              Team Mode: cheap models that work as a team, in one Go binary.
             </p>
             <p className="mx-auto mb-8 max-w-xl text-lg text-neutral-300 lg:mx-0">
               Five Qwen3.8-27B agents beat Fable 5 on LiveCodeBench Hard, every run published. Ollama,

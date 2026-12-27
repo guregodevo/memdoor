@@ -40,7 +40,7 @@ var routeMetas = map[string]pageMeta{
 	},
 	"/workflows": {
 		Title:       "Durable steps orchestration — Memdoor workflows",
-		Description: "Every entry is a workflow that exists as task files and has run: ship, review, tui-check, issue-to-pr, release-check, digest, karpathy-recipe. A graph of steps with a proof per step and a gate where a person decides, recorded live.",
+		Description: "Every entry is a workflow that exists as task files and has run: team-solve, release-check, digest, review, tui-check. A graph of steps with a proof per step and a gate where a person decides, recorded live.",
 	},
 	"/download": {
 		Title:       "Install Memdoor — one binary for macOS, Linux and Windows",

@@ -100,7 +100,6 @@ data/**/training-data/
 !.memdoor/workflows/pr-review
 !.memdoor/workflows/change/
 !.memdoor/workflows/workflow-selftest/
-!.memdoor/workflows/ship/
 !.memdoor/workflows/review/
 !.memdoor/workflows/tui-check/
 !.memdoor/workflows/sweep/
