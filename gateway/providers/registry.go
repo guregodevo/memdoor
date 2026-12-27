@@ -420,11 +420,6 @@ func FindProvider(id string) (Provider, bool) {
 // catalogue (byok_catalog.go) with its real prices; set at wiring.
 var OpenRouterModels func(key string) ([]Model, error)
 
-// OpenRouterCatalog is the OpenRouter list as already held in memory: no
-// network, false when nothing is held yet. The cache mode of a Qwen model is
-// decided from it, so a turn's start never waits on a catalogue fetch.
-var OpenRouterCatalog func() ([]Model, bool)
-
 var modelLists = struct {
 	mu     sync.Mutex
 	at     map[string]time.Time
@@ -479,6 +474,12 @@ func ModelsOf(ctx context.Context, p Provider) ([]Model, error) {
 			}
 			if len(d.Inputs) == 0 {
 				d.Inputs = m.Inputs
+			}
+			if d.InPerM == 0 && d.OutPerM == 0 {
+				d.InPerM, d.OutPerM, d.Currency = m.InPerM, m.OutPerM, m.Currency
+			}
+			if d.CacheWritePerM == 0 {
+				d.CacheWritePerM = m.CacheWritePerM
 			}
 			if d.Name == d.ID && m.Name != "" {
 				d.Name = m.Name

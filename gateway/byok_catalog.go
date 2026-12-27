@@ -52,16 +52,11 @@ func byokModels(key string) ([]providers.Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	return byokModelsOf(list), nil
-}
-
-// byokModelsOf is the catalogue list as the provider registry's models.
-func byokModelsOf(list []byokModel) []providers.Model {
 	out := make([]providers.Model, 0, len(list))
 	for _, m := range list {
 		out = append(out, providers.Model{ID: m.ID, Name: m.Name, Context: m.Context, Tools: m.Tools, InPerM: m.InPerM, OutPerM: m.OutPerM, CacheWritePerM: m.CacheWritePerM, MaxOutput: m.MaxOutput, Thinking: m.Reasoning})
 	}
-	return out
+	return out, nil
 }
 
 // byokCatalogTTL keeps the listing for an hour: it is a few hundred models
@@ -204,26 +199,4 @@ func byokProvidersResponse(key, id string) (map[string]any, error) {
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].InPerM < rows[j].InPerM })
 	return map[string]any{"id": id, "providers": rows, "source": "openrouter (your key)"}, nil
-}
-
-// byokModelsHeld is the catalogue already in memory, if any: what the
-// provider registry reads to decide a Qwen model's cache mode without a fetch
-// on the turn's start path (providers/prompt_cache.go).
-func byokModelsHeld() ([]providers.Model, bool) {
-	list, ok := theByokCatalog.held()
-	if !ok {
-		return nil, false
-	}
-	return byokModelsOf(list), true
-}
-
-// held is the list without asking OpenRouter: false when nothing is held,
-// or what is held has aged out (a stale entry is not a plain answer).
-func (c *byokCatalog) held() ([]byokModel, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if len(c.list) == 0 || time.Since(c.at) >= byokCatalogTTL {
-		return nil, false
-	}
-	return c.list, true
 }

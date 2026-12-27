@@ -506,7 +506,7 @@ it.
 
 | Mode | Memdoor sends | Providers |
 |---|---|---|
-| `marked` | `cache_control` on the system prompt and the last message | Anthropic; Claude on OpenRouter, EUrouter and AI/ML API; on OpenRouter, the Qwen models with a cache-write price |
+| `marked` | `cache_control` on the system prompt and the last message | Anthropic; on OpenRouter, EUrouter and AI/ML API, every model whose list price for a cache write is above its input price |
 | `automatic` | Nothing | OpenAI, ChatGPT, DeepSeek, Gemini, Groq, xAI, packet.ai, LLM Gateway; the other models on OpenRouter |
 | `unknown` | Nothing | Baseten, Vercel AI Gateway, an endpoint added by hand; the other models on EUrouter and AI/ML API |
 

@@ -2,7 +2,6 @@ package providers
 
 import (
 	"context"
-	"strings"
 
 	"memdoor/pkg/llm"
 )
@@ -60,56 +59,35 @@ func (openAIShapeReader) PromptCache(_ context.Context, p Provider, _ string) Ca
 	return CacheUnknown
 }
 
-// EUrouter and AI/ML API pass Claude's breakpoints on and cache nothing
-// without them (live 2026-12-27).
-func (euRouterReader) PromptCache(_ context.Context, _ Provider, model string) CacheMode {
-	return claudeMarked(model, CacheUnknown)
+// The routers say it model by model, in their own price lists. AI/ML API and
+// EUrouter cache nothing on Claude without a breakpoint (live 2026-12-27).
+func (euRouterReader) PromptCache(ctx context.Context, p Provider, model string) CacheMode {
+	return markedByPrice(ctx, p, model, CacheUnknown)
 }
 
-func (aimlapiReader) PromptCache(_ context.Context, _ Provider, model string) CacheMode {
-	return claudeMarked(model, CacheUnknown)
+func (aimlapiReader) PromptCache(ctx context.Context, p Provider, model string) CacheMode {
+	return markedByPrice(ctx, p, model, CacheUnknown)
 }
 
-// OpenRouter needs breakpoints for Claude and for the Qwen models Alibaba
-// serves: those are the ones its catalogue gives a cache-write price. Some of
-// them also cache by themselves, at a smaller discount. OpenAI's models have a
-// cache-write price too, and need no breakpoint.
-//
-// The Qwen answer reads the catalogue already held in memory: this runs on the
-// turn's start path, so it never fetches. A catalogue not held yet leaves the
-// Qwen model on the automatic answer.
-func (r openRouterReader) PromptCache(_ context.Context, _ Provider, model string) CacheMode {
-	if strings.HasPrefix(model, "qwen/") {
-		if m, ok := cachedOpenRouterModel(model); ok && m.CacheWritePerM > 0 {
-			return CacheMarked
-		}
-		return CacheAutomatic
-	}
-	return claudeMarked(model, CacheAutomatic)
+func (openRouterReader) PromptCache(ctx context.Context, p Provider, model string) CacheMode {
+	return markedByPrice(ctx, p, model, CacheAutomatic)
 }
 
-// cachedOpenRouterModel is the catalogue entry already held in memory, if any.
-func cachedOpenRouterModel(id string) (Model, bool) {
-	if OpenRouterCatalog == nil {
-		return Model{}, false
-	}
-	list, ok := OpenRouterCatalog()
-	if !ok {
-		return Model{}, false
+// markedByPrice is marked for a model whose cache write its provider prices
+// above the input: the caller pays to write, so the caller says where. Other is
+// the answer for every other model. No model is named here. A model that also
+// caches by itself (OpenAI's) costs the same with the breakpoints as without
+// (live 2026-12-27). The list is the one ModelsOf holds, which a pinned model
+// was just found in.
+func markedByPrice(ctx context.Context, p Provider, model string, other CacheMode) CacheMode {
+	list, err := ModelsOf(ctx, p)
+	if err != nil {
+		return other
 	}
 	for _, m := range list {
-		if m.ID == id {
-			return m, true
+		if m.ID == model && m.CacheWritePerM > m.InPerM {
+			return CacheMarked
 		}
-	}
-	return Model{}, false
-}
-
-// claudeMarked is a router's answer when Claude is the family that needs
-// breakpoints there; other is its answer for every other model.
-func claudeMarked(model string, other CacheMode) CacheMode {
-	if strings.Contains(strings.ToLower(model), "claude") {
-		return CacheMarked
 	}
 	return other
 }

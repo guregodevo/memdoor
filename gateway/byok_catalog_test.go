@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestByokBandThresholds(t *testing.T) {
@@ -55,24 +54,5 @@ func TestTheCatalogueKeepsTheCacheWritePrice(t *testing.T) {
 	}
 	if list[0].CacheWritePerM != 1.25 || list[1].CacheWritePerM != 0 {
 		t.Fatalf("cache-write prices: %+v", list)
-	}
-}
-
-// held is the catalogue in memory and never fetches: false before the first
-// read, true while fresh, false once the TTL has passed — the cache-mode
-// lookup (providers/prompt_cache.go) must not start a network call at the
-// turn's start.
-func TestTheCatalogueHeldNeverFetches(t *testing.T) {
-	var c byokCatalog
-	if _, ok := c.held(); ok {
-		t.Fatal("nothing held before the first read")
-	}
-	c.list, c.at = []byokModel{{ID: "qwen/a"}}, time.Now()
-	if list, ok := c.held(); !ok || len(list) != 1 {
-		t.Fatalf("fresh catalogue must be held: %+v %v", list, ok)
-	}
-	c.at = time.Now().Add(-2 * byokCatalogTTL)
-	if _, ok := c.held(); ok {
-		t.Fatal("a stale catalogue is not a plain answer")
 	}
 }

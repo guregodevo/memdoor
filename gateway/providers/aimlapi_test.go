@@ -28,6 +28,8 @@ const aimlapiList = `{"data":[
     {"name":"token","content":"text","origin":"generated","phase":"inference","price":0.5,"per":1000000},
     {"name":"token","content":"text","origin":"generated","phase":"reasoning","price":9,"per":1000000},
     {"name":"token","content":"text","origin":"cached","phase":"inference","price":0.03,"per":1000000},
+    {"name":"token","content":"text","origin":"cache_write","phase":"inference","price":0.1875,"per":1000000},
+    {"name":"token","content":"text","origin":"cache_write_1h","phase":"inference","price":0.3,"per":1000000},
     {"name":"call","content":"structured","origin":"generated","phase":"inference","price":7,"per":1}]}}]}`
 
 func aimlapiServer(t *testing.T, query *string) *httptest.Server {
@@ -63,7 +65,7 @@ func TestAIMLAPIReaderKeepsToolCapableChat(t *testing.T) {
 		t.Fatalf("chat with tools, the fast model first: %+v", list)
 	}
 	m := list[0]
-	if m.Name != "GLM 5.3 Flash" || m.Context != 1048576 || m.MaxOutput != 131072 || !m.Tools || !m.Thinking || len(m.Inputs) != 2 || m.InPerM != 0.15 || m.OutPerM != 0.5 {
+	if m.Name != "GLM 5.3 Flash" || m.Context != 1048576 || m.MaxOutput != 131072 || !m.Tools || !m.Thinking || len(m.Inputs) != 2 || m.InPerM != 0.15 || m.OutPerM != 0.5 || m.CacheWritePerM != 0.1875 {
 		t.Fatalf("the model's own figures: %+v", m)
 	}
 	if list[1].Name != "a/first" || list[1].Thinking {
