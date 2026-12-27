@@ -165,6 +165,9 @@ func NewAgentRuntimeWithFactory(clientFactory *providers.ClientFactory, apiKey s
 	// with its real prices (byok_catalog.go); every other provider reads its
 	// own list endpoint (providers/registry.go).
 	providers.OpenRouterModels = byokModels
+	// And the same catalogue already in memory, so a Qwen model's cache mode
+	// is decided at the turn's start without a fetch (providers/prompt_cache.go).
+	providers.OpenRouterCatalog = byokModelsHeld
 	// The model's own output cap, from the reference catalogue
 	// (providers/reference.go): the per-call cap stays under it and the
 	// cut-off escalation stops at it.
