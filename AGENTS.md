@@ -552,3 +552,5 @@ with an admin token is not stopped by it. On 2026-11-12, 040d3f7 (#289) reached
 - No word-scoring heuristics or tuned thresholds for narrowing the coder's prompt: when no decision model, send an exact outline (preamble + ## headings with line numbers) instead.
 - Skills are agent-agnostic: use .agents/skills/ (never .claude/skills) for repo skills; custom slash commands live in .agents/commands/ (.claude/commands/ is only a legacy fallback); .claude/ is gitignored.
 - TUI palette: only constants in cmd/tui/ui/model_view.go (colText/colDim/colFaint/colRule/colFill, colSelFG/colSelBG); raw lipgloss.Color("NNN") greys banned; any colour change must pass `go test ./cmd/tui/ui/ -run TestThePalette`. Full record: docs/adr/0018.
+- Keep provider implementations independent and put reusable code in a shared package.
+- Follow the DRY principle.
