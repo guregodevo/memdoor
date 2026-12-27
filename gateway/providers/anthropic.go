@@ -311,10 +311,15 @@ func (m *anthropicMessages) New(ctx context.Context, params llm.MessageNewParams
 			out.Content = append(out.Content, llm.ContentBlockUnion{Type: "tool_use", ID: b.id, Name: b.name, Input: json.RawMessage(args)})
 		}
 	}
-	logLLMResponse(llmRespInfo{Caller: "agent", Agent: params.Agent, Model: model, FinishReason: acc.stopReason,
-		InputTokens: acc.promptTokens(), OutputTokens: acc.outputTokens, TotalTokens: acc.promptTokens() + acc.outputTokens,
-		CacheHitTokens: acc.cacheRead, CacheMissTokens: acc.cacheWrite,
-		ContentLen: text.Len(), ContentHead: head(text.String(), 200), ToolCalls: toolCalls, FirstTokenMs: acc.firstTokenMs(start)})
+	noteCall(ctx, callInfo{
+		llmRespInfo: llmRespInfo{
+			Caller: "agent", Agent: params.Agent, Model: answeringModel(acc.model, model), FinishReason: acc.stopReason,
+			InputTokens: acc.promptTokens(), OutputTokens: acc.outputTokens, TotalTokens: acc.promptTokens() + acc.outputTokens,
+			CacheHitTokens: acc.cacheRead, CacheMissTokens: acc.cacheWrite + acc.inputTokens,
+			ContentLen: text.Len(), ContentHead: head(text.String(), 200), ToolCalls: toolCalls, FirstTokenMs: acc.firstTokenMs(start),
+		},
+		Engine: m.client.baseURL, Started: start,
+	})
 	return out, nil
 }
 

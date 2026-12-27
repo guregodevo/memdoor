@@ -1,11 +1,13 @@
 package providers
 
 import (
+	"context"
 	"sync"
 	"time"
 
 	"memdoor/gateway/logs"
 	"memdoor/pkg/metering"
+	sharedctx "memdoor/pkg/shared/context"
 )
 
 // Meter — thin adapter over pkg/metering's ledger (the billing-terms
@@ -59,4 +61,57 @@ func ReadMeter() ([]MeterEntry, error) {
 		return nil, err
 	}
 	return l.All()
+}
+
+// callInfo is one answered request as every wire reports it: the info the
+// post-call log line prints, plus what the meter ledger keys a row by.
+type callInfo struct {
+	llmRespInfo
+	// Engine is the address the call went to, as the ledger groups requests
+	// by (memdoor meter's ENGINE column).
+	Engine  string
+	CostUSD float64
+	GenID   string
+	// Started is when the request went out; the ledger row's duration is
+	// measured from here.
+	Started time.Time
+}
+
+// noteCall writes the one post-call log line and the one ledger row for an
+// answered request. Every wire — the OpenAI-shaped chat client, Anthropic's
+// Messages API, the Responses API — calls it, so `memdoor meter`'s cache and
+// token figures do not depend on which shape a provider speaks.
+func noteCall(ctx context.Context, c callInfo) {
+	logLLMResponse(c.llmRespInfo)
+	RecordMeter(MeterEntry{
+		TS:           time.Now(),
+		Engine:       c.Engine,
+		Model:        c.Model,
+		InputTokens:  c.InputTokens,
+		CachedTokens: c.CacheHitTokens,
+		OutputTokens: c.OutputTokens,
+		DurationMS:   time.Since(c.Started).Milliseconds(),
+		User:         ctxString(ctx, sharedctx.ActorIDKey),
+		Agent:        ctxString(ctx, sharedctx.AgentIDKey),
+		Session:      ctxString(ctx, sharedctx.SessionIDKey),
+		CostUSD:      c.CostUSD,
+		GenID:        c.GenID,
+	})
+}
+
+// cacheSplit normalizes a provider's cache counters for the log line and the
+// ledger: hit is what it served from its prefix cache, miss what it billed
+// uncached. reported is false when the provider published no cache figure at
+// all — nothing is derived then, since nothing published is not a miss. A
+// provider that reports the hit count alone (OpenAI's nested cached_tokens,
+// the Responses API's input_tokens_details) gets the miss from the total, so
+// the log never reads "hit/0".
+func cacheSplit(total, hit, miss int64, reported bool) (int64, int64) {
+	if !reported {
+		return hit, miss
+	}
+	if miss == 0 && total > hit {
+		miss = total - hit
+	}
+	return hit, miss
 }
