@@ -173,29 +173,32 @@ func hasTool(xs []string, x string) bool {
 	return false
 }
 
-// A fresh workspace has no settings rows, and the per-turn toolbox must still
-// work: it is one of the three things the product is sold on (onboarding walk,
-// 2026-09-27). Explicit off is still off.
-func TestToolRoutingIsOnByDefault(t *testing.T) {
-	for _, on := range []string{"", "on", "1", "true", "anything"} {
+// The tools open the prompt: a turn with other tools than the last one loses
+// the provider's cache of the conversation, so a fresh workspace, which has no
+// settings rows, sends the same tools every turn and asks no routing question.
+func TestToolRoutingIsOffByDefault(t *testing.T) {
+	for _, on := range []string{"on", "1", "true"} {
 		if !toolRoutingOn(on) {
-			t.Errorf("%q must leave routing on", on)
+			t.Errorf("%q must turn routing on", on)
 		}
 	}
-	for _, off := range []string{"off", "OFF", "0", "false", "no"} {
+	for _, off := range []string{"", " ", "off", "OFF", "0", "false", "no"} {
 		if toolRoutingOn(off) {
-			t.Errorf("%q must turn routing off", off)
+			t.Errorf("%q must leave routing off", off)
 		}
 	}
-	// And the router follows: a workspace with no setting still narrows.
 	settings := map[string]string{}
-	r := &toolRouter{svc: &familyDecider{choice: "change", conf: 0.9}, read: func(k string) string { return settings[k] }}
-	if allow := r.route(context.Background(), "coder", "fix the throttle test"); allow == nil {
-		t.Error("a fresh workspace must still get a narrowed toolbox")
+	d := &familyDecider{choice: "change", conf: 0.9}
+	r := &toolRouter{svc: d, read: func(k string) string { return settings[k] }}
+	if allow, without := r.routeTurn(context.Background(), "coder", "fix the throttle test"); allow != nil || without != nil {
+		t.Errorf("a fresh workspace keeps the whole toolbox: allow %v, without %v", allow, without)
 	}
-	settings[settingToolRouting] = "off"
-	if allow := r.route(context.Background(), "coder", "fix the throttle test"); allow != nil {
-		t.Error("decision_tool_routing=off must be honoured")
+	if d.last.Questions != nil {
+		t.Error("a fresh workspace must not ask the routing question")
+	}
+	settings[settingToolRouting] = "on"
+	if allow := r.route(context.Background(), "coder", "fix the throttle test"); allow == nil {
+		t.Error("decision_tool_routing=on must narrow")
 	}
 }
 

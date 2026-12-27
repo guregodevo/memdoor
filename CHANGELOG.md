@@ -8,6 +8,7 @@
 
 ### Changed
 
+- Every turn sends the same tools, so the provider's prompt cache holds from one turn to the next. The decision model no longer picks the tools per turn unless `decision_tool_routing` is set to `on`.
 - Claude is asked to cache the prompt on OpenRouter, EUrouter and AI/ML API, and so are the Qwen models with a cache-write price on OpenRouter. A repeated prompt costs less; the first call costs up to 25% more.
 - With a decision model connected, a correction that holds for the project ("no, we keep one function per file here") is now saved to its `AGENTS.md` and shown in the window; set `decision_keep_rules` to `off` to turn this off.
 - With a decision model connected, the empty input suggests your next message after a turn, written from that turn; `Tab` puts it in the input. It costs one short model call a turn; set `decision_suggestion` to `off` to turn this off.

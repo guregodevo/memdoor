@@ -351,9 +351,9 @@ func clipForSearch(s string, max int) string {
 // on pass rate") was measured on 2026-12-24 (issue #479,
 // docs/reference/CLI.md). On the tasks that need an earlier session, with Jev
 // judging: 12 of 12 with search against 7 of 12 without, on 55 model calls
-// against 147. With no decision model: 8 of 8 against 4 of 8. A decision
-// model keeps the tool off the turns that do not need it (tool_routing.go,
-// the recall family); with none it rides on every turn's schema, 3.4% more
+// against 147. With no decision model: 8 of 8 against 4 of 8. With
+// decision_tool_routing on, a decision model keeps the tool off the turns that
+// do not need it (tool_routing.go, the recall family); else it rides on every turn's schema, 3.4% more
 // input tokens on the turns that needed no earlier session, and the
 // maintainer took that for the passes. `memdoor sessions search` (a person
 // asking) was never gated.

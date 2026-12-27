@@ -6,8 +6,7 @@ Five Qwen3.8-27B agents beat Fable 5 on LiveCodeBench Hard, every run published.
 Headless first: a run starts from a shell script, CI, a schedule, a
 terminal, an IDE or a phone, and finishes from any of them. Four parts:
 
-- **Token optimization:** judged reads, a per-turn toolbox, a stop for
-  stalled turns. Savings depend on the task.
+- **Token optimization:** judged reads, a stop for stalled turns. Savings depend on the task.
 - **A single binary:** macOS, Linux, Windows. `memdoor --gateway
   ssh://you@box` reaches another machine.
 - **A headless-first CLI:** prompt in, answer on stdout, exit code from the
@@ -45,9 +44,8 @@ has the runs.
 - **Judged reads.** Search, file and log reads pass through the decision
   model. A judged search returns about a twelfth of grep's output (median
   over 59 searches), each hit with its probability.
-- **A toolbox sized to the turn.** Tool schemas are resent on every call
-  (the coder's: 37% of an edit turn's input). Only the tools for the kind
-  of work are sent; an unadvertised tool still runs if called.
+- **The same tools every turn.** The tools open the prompt. Keeping them
+  unchanged lets the provider's prompt cache hold across the conversation.
 - **A stop instead of a cap.** No cap on tool calls. After each step the
   decision model judges progress; none, and the turn wraps up with what it
   has.

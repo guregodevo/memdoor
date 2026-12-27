@@ -4,7 +4,7 @@ A decision is a typed question about a piece of state — pick one of these
 labels, yes or no, where on this rubric — answered with a probability for
 every option and no text to parse. Memdoor gets them from **Jev**, TypeSafe's
 decision model, through **OpenRouter**, and uses them in three places: tools
-that return only what matters (`jgrep`, `jread`, `jlogs`), per-turn tool routing, the turn-end verdict, subagent result acceptance, and the message gate. Why a vendor call
+that return only what matters (`jgrep`, `jread`, `jlogs`), per-turn tool routing (off by default), the turn-end verdict, subagent result acceptance, and the message gate. Why a vendor call
 and where the line is: [ADR-0015](../adr/0015-decisions-through-jev-on-openrouter.md).
 
 The shapes follow OpenClaw's decision-model API (`decisionModel`,
@@ -153,7 +153,7 @@ the hint names that provider and its reason instead.
 
 | setting (`PUT /api/workspace/settings`) | values | effect |
 |---|---|---|
-| `decision_tool_routing` | `on` / `off` | narrow the tools each turn submits (below) |
+| `decision_tool_routing` | `on` / `off` (default) | narrow the tools each turn submits (below) |
 | `tool_families` | JSON | override or add routing families per agent |
 | `decision_turn_verdict` | `on` (default) / `off` | ask whether a turn-ending reply only announces work, and retry it once |
 | `decision_turn_stop` | `on` (default) / `off` | when the shadow score says the last steps made no progress, ask whether the run is stuck and end it with a wrap-up |
@@ -299,6 +299,29 @@ Since 2026-09-30 it carries `web_search` and `web_fetch`
 ([WEB_SEARCH.md](WEB_SEARCH.md)): the `research` family is theirs, and
 `investigate` has them too, for an error message or a library the machine
 has no answer for.
+
+Off by default since 2026-12-27. The tools open the prompt, so a turn with
+other tools than the last one loses the provider's cache of the conversation.
+Measured on the coder, four turns a conversation, two conversations a setup
+(one on Vercel), 13 tools to 21 with routing on and 22 with it off:
+
+| Provider | Model | First call of turns 2-4 cached, routing on | Off |
+|---|---|---|---|
+| Anthropic | Claude Haiku 5.5 | 71% | 98% |
+| EUrouter | Claude Haiku 5.5 | 56% | 98% |
+| AI/ML API | Claude Haiku 5.5 | 56% | 98% |
+| xAI | Grok 4.3 | 31% | 98% |
+| Gemini | Gemini 3.5 Flash Lite | 26% | 77% |
+| LLM Gateway | DeepSeek V4.1 Flash | 75% | 96% |
+| DeepSeek | DeepSeek Flash | 70% | 91% |
+| Groq | GPT OSS 120B | 64% | 96% |
+| OpenAI | GPT-6 Luna | 54% | 98% |
+| packet.ai | DeepSeek V4.1 Flash | 76% | 99% |
+| Vercel AI Gateway | DeepSeek V4.1 Flash | 32% | 98% |
+| Baseten | GLM 5.3 Flash | 46% | 96% |
+
+`on` can still pay for one-turn conversations: a first turn sends fewer tools.
+The cost tables below were measured with it on where they say so.
 
 **Turn-end verdict** (`gateway/turn_verdict.go`) — a reply
 with no tool call ends the turn. When it ends on an announcement ("Now

@@ -24,7 +24,7 @@ var savingsCmd = &cobra.Command{
 	Long: `What the decision model kept out of your model bill this month.
 
 Judged reads: the bytes a tool would have returned against the bytes it did.
-The toolbox: tool schemas the narrowed palette did not carry, per call.
+The toolbox: tool schemas not sent, per call, with decision_tool_routing on.
 Early stops: turns ended for want of progress, counted and never priced.
 
 Priced at the cheapest model the month ran on, so it is a floor. Your provider's

@@ -21,7 +21,7 @@ import (
 // families for the agent, a long prompt, a timeout, an unavailable decision or
 // a confidence under the threshold all leave the tools unchanged.
 //
-//	decision_tool_routing  on — enable (read per turn, no restart)
+//	decision_tool_routing  on — enable (read per turn, no restart); empty is off
 //	tool_families          optional JSON overriding the built-in families:
 //	                       {"<agent>": {"alwaysAllow": [...], "families": {"<id>": {"description": "...", "tools": [...]}}}}
 
@@ -178,18 +178,12 @@ func namedTools(prompt string, cfg agentToolRouting, allow []string) []string {
 	return named
 }
 
-// toolRoutingOn: EMPTY MEANS ON, unlike what this used
-// to do. A fresh workspace has no settings rows, so `isOn("")` was false and the
-// per-turn toolbox — one of the three things the product is sold on — was
-// silently off for every new install until somebody set a setting nobody
-// mentions (onboarding walk, 2026-09-27). Explicit off still turns it off, and
-// without a decision service nothing here runs anyway.
+// toolRoutingOn: empty means off. The tools open the prompt, so a turn with
+// other tools than the last one loses the provider's cache of the whole
+// conversation. Measured 2026-12-27 on twelve providers (docs/features/DECIDE.md):
+// the same tools every turn left fewer uncached tokens on each of them.
 func toolRoutingOn(v string) bool {
-	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "off", "0", "false", "no":
-		return false
-	}
-	return true
+	return strings.TrimSpace(v) != "" && switchOn(v)
 }
 
 type toolRouter struct {

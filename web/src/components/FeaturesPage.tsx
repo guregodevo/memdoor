@@ -54,7 +54,6 @@ export const WORKFLOWS: { feature: string; detail: string }[] = [
 
 export const ONLY: { feature: string; detail: string }[] = [
   { feature: 'A model that judges what the agent reads', detail: 'every search hit, file section and log line scored against the task before the coding model pays to read it' },
-  { feature: 'A toolbox sized to the turn', detail: 'only the tools this kind of work needs travel with each call' },
   { feature: 'A stop instead of a cap', detail: 'a turn that stops making progress ends with what it has' },
   { feature: '/usage', detail: 'what the decision model kept out of your bill this month' },
 ];

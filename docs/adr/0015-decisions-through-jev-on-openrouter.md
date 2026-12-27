@@ -38,6 +38,8 @@ dropped with the local model (2026-10-03: API only).
   handles, never a fallback to the chat model.
 - **No on/off switch.** The key decides. The two settings read per call,
   `decision_tool_routing` and `decision_message_gate`, default to on.
+  Since 2026-12-27 `decision_tool_routing` defaults to off
+  ([DECIDE.md](../features/DECIDE.md), Tool routing).
 
 ## What it decides
 
