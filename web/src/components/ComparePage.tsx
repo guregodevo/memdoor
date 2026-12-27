@@ -24,7 +24,7 @@ export const RIVALS: Rival[] = [
     maker: 'Anthropic',
     what: 'Anthropic’s coding agent for the terminal, on Claude models through a Claude subscription or an Anthropic API key.',
     pick: 'You are on a Claude plan and want the agent built for those models, with a sandbox and a large ecosystem of hooks and integrations.',
-    pickMemdoor: 'You want the same kind of agent on any provider’s key (Anthropic’s included), open source, with one gateway behind every door (a run started from CI or a schedule is the one you open live in a window or on your phone), workflows that have a target per step and a gate for you, and a decision model that cuts what the model reads.',
+    pickMemdoor: 'You want the same kind of agent on any provider’s key (Anthropic’s included), open source, with one gateway behind every door (a run started from CI or a schedule is the one you open live in a window), workflows that have a target per step and a gate for you, and a decision model that cuts what the model reads.',
   },
   {
     slug: 'codex-cli',
@@ -32,7 +32,7 @@ export const RIVALS: Rival[] = [
     maker: 'OpenAI',
     what: 'OpenAI’s open-source coding agent for the terminal, on OpenAI models, with a sandbox around commands.',
     pick: 'You are on OpenAI models and want OpenAI’s own agent, sandboxed, with approval modes.',
-    pickMemdoor: 'You want one agent across providers and one gateway behind every door (CI, a schedule, the editor, the phone, the window), workflows run as a graph with proof per step, and a decision model in front of the chat model.',
+    pickMemdoor: 'You want one agent across providers and one gateway behind every door (CI, a schedule, the editor, the window), workflows run as a graph with proof per step, and a decision model in front of the chat model.',
   },
   {
     slug: 'gemini-cli',
@@ -40,7 +40,7 @@ export const RIVALS: Rival[] = [
     maker: 'Google',
     what: 'Google’s open-source coding agent for the terminal, on Gemini models, with a sandbox around commands.',
     pick: 'You are on Gemini and want Google’s agent with its sandbox and free tier.',
-    pickMemdoor: 'You want Gemini (or any other model) inside workflows with targets, gates and resume, a run you start from CI and finish from your phone, and judged reads on your key.',
+    pickMemdoor: 'You want Gemini (or any other model) inside workflows with targets, gates and resume, a run you start from CI and finish in a window, and judged reads on your key.',
   },
   {
     slug: 'aider',
@@ -48,7 +48,7 @@ export const RIVALS: Rival[] = [
     maker: 'open source',
     what: 'A git-centred pair programmer in the terminal that works with many models; edits land as commits.',
     pick: 'You want a mature, git-first editing loop and a large community.',
-    pickMemdoor: 'You want multi-step work run as a workflow (parallel steps, a gate, resume), one gateway behind every door (start a run from CI, finish it from your phone), and the decision model’s savings.',
+    pickMemdoor: 'You want multi-step work run as a workflow (parallel steps, a gate, resume), one gateway behind every door (start a run from CI, finish it in a window), and the decision model’s savings.',
   },
   {
     slug: 'pi',

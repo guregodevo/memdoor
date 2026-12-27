@@ -1,13 +1,13 @@
 # Memdoor docs
 
-A coding agent that runs from Terminal, a shell, CI, cron, your IDE or
-phone, on your gateway, on your key, any provider. A multi-step job runs
+A coding agent that runs from Terminal, a shell, CI, cron or your IDE,
+on your gateway, on your key, any provider. A multi-step job runs
 as a workflow, the deterministic harness: each step checked by its output,
 the run stops only where you decide. A decision model in front of the chat
 model cuts input and cost: 44 paired runs, 74% fewer input tokens on a
 codebase question, no change on edits, 22 of 22 passed each way. The agent,
 the decision model, workflows and every door onto your gateway are open
-source (Apache-2.0) and free.
+source (Apache-2.0).
 
 ```
 curl -fsSL https://memdoor.ai/install.sh | bash
@@ -30,7 +30,6 @@ cd your-project && memdoor
 ## Guides
 
 - **[The TUI](/docs/tui)** — the screens, captured from a running session.
-- **[Remote control](/docs/remote)** — `/remote`: the same terminal, on your phone.
 - **[In your editor](/docs/editor)** — the coder in VS Code, Zed or JetBrains (`memdoor acp`).
 - **[Headless, then attached](/docs/headless)** — scheduled checks, workflows from CI, editor sessions: every run is a conversation you can come back into.
 - **[In CI](/docs/ci)** — reviews, tests, failure explanations, issue triage and release notes with `guregodevo/memdoor-action`, on your key or on a model inside the runner.

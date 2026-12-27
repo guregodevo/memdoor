@@ -33,7 +33,7 @@ const MEASURED: { work: string; off: string; on: string; saved: string }[] = [
 const OPEN_SOURCE: string[] = [
   'The terminal agent: reads, edits, runs the tests, fixes what it broke.',
   'Workflows: say the steps, the coder writes them as a graph with a proof per step and a gate for you. Run by hand, on your local cron, or in CI.',
-  'One gateway, every door: the window, memdoor run from a script or CI, a schedule, your editor, ssh, your phone on its own address.',
+  'One gateway, every door: the window, memdoor run from a script or CI, a schedule, your editor, ssh.',
   'BYOK: OpenRouter, OpenAI, Gemini, DeepSeek, Baseten, Groq, xAI, Anthropic or a company gateway, paid to them at list price; or a ChatGPT Plus/Pro plan.',
   'The decision model on your key: judged reads, a stop instead of a cap.',
 ];

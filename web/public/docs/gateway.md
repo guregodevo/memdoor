@@ -1,7 +1,7 @@
 # The gateway
 
 A daemon on your machine. Every run is a conversation on it. The window,
-`memdoor run`, cron, the editor and the phone are doors onto the same
+`memdoor run`, cron and the editor are doors onto the same
 gateway: a run started by one can be finished from another.
 
 ## What it is
@@ -14,11 +14,11 @@ on the machine itself only. `MEMDOOR_HOST=localhost` restricts it to the
 machine. Only requests to your provider leave the machine.
 
 ```
-  window · memdoor run · cron · editor · phone ──► the gateway on your machine
-                                                       │
-                                                       ├─► your project: files, shell, git
-                                                       ├─► conversations, schedules, workflow runs
-                                                       └─► your provider key ──► the model
+  window · memdoor run · cron · editor ──► the gateway on your machine
+                                               │
+                                               ├─► your project: files, shell, git
+                                               ├─► conversations, schedules, workflow runs
+                                               └─► your provider key ──► the model
 ```
 
 ## Starting it
@@ -43,7 +43,7 @@ Log: `~/.memdoor/gateway.log`. Pid: `~/.memdoor/gateway.pid`;
 
 A laptop's gateway stops with the lid. A run that must outlive it runs on a
 VPS, a Mac mini, a home server, as a service: up at boot, restarted if it
-stops. Laptop and phone are windows onto it.
+stops. The laptop is a window onto it.
 
 ```bash
 # from your laptop: ssh to the box, nothing installed there
@@ -113,19 +113,6 @@ memdoor --gateway ssh://you@box --dir /srv/proj                   # the window, 
 memdoor --gateway ssh://you@box run --dir /srv/proj "run the tests"
 memdoor --gateway ssh://you@box workflow run release
 ```
-
-Phone: `/remote` in a window on the box prints a link on that gateway,
-`http://box:18789/r/…`. A phone on the box's network, VPN or Tailscale
-opens the conversation there; no memdoor.ai account, no plan. `memdoor
---gateway <box> remote --last` prints the same link from a shell. The key
-after `#` never leaves the page; every frame is sealed with it, so plain
-http is fine. Through the ssh door the link is on the box's name with the
-gateway's port. A gateway kept to localhost is not reachable from a phone;
-`/remote` then goes through memdoor.ai and says so.
-
-The gateway holds the link once a window turned `/remote` on. Window
-closed: the phone still opens the conversation and answers its gate. A
-gateway restart brings the link back.
 
 Not there yet: an image pasted into a window whose project is elsewhere.
 

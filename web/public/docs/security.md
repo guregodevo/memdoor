@@ -123,20 +123,17 @@ localhost.
 
 ## Where the gateway listens
 
-This machine and its network, port 18789, since 2026-10-23. A phone on the
-same network reaches a `/remote` link on the gateway with no relay. Every
-door takes a token; `/health` and the sealed relay pages are the only
+This machine and its network, port 18789, since 2026-10-23. Every door
+takes a token; `/health` and the sealed `/remote` pages are the only
 unauthenticated ones. The first account can only be made from the machine; a
 request from the network is refused. Plain HTTP: a network you trust, or
 behind ssh, Tailscale or a reverse proxy. `MEMDOOR_HOST=localhost` (or
 `--host localhost`) keeps it to this machine; a company preset can set that.
 
-For a `/remote` link the gateway's process is the terminal end of the relay
-(since 2026-10-23), so the link outlives the window that made it. State in
+A `/remote` link opens the conversation to whoever holds it. Its id, its key
+and the session token of the person who turned it on are in
 `~/.memdoor/remote-hosted.json` on the gateway's machine, mode 0600, nowhere
-else: the link's id and key, the gateway session token of the person who
-turned it on (the gateway follows and posts as them), and where the link
-lives. `/remote off` deletes the entry.
+else. `/remote off` deletes the entry.
 
 ## No "yolo" mode
 

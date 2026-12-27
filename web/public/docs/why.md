@@ -36,7 +36,7 @@ check, 3 an unanswered question, 1 an error, 130 interrupted. Usable from
 shell scripts, CI and cron.
 
 A run is a conversation on the gateway. `memdoor resume <id>` opens it in
-a window; the IDE and the phone reach the same gateway. Start unattended,
+a window; the IDE reaches the same gateway. Start unattended,
 join later. See [Headless, then attached](/docs/headless).
 
 ## 4. Durable workflows

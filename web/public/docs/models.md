@@ -91,7 +91,7 @@ memdoorllm keeps the prompt prefix across conversations (memdoorllm 0.1.11). The
 system prompt and tools are prefilled once. A new conversation starts where
 the last two parted; the first two after a start prefill the whole prompt.
 
-On a GPU box, through the ssh door, laptop and phone as windows onto it:
+On a GPU box, through the ssh door, the laptop as a window onto it:
 
 ```
 memdoor --gateway ssh://you@box connect local   # installs Memdoor on the box, finds memdoorllm there

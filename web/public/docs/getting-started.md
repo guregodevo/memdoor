@@ -95,10 +95,10 @@ which registers a service (systemd --user or launchd; without a service
 manager, a background process). The window opens on it, in the box's home
 unless `--dir` names a project. Each step is printed. Runs live on the box
 and continue with the laptop closed. `memdoor --gateway ssh://you@box
-resume --last` or the phone reopens the conversation. The box's gateway
+resume --last` reopens the conversation. The box's gateway
 listens on its network, token required on every door
 (`MEMDOOR_HOST=localhost` restricts it to the box). The ssh door reads the
-box's login: no password typed. Rest, phone included: [The
+box's login: no password typed. More: [The
 gateway](/docs/gateway).
 
 ## The commands worth knowing first
@@ -109,7 +109,6 @@ gateway](/docs/gateway).
 | `/model-search <text>` | Find a tool-capable model with its real price, and pin it |
 | `/files` or `ctrl+f` | The project's files, the ones this conversation read or changed first, with what happened to each; enter previews, `ctrl+d` shows the diff |
 | `/usage` | What this workspace used this month: turns, tokens, cost on your key |
-| `/remote` | Open this conversation on your phone, as the terminal itself |
 | `/update` | Install the published build and reopen this conversation on it |
 | `/help` | Everything else |
 
@@ -128,16 +127,14 @@ git diff | memdoor run --stdin "review this diff" # --stdin: what is piped in is
 memdoor workflow run release --wait       # a workflow from a shell or CI; the exit code is the run's outcome
 memdoor cron add --id nightly --schedule "0 6 * * *" --agent coder --message "…"
 memdoor resume --last                     # the same run, in a window; into a pipe, as text
-memdoor remote --last                     # the link /remote gives, on stdout; the run on your phone
 ```
 
-Two more: the editor (VS Code, Zed, JetBrains) and the page `/remote`
-opens on the phone. A run started by CI can be opened live and answered.
+One more: the editor (VS Code, Zed, JetBrains). A run started by CI can be opened live and answered.
 Each door with its exit codes: [Headless, then attached](/docs/headless).
 
 ## The decision model
 
-Judged reads and the stop instead of a loop. Free.
+Judged reads and the stop instead of a loop.
 Enabled by an OpenRouter key or a decision key (`memdoor connect typesafe`)
 beside any chat provider. With neither, tools return unjudged output.
 
@@ -147,6 +144,5 @@ beside any chat provider. With neither, tools return unjudged output.
 - **[The gateway](/docs/gateway)** — the process on your machine every door opens onto.
 - **[Your key and the models](/docs/your-key)** — the ladder, pins, prices.
 - **[The TUI](/docs/tui)** — the screens and the keys.
-- **[Remote control](/docs/remote)** — the same terminal, on your phone.
 - **[In your editor](/docs/editor)** — the same coder in VS Code, Zed or JetBrains.
 - **[Slash commands](/docs/slash-commands)** and **[CLI](/docs/cli)** — reference.

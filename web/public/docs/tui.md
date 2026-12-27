@@ -268,13 +268,6 @@ refused, once, with the reason and what to do; the TUI does not retry:
 `memdoor auth whoami`: which account this machine is signed in as. `memdoor
 auth login-direct --email <email> --password <pass>`: switch to another.
 
-## From your phone
-
-`/remote`: a link and a QR code. The page is this TUI, run by your
-gateway, usable with this window closed. Free on your gateway.
-
-See [Remote control](/docs/remote).
-
 ## Coming back to a conversation
 
 Each launch is a fresh conversation. An earlier one, from the shell:

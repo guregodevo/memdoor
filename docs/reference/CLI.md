@@ -1592,7 +1592,7 @@ Humans:
   ACTOR_ID                       NAME                 ROLE       STATUS
   ───────────────────────────────────────────────────────────────────────────
   human:current-user             current-user         admin      online
-  human:c01929c4-...             Alice                member     online
+  human:c01929c4-...             Ana                  member     online
 
 Agents:
   ACTOR_ID                       NAME                 ROLE       STATUS     EMOJI
@@ -1644,7 +1644,7 @@ memdoor channels add-member --channel CHANNEL_NAME --actor ACTOR_ID [--role ROLE
 memdoor channels add-member --channel general --actor agent:chief
 
 # Add a user as admin
-memdoor channels add-member --channel general --actor user:alice@localhost --role admin
+memdoor channels add-member --channel general --actor user:ana@example.com --role admin
 ```
 
 **Output**:
@@ -1698,8 +1698,8 @@ EMAIL                                    NAME                           ROLE    
 user@test                                User                           🔑 admin    
 admin@localhost                          Admin                          🔑 admin    
 creator@test                                creator                           🔑 admin    
-alice@localhost                          Alice                          user       
-quentin@localhost                        Quentin                        user       
+ana@example.com                          Ana                            user       
+sam@example.com                          Sam                            user       
 co@test                                  coco                           user       
 
 Total: 6 users (3 admins, 3 regular users)
@@ -1733,8 +1733,8 @@ memdoor users grant-admin <email>
 
 **Examples**:
 ```bash
-# Promote alice to admin
-memdoor users grant-admin alice@localhost
+# Promote ana to admin
+memdoor users grant-admin ana@example.com
 
 # Promote a custom user
 memdoor users grant-admin newadmin@example.com
@@ -1742,13 +1742,13 @@ memdoor users grant-admin newadmin@example.com
 
 **Output**:
 ```
- Successfully granted admin role to alice@localhost
+ Successfully granted admin role to ana@example.com
 ```
 
 **Verify**:
 ```bash
 # Verify the role change
-memdoor users list | grep alice
+memdoor users list | grep ana
 ```
 
 **Authorization**:
@@ -1778,8 +1778,8 @@ memdoor users revoke-admin <email>
 
 **Examples**:
 ```bash
-# Demote alice back to regular user
-memdoor users revoke-admin alice@localhost
+# Demote ana back to regular user
+memdoor users revoke-admin ana@example.com
 
 # Demote a custom admin
 memdoor users revoke-admin oldadmin@example.com
@@ -1787,13 +1787,13 @@ memdoor users revoke-admin oldadmin@example.com
 
 **Output**:
 ```
- Successfully revoked admin role from alice@localhost
+ Successfully revoked admin role from ana@example.com
 ```
 
 **Verify**:
 ```bash
 # Verify the role change
-memdoor users list | grep alice
+memdoor users list | grep ana
 ```
 
 **Authorization**:
@@ -2176,8 +2176,6 @@ Memdoor respects the following environment variables:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `MEMDOOR_CONFIG` | `~/.memdoor/config.json` | Configuration file path |
-| `MEMDOOR_PROFILE` | `default` | Active profile name |
 | `MEMDOOR_SYSTEMONE_URL` / `_API_KEY` / `_MODEL` | — | Decision-model provider (System One API: hosted Jev or a local Kev); see `docs/features/DECIDE.md` |
 
 **Providers, each with a list** (2026-10-02, `docs/features/PROVIDERS.md`):
@@ -2214,13 +2212,6 @@ BYOK coding key (chat goes to OpenRouter on it) and runs the decision model too;
 a decision key of the gateway's own (`MEMDOOR_SYSTEMONE_API_KEY`,
 `TYPESAFE_API_KEY`) runs it next to any other provider.
 
-**Example**:
-```bash
-export MEMDOOR_CONFIG=~/custom/config.json
-export MEMDOOR_PROFILE=production
-
-memdoor gateway
-```
 
 ---
 

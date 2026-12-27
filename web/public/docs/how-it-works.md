@@ -7,7 +7,7 @@ provider on your key. Everything else stays local.
 ## The architecture
 
 ```
-  the window · memdoor run · the phone (/remote) · the editor (memdoor acp)
+  the window · memdoor run · the editor (memdoor acp)
   CI · cron · --gateway ssh://you@box · --gateway <box> --dir
           │
           ▼
@@ -16,8 +16,6 @@ provider on your key. Everything else stays local.
           ├─► decision model (Jev)  — what to read, when to stop
           │
           └─► your provider key ──► the model that writes code
-
-  memdoor.ai relay ── only for a gateway kept to localhost (MEMDOOR_HOST=localhost)
 ```
 
 Decision model key: a decision key (`memdoor connect typesafe`), else the
@@ -61,8 +59,7 @@ of `--help`.
 ## What it is not
 
 - **Not a token reseller.** You hold the provider account and pay list
-  price. The subscription is never for inference on your key. Workflows
-  are free.
+  price.
 - **Not a hosted agent.** Engine, database and files are on your machine.
 - **Not an opaque router.** Model, rung and reason are in the footer. Any
   catalogue model can be pinned by hand.
