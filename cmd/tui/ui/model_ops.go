@@ -213,7 +213,7 @@ func NewPage(cfg PageConfig) Model {
 
 // welcomeHint is the first line of a new session.
 func welcomeHint() string {
-	return "Ask for a change and it reads what it needs, patches, builds and runs the tests before it answers. **@** mentions a file or folder · **/model** chooses which model answers · **/remote** opens this on your phone · **/help** for the rest."
+	return "Ask for a change and it reads what it needs, patches, builds and runs the tests before it answers. **@** mentions a file or folder · **/model** chooses which model answers · **/help** for the rest."
 }
 
 // ONE LINE, NOT TWO (the maintainer, 2026-09-27: "less is more"). The second message

@@ -25,3 +25,19 @@ func TestRemovedSlashCommandsAreUnknown(t *testing.T) {
 		}
 	}
 }
+
+// /remote is in neither /help nor the dropdown (the maintainer, 2026-12-28)
+// and still runs when typed.
+func TestRemoteRunsAndIsNotListed(t *testing.T) {
+	if strings.Contains(slashHelpText(), "/remote") {
+		t.Error("/help lists /remote")
+	}
+	for _, c := range loadSlashCommands("coder") {
+		if strings.HasPrefix(c, "/remote") {
+			t.Errorf("the dropdown lists %q", c)
+		}
+	}
+	if !isNetworkCmd("/remote off") {
+		t.Error("/remote does not run when typed")
+	}
+}

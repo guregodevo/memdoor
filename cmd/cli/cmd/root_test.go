@@ -1,6 +1,9 @@
 package cmd
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // A coding agent's binary lists a coding agent's commands (the maintainer, 2026-09-27:
 // "this is coding agent only", "less is more"). Hidden is not removed: the
@@ -31,4 +34,16 @@ func TestOnlyCodingCommandsAreListed(t *testing.T) {
 		}
 	}
 
+}
+
+// Remote control is left out of --help and still runs when typed (the
+// maintainer, 2026-12-28).
+func TestTheHelpDoesNotNameRemoteControl(t *testing.T) {
+	hideNonCodingCommands()
+	if help := rootCmd.Long + rootCmd.UsageString(); strings.Contains(help, "phone") || strings.Contains(help, " remote ") {
+		t.Errorf("--help names remote control:\n%s", help)
+	}
+	if c, _, err := rootCmd.Find([]string{"remote"}); err != nil || c != remoteCmd {
+		t.Errorf("memdoor remote runs when typed: %v %v", c, err)
+	}
 }

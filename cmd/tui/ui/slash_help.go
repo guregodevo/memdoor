@@ -25,7 +25,6 @@ var slashHelp = []struct{ usage, help string }{
 	{"/mcp", "The MCP servers the coder can use: add one, sign in, see their state (/mcp add, login, test, on, off, remove, trust)"},
 	{"/update", "Install the newest memdoor build; the window restarts into this conversation"},
 	{"/dir", "Re-root the session on another directory (bare /dir shows the current one)"},
-	{"/remote", "Open this conversation on your phone: a link and a QR code, end-to-end encrypted; /remote off revokes the link"},
 	{"/share", "A read-only link to this conversation, end-to-end encrypted, secrets removed"},
 	{"/unshare", "Delete this conversation's shared links"},
 	{"/context", "View current context usage and status"},

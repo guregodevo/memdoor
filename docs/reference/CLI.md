@@ -193,7 +193,6 @@ The slash commands of `memdoor` (the window). `/` lists them with what each does
 | `/mcp` | The MCP servers the coder can use: add one, sign in, see their state (/mcp add, login, test, on, off, remove, trust) |
 | `/update` | Install the newest memdoor build; the window restarts into this conversation |
 | `/dir` | Re-root the session on another directory (bare /dir shows the current one) |
-| `/remote` | Open this conversation on your phone: a link and a QR code, end-to-end encrypted; /remote off revokes the link |
 | `/share` | A read-only link to this conversation, end-to-end encrypted, secrets removed |
 | `/unshare` | Delete this conversation's shared links |
 | `/context` | View current context usage and status |
@@ -218,8 +217,8 @@ Custom commands are `.agents/commands/<name>.md` (`.claude/commands/` still work
 
 <!-- cli-index:start -->
 Generated from the binary's `--help` by `make cli-index` (35 top-level commands).
-`memdoor --help` shows 28 of them; the others are hidden from it and run when typed:
-`auth`, `billing`, `channels`, `chrome`, `messages`, `sessions`, `users`. A command that appears here
+`memdoor --help` shows 27 of them; the others are hidden from it and run when typed:
+`auth`, `billing`, `channels`, `chrome`, `messages`, `remote`, `sessions`, `users`. A command that appears here
 and nowhere else in this file is documented by its own `memdoor <command> --help`.
 
 **The gateway, the daemon that owns the work**
@@ -249,7 +248,6 @@ and nowhere else in this file is documented by its own `memdoor <command> --help
 - `peers` — memdoor peers                                              each peer: answering or not, its agents
   - `add` — Name a gateway you are signed in to; @<name>:<agent> reaches it
   - `remove` — Forget a peer (the sign-in stays)
-- `remote` — memdoor remote <id>                    print the link on stdout; the gateway holds the conversation on it
 - `resume` — Resume a previous conversation.
 - `run` — Run one coder turn on this project with no window.
 - `tui` — The window onto the gateway, in this directory (the bare `memdoor` opens it too)
@@ -349,6 +347,7 @@ and nowhere else in this file is documented by its own `memdoor <command> --help
 - `chrome` — Browser automation using a simple DSL (Domain-Specific Language) syntax. Connects to Chrome via DevTools Protocol.
   - `run` — Execute browser script from stdin
 - `messages` — View messages in a channel
+- `remote` — memdoor remote <id>                    print the link on stdout; the gateway holds the conversation on it
 - `sessions` — The gateway's live sessions: list, get, rewind a few turns, clear, export — and search what was said in past ones
   - `clear` — Clear conversation history for a session (chat memory wipe)
   - `export` — Export local agent sessions as JSONL (for evals / fine-tuning datasets)
