@@ -75,6 +75,7 @@ Windows: `irm https://memdoor.ai/install.ps1 | iex`
 - Open-weight models, no key: https://memdoor.ai/docs/open-weight (a runtime on your own machine or the box is a provider: memdoorllm, Ollama, llama.cpp, vLLM or LM Studio; memdoor connect local; the window; @box:coder reaches the box's model)
 - Team mode: https://memdoor.ai/docs/team-mode (Shift+Tab; a turn as the team-solve workflow on your project and model; never worse than the single call)
 - Team solve, the result: https://memdoor.ai/docs/team-solve (five Qwen3.8-27B agents at 9.8 of 10 against Fable 5's 8.0 on LiveCodeBench Hard, all runs published)
+- Team solve 35B, the result: https://memdoor.ai/docs/team-solve-35b (a team of Qwen4-35B agents at 8 of 10 on LiveCodeBench Hard, five problems run twice; one answer 6 of 10, and 71 of the full 100)
 - Remote control: https://memdoor.ai/docs/remote
 - Installer (plain shell, SHA-256 verified): https://memdoor.ai/install.sh
 - Enterprise: https://memdoor.ai/enterprise, hello@memdoor.ai
