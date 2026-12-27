@@ -76,14 +76,13 @@ on, fewer excerpts.
 memdoor savings          # this month, from your own turns
 ```
 
-Counts judged reads, tool schemas a narrowed toolbox did not carry, and
-turns ended for want of progress, priced at the cheapest model you ran: a
+Counts judged reads and turns ended for want of progress, priced at the cheapest model you ran: a
 floor. Ledger: `~/.memdoor/savings.jsonl`, append-only. `/usage` shows the
 same in the terminal.
 
 ## The decision model
 
-Judged reads, the per-turn toolbox and the stop come from a decision model
+Judged reads and the stop come from a decision model
 (Jev, by TypeSafe). Free, on your key. On with an OpenRouter key, or with a
 decision key (`memdoor connect typesafe`, or `MEMDOOR_SYSTEMONE_API_KEY`)
 next to any chat provider. With neither: nothing judged, every tool returns

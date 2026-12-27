@@ -72,8 +72,8 @@ Code: `tools/web_search_keenable.go`,
 
 ## Who has it
 
-- **The coder**: `web_search` and `web_fetch` are in its palette. With a
-  decision model, tool routing shows them in the `research` family (look
+- **The coder**: `web_search` and `web_fetch` are in its palette. With
+  `decision_tool_routing` on, tool routing shows them in the `research` family (look
   something up on the web) and the `investigate` family (an error message or
   a library this machine has no answer for); see [DECIDE.md](DECIDE.md).
 - **Any agent** given the `group:web` tools

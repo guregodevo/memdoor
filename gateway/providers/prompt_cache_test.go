@@ -11,7 +11,6 @@ import (
 
 	"memdoor/internal/testenv"
 	"memdoor/pkg/llm"
-	sharedctx "memdoor/pkg/shared/context"
 )
 
 func qwenCatalogue(t *testing.T) {
@@ -126,30 +125,5 @@ func TestABreakpointSitsOnTheTextOfAMessageWithAPicture(t *testing.T) {
 	}
 	if s := string(b); strings.Count(s, "cache_control") != 1 || !strings.Contains(s, `{"cache_control":{"type":"ephemeral"},"text":"look","type":"text"}`) || !strings.Contains(s, "image_url") {
 		t.Fatalf("%s", s)
-	}
-}
-
-// The question is about the model that answers the turn: a pin changes it.
-func TestPromptCacheForFollowsThePin(t *testing.T) {
-	clearProviderEnv(t)
-	if got := PromptCacheFor(context.Background(), "coder"); got != CacheUnknown {
-		t.Fatalf("no provider: %s", got)
-	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, `{"data":[{"id":"claude-x"},{"id":"other"}]}`)
-	}))
-	defer srv.Close()
-	if err := SaveProvider(ProviderSpec{ID: "corp", API: APIAnthropic, Base: srv.URL, Key: "k", Models: []Model{{ID: "claude-x"}}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := SaveProvider(ProviderSpec{ID: "house", API: APIChat, Base: srv.URL, Key: "k", Models: []Model{{ID: "other"}}}); err != nil {
-		t.Fatal(err)
-	}
-	if got := PromptCacheFor(context.Background(), "coder"); got != CacheMarked {
-		t.Errorf("the first connected provider answers: %s", got)
-	}
-	pinned := context.WithValue(context.Background(), sharedctx.ModelKey, "house:other")
-	if got := PromptCacheFor(pinned, "coder"); got != CacheUnknown {
-		t.Errorf("the pin answers: %s", got)
 	}
 }

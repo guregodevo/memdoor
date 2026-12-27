@@ -95,9 +95,9 @@ was trusted or held nothing else.
   `mcp__list_resources` and `mcp__read_resource` (Claude Code's two tools),
   not one tool per resource.
 - An agent whose palette carries `mcp` gets them; the coder's does.
-- Cost: every tool's schema travels on every request. With the decision
-  model, tool routing offers the `mcp` family only on a turn whose project
-  has connected servers. Without it, on every turn.
+- Cost: every tool's schema travels on every request. The
+  provider's prompt cache covers the repeats. With `decision_tool_routing`
+  on, the decision model sends them only on the turns that need them.
 
 ## Prompts
 

@@ -71,7 +71,7 @@ grep -r "duplicate_code" .    # Search before coding
 # else the person's OPENROUTER_API_KEY (on by default); never the broker.
 # Vendor key: an explicit decision key, else a connected provider that serves a decision model
 # (Provider.Decisions, providers/decisions.go, #480: the first that serves Jev, for every decision; decisions.go).
-# Settings, read per call: decision_tool_routing=on   decision_message_gate=on
+# Settings, read per call: decision_message_gate=on   decision_tool_routing (off since 2026-12-27: it lost the prompt cache)
 # memdoor decide was removed 2026-10-03; `memdoor savings` counts the judged reads (proof decisions run)
 # Agent tools: jgrep jread (coder); jlogs in no palette
 
@@ -174,7 +174,7 @@ grep -r "duplicate_code" .    # Search before coding
   and the queue. The epoch note of 2026-09-27: a **coding agent for solo devs that cuts their
   model bill, on THEIR OWN key** (BYOK — `gateway/providers/byok.go`; any
   provider's key works). The decision model (Jev) is what does the cutting:
-  judged reads, a per-turn toolbox, a stop instead of a cap, `/model` with real
+  judged reads, a stop instead of a cap, `/model` with real
   list prices. Free is the agent **and the decision model** on their key (the maintainer,
   2026-10-03: "jev decision model is not pro"), and so are workflows and
   their local schedules (2026-10-04), and every door onto a gateway of your

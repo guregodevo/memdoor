@@ -19,7 +19,7 @@ Every model call is on your key: OpenRouter, Anthropic, OpenAI, Gemini, DeepSeek
 A decision model (Jev, by TypeSafe, hosted) in front of the chat model answers typed questions with a calibrated probability in under half a second. The judged excerpts go to it, through OpenRouter on your OpenRouter key or directly on a decision key (`memdoor connect typesafe`). On an Anthropic, OpenAI or Gemini key alone: off, no savings. Every host the binary can contact: https://memdoor.ai/docs/security. The harness acts on the answers:
 
 - Judged reads: search hits, file sections and log lines are scored against the task; only what counts reaches the model.
-- A toolbox sized to the turn: only the tools the request needs are sent (schemas were 37% of an edit turn's input when measured).
+- The same tools every turn, so the provider's prompt cache holds across a conversation.
 - A stop instead of a cap: a turn that stops making progress ends with what it has.
 - `/model` pins any tool-capable model of a connected provider at its list price.
 

@@ -54,8 +54,7 @@ memdoor --gateway ssh://you@box run "fix the failing test" # the same box from a
 
 **Decision model.** Jev (TypeSafe) answers a typed question about a turn
 with a calibrated probability in under half a second. Judged reads: search,
-file and log reads return what counts. Per-turn toolbox: only the tools the
-turn needs are sent. Stall detection: a turn that stops making progress ends.
+file and log reads return what counts. Stall detection: a turn that stops making progress ends.
 44 paired runs, decisions off and on: 22 of 22 passed each way; a codebase
 question 54,661 to 14,367 input tokens (−74%); an edit with a test and ten
 one-file fixes read the same files either way (within ±11%)

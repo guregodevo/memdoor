@@ -61,9 +61,7 @@ and `cron(action: "stop", id: …)` cancels **any** job, not only the agent's
 own. A failing check is still a run: it reports the exact error, counts, and
 ends at its bound.
 
-The tool is offered on turns that investigate or wait (tool routing's
-`investigate` family), not on every edit, so its schema is not paid for on a
-turn that just writes code. It is in the coder's palette; another agent gets
+The tool is in the coder's palette, offered on every turn; another agent gets
 it by adding `cron` to its tools.
 
 ## A person's jobs: `memdoor cron`

@@ -258,7 +258,7 @@ func (s *Server) installDecisions(db *sql.DB, messageService *message.Service) {
 	// jgrep and decision_evaluate are standard tools; they read the service
 	// installed here and fall back (plain grep / "unavailable") without a model.
 	tools.SetDecisionService(svc)
-	s.agent.SetToolRouter(&toolRouter{svc: svc, read: read, cacheMode: providers.PromptCacheFor})
+	s.agent.SetToolRouter(&toolRouter{svc: svc, read: read})
 	s.agent.SetTurnVerdict(&turnVerdict{svc: svc, read: read})
 	s.agent.SetRuleKeeper(&ruleKeeper{svc: svc, read: read, reword: s.agent.rewordRule, book: tools.ProjectRules()})
 	s.agent.SetNextMessage(&nextMessage{svc: svc, read: read, write: s.agent.writeNextMessage})

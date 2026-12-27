@@ -46,7 +46,7 @@ func TestUsageWithoutADecisionModelSaysHowToTurnItOn(t *testing.T) {
 	}
 	for _, header := range []string{"**Your own OpenRouter key** · the decision model is on", "**Pro** · the decision model is on"} {
 		kept := usageView(header, true, m, savings.Summary{Month: "2026-09"})
-		if !strings.Contains(kept, "The decision model has kept nothing out yet this month: it works through jgrep, jread and the per-turn toolbox.") {
+		if !strings.Contains(kept, "The decision model has kept nothing out yet this month: it works through jgrep and jread.") {
 			t.Fatalf("the model runs:\n%s", kept)
 		}
 	}

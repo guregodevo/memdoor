@@ -18,8 +18,7 @@ folder. `memdoor resume` reopens a conversation.
 
 Jev answers typed questions about a turn with a calibrated probability in
 under half a second. Judged reads: search hits, file sections and log lines
-filtered against the task. Per-call toolbox: tool schemas narrowed to the
-request. Stall detection: a turn that stops making progress is ended.
+filtered against the task. Stall detection: a turn that stops making progress is ended.
 44 paired runs: 74% fewer input tokens on a code question, no change on an
 edit or on small fixes, 22 of 22 passed both ways.
 
