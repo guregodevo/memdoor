@@ -178,11 +178,60 @@ type workflowPanelState struct {
 	screen  int
 	runs    []WorkflowRun
 	files   []WorkflowEntry
-	index   int // in the list: files first, then runs
+	index   int // in the list: a row of rows()
 	run     *WorkflowRun
 	loading string
 	err     string
 	confirm string // a stop waiting for its second s
+}
+
+// workflowRow is one line of the list: a run, or a workflow to start.
+type workflowRow struct {
+	run  *WorkflowRun
+	file *WorkflowEntry
+}
+
+func (r workflowRow) key() string {
+	if r.run != nil {
+		return "run:" + r.run.ID
+	}
+	return "workflow:" + r.file.Name
+}
+
+// recentRunsFirst is how many runs the list shows above the workflows.
+const recentRunsFirst = 5
+
+// rows is the list in the order it is drawn: the newest runs, the workflows,
+// the older runs. With the workflows first, the runs sat below every built-in
+// one, and an Enter on the list as it opened started a workflow.
+func (p *workflowPanelState) rows() []workflowRow {
+	rows := make([]workflowRow, 0, len(p.runs)+len(p.files))
+	recent := min(len(p.runs), recentRunsFirst)
+	for i := range p.runs[:recent] {
+		rows = append(rows, workflowRow{run: &p.runs[i]})
+	}
+	for i := range p.files {
+		rows = append(rows, workflowRow{file: &p.files[i]})
+	}
+	for i := recent; i < len(p.runs); i++ {
+		rows = append(rows, workflowRow{run: &p.runs[i]})
+	}
+	return rows
+}
+
+// setList takes a fresh list and keeps the selection on the row it was on: a
+// run started meanwhile moves every row below it.
+func (p *workflowPanelState) setList(runs []WorkflowRun, files []WorkflowEntry) {
+	selected := ""
+	if rows := p.rows(); p.index < len(rows) {
+		selected = rows[p.index].key()
+	}
+	p.runs, p.files, p.index = runs, files, 0
+	for i, r := range p.rows() {
+		if r.key() == selected {
+			p.index = i
+		}
+	}
 }
 
 // workflowCommand handles /w and /workflow: alone, the panel; <name> [the task]
@@ -495,10 +544,8 @@ func (m *Model) updateWorkflowPanel(msg tea.Msg) (bool, tea.Cmd) {
 			p.err = t.err.Error()
 			return true, nil
 		}
-		p.runs, p.files, p.err = t.runs, t.files, ""
-		if p.index >= len(p.files)+len(p.runs) {
-			p.index = 0
-		}
+		p.err = ""
+		p.setList(t.runs, t.files)
 		return true, nil
 	case workflowDiffMsg:
 		switch {
@@ -604,7 +651,7 @@ func (m *Model) workflowKey(k tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	// the list
-	n := len(p.files) + len(p.runs)
+	rows := p.rows()
 	switch k.Type {
 	case tea.KeyEsc:
 		m.workflowPanel = nil
@@ -613,23 +660,26 @@ func (m *Model) workflowKey(k tea.KeyMsg) tea.Cmd {
 			p.index--
 		}
 	case tea.KeyDown:
-		if p.index < n-1 {
+		if p.index < len(rows)-1 {
 			p.index++
 		}
 	case tea.KeyEnter:
-		if p.index < len(p.files) {
-			if name := p.files[p.index].Name; name == teamSolveWorkflow && !fileExists(filepath.Join(SessionDir(), "task.md")) {
-				m.workflowPanel = nil // the task is typed on the line
-				m.askTeamSolveTask()
-				return nil
-			}
-			p.loading = "Starting " + p.files[p.index].Name + " …"
-			return m.workflowStart(p.files[p.index].Name, "", "")
+		if p.index >= len(rows) {
+			return nil
 		}
-		if i := p.index - len(p.files); i >= 0 && i < len(p.runs) {
-			r := p.runs[i]
-			p.run, p.screen = &r, workflowScreenRun
+		if r := rows[p.index].run; r != nil {
+			opened := *r
+			p.run, p.screen = &opened, workflowScreenRun
+			return nil
 		}
+		name := rows[p.index].file.Name
+		if name == teamSolveWorkflow && !fileExists(filepath.Join(SessionDir(), "task.md")) {
+			m.workflowPanel = nil // the task is typed on the line
+			m.askTeamSolveTask()
+			return nil
+		}
+		p.loading = "Starting " + name + " …"
+		return m.workflowStart(name, "", "")
 	case tea.KeyRunes:
 		if string(k.Runes) == "r" {
 			p.loading = "Reading workflows …"
@@ -1190,39 +1240,46 @@ func (m Model) renderWorkflowPanel() string {
 		nameW = max(nameW, len([]rune(r.Workflow)))
 	}
 	nameW = min(nameW, 28)
-	i := 0
-	for _, f := range p.files {
-		about := f.Description
-		if about == "" {
-			about = "enter runs it"
+	list := p.rows()
+	start, end := rowWindow(p.index, len(list), min(max(m.height-14, 3), 12))
+	if start > 0 {
+		rows = append(rows, dim.Render(fmt.Sprintf("  ↑ %d more", start)))
+	}
+	for i := start; i < end; i++ {
+		if i > start && (list[i].run == nil) != (list[i-1].run == nil) {
+			rows = append(rows, "")
 		}
-		if f.Source == "library" {
-			about = "library · " + about
-		}
-		row := fmt.Sprintf("▷ %-*s  %s", nameW, truncateEnd(f.Name, nameW), dim.Render(truncateEnd(about, boxWidth(m.width)-nameW-10)))
-		if i == p.index {
-			rows = append(rows, sel.Render("→ "+row))
+		row := ""
+		if r := list[i].run; r != nil {
+			g, c := workflowGlyph(map[string]string{"running": "running", "waiting": "retrying", "done": "done", "failed": "failed", "stopped": "stopped", "stopping": "retrying"}[r.State])
+			glyph := lipgloss.NewStyle().Foreground(lipgloss.Color(c)).Render(g)
+			row = fmt.Sprintf("%s %-*s  %-8s  %d/%d  %s", glyph, nameW, truncateEnd(r.Workflow, nameW), r.State, r.Done, r.Total, dim.Render(truncateEnd(r.ID+"  enter opens the graph", boxWidth(m.width)-nameW-24)))
 		} else {
-			rows = append(rows, "  "+norm.Render(row))
+			f := list[i].file
+			about := f.Description
+			if about == "" {
+				about = "enter runs it"
+			}
+			if f.Source == "library" {
+				about = "library · " + about
+			}
+			row = norm.Render(fmt.Sprintf("▷ %-*s  %s", nameW, truncateEnd(f.Name, nameW), dim.Render(truncateEnd(about, boxWidth(m.width)-nameW-10))))
 		}
-		i++
-	}
-	if len(p.files) > 0 && len(p.runs) > 0 {
-		rows = append(rows, "")
-	}
-	for _, r := range p.runs {
-		g, c := workflowGlyph(map[string]string{"running": "running", "waiting": "retrying", "done": "done", "failed": "failed", "stopped": "stopped", "stopping": "retrying"}[r.State])
-		glyph := lipgloss.NewStyle().Foreground(lipgloss.Color(c)).Render(g)
-		row := fmt.Sprintf("%s %-*s  %-8s  %d/%d  %s", glyph, nameW, truncateEnd(r.Workflow, nameW), r.State, r.Done, r.Total, dim.Render(truncateEnd(r.ID+"  enter opens the graph", boxWidth(m.width)-nameW-24)))
 		if i == p.index {
 			rows = append(rows, sel.Render("→ "+row))
 		} else {
 			rows = append(rows, "  "+row)
 		}
-		i++
+	}
+	if end < len(list) {
+		rows = append(rows, dim.Render(fmt.Sprintf("  ↓ %d more", len(list)-end)))
 	}
 	b.WriteString(box(strings.Join(rows, "\n")+errLine) + "\n")
-	b.WriteString(keys.Render("↑↓ move · enter run or open · r refresh · esc close"))
+	enter := "enter runs it"
+	if p.index < len(list) && list[p.index].run != nil {
+		enter = "enter opens the graph"
+	}
+	b.WriteString(keys.Render("↑↓ move · " + enter + " · r refresh · esc close"))
 	return b.String()
 }
 

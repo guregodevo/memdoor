@@ -97,8 +97,8 @@ share: the directory, by `cp -R`, a gist, or a repo cloned into
 
 ## In the TUI
 
-`/w`: the project's workflows, then its runs. Enter on a workflow
-runs it; on a run, opens its graph. `/w <name>` runs one, and the dropdown
+`/w`: the five newest runs, the workflows, then the older runs. Enter on a
+workflow runs it; on a run, opens its graph. `/w <name>` runs one, and the dropdown
 completes the name; the words after it are the task, for a workflow that
 reads one (`/w team-solve <the task>`), and `--partition <p>` names
 the partition. In the graph: `a` approves, `d` the full diff, `c`
