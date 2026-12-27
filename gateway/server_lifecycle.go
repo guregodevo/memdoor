@@ -591,7 +591,7 @@ func Start(ctx context.Context, host string, port int, apiKey string, verbose bo
 	// Docs: serve SPA for navigation routes, static files for .md fetches.
 	// The React DocsPage component fetches /docs/README.md via fetch() — those
 	// fall through to the embedded static file server. But /docs, /docs/,
-	// /docs/creators/getting-started need the SPA to render the React component.
+	// /docs/gateway need the SPA to render the React component.
 	http.HandleFunc("/docs/", func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, ".md") || strings.HasSuffix(r.URL.Path, ".json") {
 			staticFS.ServeHTTP(w, r)

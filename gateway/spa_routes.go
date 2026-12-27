@@ -19,11 +19,9 @@ var spaPrefixes = []string{"/docs/", "/r/", "/s/", "/topup", "/pro/"}
 // the site, sent where the same thing lives now (Google showed
 // /how-it-works with a snippet from the fitness era, 2026-10-06).
 var legacyRedirects = map[string]string{
-	"/how-it-works":                  "/docs/how-it-works",
-	"/getting-started":               "/docs/getting-started",
-	"/docs/creators/getting-started": "/docs/getting-started",
-	"/pricing":                       "/enterprise",
-	"/docs/remote":                   "/docs/gateway",
+	"/how-it-works":    "/docs/how-it-works",
+	"/getting-started": "/docs/getting-started",
+	"/pricing":         "/enterprise",
 }
 
 func isSPARoute(p string) bool {
