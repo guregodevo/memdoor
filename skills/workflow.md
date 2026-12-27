@@ -144,10 +144,10 @@ other workflow's name. That task, and what it requires, run in this run,
 before the task that asked. Never `memdoor workflow run` from a step.
 
 ```yaml
-# .memdoor/workflows/ship/steps/done.yaml
+# .memdoor/workflows/deliver/steps/done.yaml
 type: command
 command: |
-  echo shipped
+  echo delivered
 requires:
   - table_pattern: build
   - project_id: pr-create

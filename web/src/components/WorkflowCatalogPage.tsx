@@ -35,25 +35,6 @@ const CATALOG: Entry[] = [
     result: { label: '9.8 of 10 against Fable 5\'s 8.0: the result, on one page', href: '/docs/team-solve' },
   },
   {
-    name: 'karpathy-recipe',
-    kind: 'From an article',
-    what: 'Karpathy\'s recipe for training neural networks, on CIFAR-10: the data, a skeleton whose loss at init must be −log(10), baselines, an 8-image overfit, then plans for the GPU run. Built by article-to-workflow.',
-    steps: 'fetch → data → skeleton → baselines → regularize → tune · plans → approve → squeeze',
-    gate: 'You read the GPU and data plans and approve the spend.',
-    run: 'memdoor workflow run karpathy-recipe',
-    cast: { src: '/workflow-karpathy.cast', poster: 'npt:0:31' },
-    source: { label: 'A Recipe for Training Neural Networks', href: 'https://karpathy.github.io/2019/04/25/recipe/' },
-  },
-  {
-    name: 'issue-to-pr',
-    kind: 'Code',
-    what: 'Reads a GitHub issue, reproduces it with a failing test, fixes it, writes the PR, and opens it after your review. One comment at the gate sends the fix back.',
-    steps: 'issue + branch → reproduce → fix → pr → review → open',
-    gate: 'You review the fix and the diff before anything is pushed.',
-    run: 'memdoor workflow run issue-to-pr --partition <issue number>',
-    cast: { src: '/review-loop.cast', poster: 'npt:0:31' },
-  },
-  {
     name: 'release-check',
     kind: 'Code',
     what: 'Vet and tests in parallel, release notes from the recent commits, then waits for your approval before announcing.',
@@ -69,15 +50,6 @@ const CATALOG: Entry[] = [
     steps: 'log → summary → digest',
     run: 'memdoor workflow run digest',
     cast: { src: '/workflow-digest-2026-12-27.cast', poster: 'npt:0:17.5' },
-  },
-  {
-    name: 'ship',
-    kind: 'This repo',
-    what: 'How Memdoor itself is released: build, vet, the Go suite, the unused-code check and the web type check in parallel, a red one blocking the rest; push; your yes; deploy; then memdoor.ai read back — the served version, the health routes, a screenshot of the home page. It never commits: it ships what is committed.',
-    steps: 'clean → build + vet + tests + unused + web → push → approve → deploy → verify → page',
-    gate: 'Nothing is deployed until you approve.',
-    run: 'memdoor workflow run ship --partition $(git rev-parse --short HEAD)',
-    cast: { src: '/workflow-ship.cast', poster: 'npt:0:14' },
   },
   {
     name: 'review',
@@ -103,7 +75,7 @@ export function WorkflowCatalogPage() {
     setMeta({
       title: 'Workflows — a catalog of agent workflows that have run, each with its real session',
       description:
-        'Every entry is a workflow that exists as task files and has run: team-solve, karpathy-recipe, issue-to-pr, release-check, digest, ship, review, tui-check. A graph of steps with a proof per step and a gate where a person decides, recorded live.',
+        'Every entry is a workflow that exists as task files and has run: team-solve, release-check, digest, review, tui-check. A graph of steps with a proof per step and a gate where a person decides, recorded live.',
       path: '/workflows',
     });
   }, []);

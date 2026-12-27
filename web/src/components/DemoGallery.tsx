@@ -8,13 +8,6 @@ import 'asciinema-player/dist/bundle/asciinema-player.css';
 // a gallery".
 const DEMOS = [
   {
-    title: 'The review loop',
-    ask: '/workflow run issue-to-pr 3: reproduce GitHub issue #3, fix it, write the PR, wait for my review.',
-    cast: '/review-loop.cast',
-    poster: 'npt:0:31',
-    note: 'failing test → fix → gate → "name both lines" → fixed → approved → PR · real repo, 3 min',
-  },
-  {
     title: 'A chain',
     ask: 'List the last 10 commits, summarize them in three bullets, have an agent write DIGEST.md.',
     cast: '/workflow-digest-2026-12-27.cast',

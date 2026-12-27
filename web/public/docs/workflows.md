@@ -86,8 +86,6 @@ share: the directory, by `cp -R`, a gist, or a repo cloned into
   `/workflow changes <step> <what to change>`: rerun that step with the
   comment and the steps after it, back to the same gate. CLI: `memdoor
   workflow changes <run> <step> "<comment>"`.
-
-![The review loop: a GitHub issue reproduced, fixed, sent back with one comment, approved, and the PR opened](/review-loop.cast)
 - **Failure.** A task that cannot meet its target after its retries reads
   `✗` with the reason; what depends on it waits. Fix the cause, resume:
   finished tasks are skipped.
@@ -152,8 +150,8 @@ folder.
 ![A team on a ledger: a planner, two ideators in parallel, a solver, the samples, a manager, a repair round, the final check](/team-solve-2026-12-27.cast#1:30)
 
 
-Memdoor releases itself with a workflow, reviews its commits with one,
-tests its terminal with one. All three are in its repo:
+Memdoor reviews its commits with one workflow and tests its terminal with
+another. Both are in its repo:
 
 ![The real terminal, tested: a tmux pane runs the TUI, types a prompt, and the assertion is on the file the turn made](/workflow-tui-check-2026-12-27.cast#0:7.2)
 
