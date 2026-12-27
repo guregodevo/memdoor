@@ -70,6 +70,9 @@ type Model struct {
 	Tools   bool    `json:"tools,omitempty"`
 	InPerM  float64 `json:"in_per_m,omitempty"`
 	OutPerM float64 `json:"out_per_m,omitempty"`
+	// CacheWritePerM is the price of writing the prompt cache, where the
+	// provider states one (prompt_cache.go).
+	CacheWritePerM float64 `json:"cache_write_per_m,omitempty"`
 	// Currency is what InPerM and OutPerM are in; blank is dollars.
 	Currency price.Currency `json:"currency,omitempty"`
 	// NoPrice says the provider states no price, so a zero is unknown, not free.
@@ -148,8 +151,13 @@ func (p Provider) Engine(model string) RemoteEngine {
 	return re
 }
 
-// Client is the provider's client for one of its models.
+// Client is the provider's client for one of its models, caching the prompt
+// the way the provider does.
 func (p Provider) Client(ctx context.Context, model string) LLMClient {
+	return withPromptCache(p.wireClient(ctx, model), readerFor(p).PromptCache(ctx, p, model))
+}
+
+func (p Provider) wireClient(ctx context.Context, model string) LLMClient {
 	re := p.Engine(model)
 	if p.API == APIOpenRouter {
 		return newDirectOpenRouterClient(ctx, &re, model)

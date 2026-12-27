@@ -24,12 +24,13 @@ type anthropicClient struct {
 	baseURL    string
 	model      string
 	httpClient *http.Client
+	cache      CacheMode
 }
 
 const anthropicVersion = "2023-06-01"
 
 func newAnthropicClient(apiKey, baseURL, model string) LLMClient {
-	return &anthropicClient{apiKey: apiKey, baseURL: strings.TrimRight(baseURL, "/"), model: model, httpClient: oaiHTTPClient()}
+	return &anthropicClient{apiKey: apiKey, baseURL: strings.TrimRight(baseURL, "/"), model: model, httpClient: oaiHTTPClient(), cache: CacheMarked}
 }
 
 func (c *anthropicClient) Messages() MessageService { return &anthropicMessages{client: c} }
@@ -160,7 +161,9 @@ func (m *anthropicMessages) New(ctx context.Context, params llm.MessageNewParams
 	// schemas and the last block of the last message). Tools are shaped
 	// first so a nil OfTool entry cannot swallow the last marker.
 	params.Tools = anthropicTools(params.Tools)
-	params = llm.MarkCacheBreakpoints(params)
+	if m.client.cache == CacheMarked {
+		params = llm.MarkCacheBreakpoints(params)
+	}
 	msgs, err := anthropicMessagesOf(params.Messages)
 	if err != nil {
 		return nil, fmt.Errorf("anthropic request: %w", err)

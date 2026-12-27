@@ -45,6 +45,7 @@ type ModelReader interface {
 	// GetModel is one model's own entry, for a provider with a per-model
 	// endpoint; the others answer from ListModels.
 	GetModel(ctx context.Context, p Provider, id string) (Model, error)
+	PromptCacher
 }
 
 // readerFor is the reader behind a provider: by id for the built-ins whose
