@@ -349,12 +349,14 @@ and nowhere else in this file is documented by its own `memdoor <command> --help
 - `chrome` — Browser automation using a simple DSL (Domain-Specific Language) syntax. Connects to Chrome via DevTools Protocol.
   - `run` — Execute browser script from stdin
 - `messages` — View messages in a channel
-- `sessions` — The gateway's live sessions: list, get, rewind a few turns, clear, export
+- `sessions` — The gateway's live sessions: list, get, rewind a few turns, clear, export — and search what was said in past ones
   - `clear` — Clear conversation history for a session (chat memory wipe)
   - `export` — Export local agent sessions as JSONL (for evals / fine-tuning datasets)
+  - `forget` — Delete archived turns: a session, a project or a time range
   - `get` — Get session details
   - `list` — List the gateway's live sessions (for conversations you can resume, see `memdoor resume`)
   - `rewind` — Undo the last N turns of a session (keep the rest)
+  - `search` — Search what was said and done in past sessions
 - `users` — Manage workspace users (admin only)
   - `create` — Create a new user (admin only)
   - `delete` — Delete a user and all their data (admin only)
