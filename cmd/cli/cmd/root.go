@@ -86,8 +86,8 @@ var rootCmd = &cobra.Command{
 	Long: `Memdoor is a gateway, a small daemon that owns the work of coding agents: it
 runs the turns in your project on your own key, keeps the conversations, the
 schedules and the workflow runs, and asks you only at a gate. The window, a
-headless run, your phone, your editor and CI are doors onto the same gateway,
-so a run started from one is finished from another. On a box that stays on, it
+headless run, your editor and CI are doors onto the same gateway, so a run
+started from one is finished from another. On a box that stays on, it
 keeps working when every laptop is closed.
 
 On this machine:
@@ -98,7 +98,6 @@ On a box you can ssh to (a VPS, a Mac mini, Cloud Shell), with nothing installed
   memdoor --gateway ssh://you@box               # installs memdoor on the box, starts its gateway, opens the window on it
   memdoor --gateway ssh://you@box connect openrouter   # your key, kept on the box; every turn there runs on it
   memdoor --gateway ssh://you@box run "…"       # a turn there from a script or CI; --dir names a project on the box
-  memdoor --gateway ssh://you@box remote --last # the link that opens that run on your phone; the box holds it
 
 Workflows: say the steps in the window and it writes them as files in the repo;
 memdoor workflow run <name> reruns them with no one watching, and a gate waits
@@ -173,6 +172,9 @@ var notCodingCommands = []string{
 	// A capability the agent reaches through a tool, not the person through
 	// a command: the browser. A schedule is a door (memdoor cron add), listed.
 	"chrome",
+	// Remote control is in no help or doc (the maintainer, 2026-12-28); the
+	// command and /remote run when typed.
+	"remote",
 }
 
 func hideNonCodingCommands() {

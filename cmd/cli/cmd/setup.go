@@ -416,7 +416,7 @@ Next steps:
   cd <your-project> && memdoor workspace use %s
   memdoor                                it reads, patches and tests in there
 
-  /model what answers · /usage what it saved · /remote this on your phone.
+  /model what answers · /usage what it saved.
   The decision model judges on the same key. Workflows run free here, schedules too: memdoor cron add --workflow <name>.
 `, slug)
 }

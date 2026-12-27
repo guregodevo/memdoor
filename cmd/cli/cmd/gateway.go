@@ -213,7 +213,7 @@ workflow run is in flight there, the install asks first; with no terminal to ask
 at, it stops with an error unless --force is given.
 
 Examples:
-  memdoor gateway install                      # :18789 on this machine and its network, for your laptop and your phone
+  memdoor gateway install                      # :18789 on this machine and its network, for your laptop
   memdoor gateway install --host localhost     # this machine alone; the ssh door (--gateway ssh://box) still reaches it
   memdoor gateway install --print              # show the unit, write nothing
   memdoor --gateway <host>:18789 run "…"       # from another machine, in that box's project`,

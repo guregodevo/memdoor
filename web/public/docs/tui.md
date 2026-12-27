@@ -12,8 +12,8 @@ cd your-project && memdoor
  coder · v1.852.0 · pricing
 
   Ask for a change and it reads what it needs, patches, builds and runs the tests before
-  it answers. @ mentions a file or folder · /model chooses which model answers · /remote
-  opens this on your phone · /help for the rest.
+  it answers. @ mentions a file or folder · /model chooses which model answers · /help for
+  the rest.
 ────────────────────────────────────────────────────────────────────────────────────────────────
  >
 ────────────────────────────────────────────────────────────────────────────────────────────────
