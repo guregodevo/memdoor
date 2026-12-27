@@ -364,8 +364,8 @@ apply_patch`) — the runtime's own event stream, relayed for the run's
 sessions. One line per transition in the conversation (`▶ digest · 3 tasks`,
 `▸ summary — …`, `■ digest done`); the block carries the rest.
 
-`/workflow` opens the panel: the project's workflows, then its runs. Enter on
-a workflow starts it; Enter on a run opens its graph, drawn in layers by
+`/workflow` opens the panel: the five newest runs, the workflows, then the
+older runs. Enter on a workflow starts it; Enter on a run opens its graph, drawn in layers by
 dependency (`← requires`) and redrawn on every event the gateway sends:
 
 ```

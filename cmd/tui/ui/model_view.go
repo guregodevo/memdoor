@@ -502,21 +502,7 @@ func (m Model) renderDropdown(entries []string, index int, describe func(string)
 	if maxRows < 3 {
 		maxRows = 3
 	}
-	start := 0
-	if len(entries) > maxRows {
-		// Keep the selection inside the window, one row of context where possible.
-		start = index - maxRows/2
-		if start < 0 {
-			start = 0
-		}
-		if start > len(entries)-maxRows {
-			start = len(entries) - maxRows
-		}
-	}
-	end := start + maxRows
-	if end > len(entries) {
-		end = len(entries)
-	}
+	start, end := rowWindow(index, len(entries), maxRows)
 
 	moreStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(colDim)).Italic(true)
 	// What each one does, in grey on its right (#132): a column for the

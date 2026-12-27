@@ -510,20 +510,7 @@ func (m Model) renderRoutePicker() string {
 			rows = append(rows, row)
 		}
 	}
-	start := 0
-	if n > maxRows {
-		start = p.index - maxRows/2
-		if start < 0 {
-			start = 0
-		}
-		if start > n-maxRows {
-			start = n - maxRows
-		}
-	}
-	end := start + maxRows
-	if end > n {
-		end = n
-	}
+	start, end := rowWindow(p.index, n, maxRows)
 	for i := start; i < end; i++ {
 		line := rows[i]
 		switch {
