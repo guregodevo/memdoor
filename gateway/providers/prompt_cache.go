@@ -74,14 +74,35 @@ func (aimlapiReader) PromptCache(_ context.Context, _ Provider, model string) Ca
 // serves: those are the ones its catalogue gives a cache-write price. Some of
 // them also cache by themselves, at a smaller discount. OpenAI's models have a
 // cache-write price too, and need no breakpoint.
-func (r openRouterReader) PromptCache(ctx context.Context, p Provider, model string) CacheMode {
+//
+// The Qwen answer reads the catalogue already held in memory: this runs on the
+// turn's start path, so it never fetches. A catalogue not held yet leaves the
+// Qwen model on the automatic answer.
+func (r openRouterReader) PromptCache(_ context.Context, _ Provider, model string) CacheMode {
 	if strings.HasPrefix(model, "qwen/") {
-		if m, err := r.GetModel(ctx, p, model); err == nil && m.CacheWritePerM > 0 {
+		if m, ok := cachedOpenRouterModel(model); ok && m.CacheWritePerM > 0 {
 			return CacheMarked
 		}
 		return CacheAutomatic
 	}
 	return claudeMarked(model, CacheAutomatic)
+}
+
+// cachedOpenRouterModel is the catalogue entry already held in memory, if any.
+func cachedOpenRouterModel(id string) (Model, bool) {
+	if OpenRouterCatalog == nil {
+		return Model{}, false
+	}
+	list, ok := OpenRouterCatalog()
+	if !ok {
+		return Model{}, false
+	}
+	for _, m := range list {
+		if m.ID == id {
+			return m, true
+		}
+	}
+	return Model{}, false
 }
 
 // claudeMarked is a router's answer when Claude is the family that needs
@@ -107,12 +128,13 @@ func withPromptCache(c LLMClient, mode CacheMode) LLMClient {
 
 // markChatCache puts the breakpoints on the chat shape: the system prompt,
 // which covers the tool schemas the host places before it, and the last
-// message that has text.
+// message that has text. A conversation with no system prompt is marked on
+// its last message alone.
 func markChatCache(messages []chatMessage) {
 	if len(messages) > 0 && messages[0].Role == "system" {
 		messages[0].Cache = llm.EphemeralCacheControl()
 	}
-	for i := len(messages) - 1; i > 0; i-- {
+	for i := len(messages) - 1; i >= 0; i-- {
 		if messages[i].Content != "" {
 			messages[i].Cache = llm.EphemeralCacheControl()
 			return

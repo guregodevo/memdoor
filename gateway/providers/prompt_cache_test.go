@@ -15,11 +15,11 @@ import (
 
 func qwenCatalogue(t *testing.T) {
 	t.Helper()
-	old := OpenRouterModels
-	OpenRouterModels = func(string) ([]Model, error) {
-		return []Model{{ID: "qwen/qwen3.6-plus", CacheWritePerM: 0.40625}, {ID: "qwen/qwen3.8-27b"}, {ID: "openai/gpt-6.2-sol", CacheWritePerM: 2.5}}, nil
-	}
-	t.Cleanup(func() { OpenRouterModels = old })
+	list := []Model{{ID: "qwen/qwen3.6-plus", CacheWritePerM: 0.40625}, {ID: "qwen/qwen3.8-27b"}, {ID: "openai/gpt-6.2-sol", CacheWritePerM: 2.5}}
+	old, oldHeld := OpenRouterModels, OpenRouterCatalog
+	OpenRouterModels = func(string) ([]Model, error) { return list, nil }
+	OpenRouterCatalog = func() ([]Model, bool) { return list, true }
+	t.Cleanup(func() { OpenRouterModels, OpenRouterCatalog = old, oldHeld })
 }
 
 func TestEveryProviderSaysHowItCaches(t *testing.T) {
@@ -125,5 +125,29 @@ func TestABreakpointSitsOnTheTextOfAMessageWithAPicture(t *testing.T) {
 	}
 	if s := string(b); strings.Count(s, "cache_control") != 1 || !strings.Contains(s, `{"cache_control":{"type":"ephemeral"},"text":"look","type":"text"}`) || !strings.Contains(s, "image_url") {
 		t.Fatalf("%s", s)
+	}
+}
+
+// A request with no system prompt still gets its breakpoint: the last message
+// with text, index 0 included.
+func TestAMessageWithoutASystemPromptIsStillMarked(t *testing.T) {
+	m := []chatMessage{{Role: "user", Content: "hello"}}
+	markChatCache(m)
+	if m[0].Cache == nil {
+		t.Fatal("the only message carries the breakpoint")
+	}
+}
+
+// A Qwen model's cache mode is decided from the catalogue in memory: when
+// nothing is held yet (a cold start, a fetch would block the turn's start),
+// the model stays on the automatic answer and nothing is fetched.
+func TestAColdCatalogueLeavesQwenAutomatic(t *testing.T) {
+	old, oldHeld := OpenRouterModels, OpenRouterCatalog
+	OpenRouterModels = func(string) ([]Model, error) { return nil, nil }
+	OpenRouterCatalog = func() ([]Model, bool) { return nil, false }
+	defer func() { OpenRouterModels, OpenRouterCatalog = old, oldHeld }()
+	p := Provider{ID: OpenRouterID, API: APIOpenRouter}
+	if got := readerFor(p).PromptCache(context.Background(), p, "qwen/qwen3.6-plus"); got != CacheAutomatic {
+		t.Fatalf("no held catalogue: got %s, want automatic", got)
 	}
 }
