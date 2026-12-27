@@ -32,7 +32,7 @@ window draws the graph:
 A running task shows elapsed time and the tool it is calling. The run ends
 with `■ digest done`. You write no file.
 
-![A chain: command → llm → agent, from one sentence](/workflow-digest.cast)
+![A chain: command → llm → agent, from one sentence](/workflow-digest-2026-12-27.cast#0:17.5)
 
 ## What a task is
 
@@ -80,7 +80,7 @@ share: the directory, by `cp -R`, a gist, or a repo cloned into
   `/workflow`, or `memdoor workflow approve <run> approve`; the same run
   continues.
 
-![A gate: two tasks at once, a merge, the run waiting for a person, going on](/workflow-release.cast)
+![A gate: two tasks at once, a merge, the run waiting for a person, going on](/workflow-release-2026-12-27.cast#0:35.3)
 - **Send it back.** At a gate the run shows its commits and files. `d`:
   every changed line (`memdoor workflow diff <run>` from the shell).
   `/workflow changes <step> <what to change>`: rerun that step with the
@@ -105,7 +105,7 @@ the partition. In the graph: `a` approves, `d` the full diff, `c`
 continues a failed or stopped run, `s` twice stops one, `Esc` stops this
 window's run.
 
-![The panel: runs, and a run's graph with every task's time](/demo-panel.cast)
+![The panel: runs, and a run's graph with every task's time](/demo-panel-2026-12-27.cast#0:12.2)
 
 ## From the shell
 
@@ -133,7 +133,7 @@ one that requires all five waits. Research on the top Hacker News stories:
 a fetch step, one read-and-summarize step per story in parallel, a merge.
 Each summary quotes the page it read; the proof is the file.
 
-![A fan-out: one fetch, five readers at once, one merge](/workflow-hn.cast)
+![A fan-out: one fetch, five readers at once, one merge](/workflow-hn-2026-12-27.cast#0:19.5)
 
 A team is requirements too. [GVS5H](https://github.com/slee-persis/GVS5H):
 five fresh contexts of one open model matching a frontier model on hard
@@ -149,13 +149,13 @@ hardest LiveCodeBench problems, Qwen3.8-27B with thinking off: the team 47,
 one call 35. Harness, per-problem tables, caveats: the example's `bench/`
 folder.
 
-![A team on a ledger: a planner, two ideators in parallel, a solver, the samples, a manager, a repair round, the final check](/team-solve.cast)
+![A team on a ledger: a planner, two ideators in parallel, a solver, the samples, a manager, a repair round, the final check](/team-solve-2026-12-27.cast#1:30)
 
 
 Memdoor releases itself with a workflow, reviews its commits with one,
 tests its terminal with one. All three are in its repo:
 
-![The real terminal, tested: a tmux pane runs the TUI, types a prompt, and the assertion is on the file the turn made](/workflow-tui-check.cast)
+![The real terminal, tested: a tmux pane runs the TUI, types a prompt, and the assertion is on the file the turn made](/workflow-tui-check-2026-12-27.cast#0:7.2)
 
 Engine: [mario](https://github.com/guregodevo/mario), an open DAG runner
 in Go. Memdoor adds the task types, the proofs and the live graph.

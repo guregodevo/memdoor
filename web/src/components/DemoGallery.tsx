@@ -17,22 +17,22 @@ const DEMOS = [
   {
     title: 'A chain',
     ask: 'List the last 10 commits, summarize them in three bullets, have an agent write DIGEST.md.',
-    cast: '/workflow-digest.cast',
-    poster: 'npt:0:30',
-    note: 'command → llm → agent · 60 s',
+    cast: '/workflow-digest-2026-12-27.cast',
+    poster: 'npt:0:17.5',
+    note: 'command → llm → agent · 30 s',
   },
   {
     title: 'A gate',
     ask: 'Vet and tests in parallel, release notes, wait for my approval, announce.',
-    cast: '/workflow-release.cast',
-    poster: 'npt:0:31',
+    cast: '/workflow-release-2026-12-27.cast',
+    poster: 'npt:0:35.3',
     note: 'two at once → merge → waits for you → goes on',
   },
   {
     title: 'A team on a ledger',
-    ask: '/workflow:team-solve — a planner, two ideators, a solver and a manager, fresh contexts talking through files on disk (the GVS5H method).',
-    cast: '/team-solve.cast',
-    poster: 'npt:7:15',
+    ask: '/workflow run team-solve — a planner, two ideators, a solver and a manager, fresh contexts talking through files on disk (the GVS5H method).',
+    cast: '/team-solve-2026-12-27.cast',
+    poster: 'npt:1:30',
     note: 'plan → two at once → solve → samples → review → repair → the final check decides · 8 steps',
   },
   {
@@ -45,15 +45,15 @@ const DEMOS = [
   {
     title: 'A fan-out',
     ask: 'Deep research on the top 5 Hacker News stories: read each article, summarize each.',
-    cast: '/workflow-hn.cast',
-    poster: 'npt:0:24',
+    cast: '/workflow-hn-2026-12-27.cast',
+    poster: 'npt:0:19.5',
     note: 'one fetch → five readers at once → one merge',
   },
   {
     title: 'The graph',
     ask: '/workflow:digest, then /workflow and Enter on the run.',
-    cast: '/demo-panel.cast',
-    poster: 'npt:0:44',
+    cast: '/demo-panel-2026-12-27.cast',
+    poster: 'npt:0:12.2',
     note: 'the panel: runs, and a run\'s graph with every task\'s time',
   },
   {
@@ -76,15 +76,14 @@ const DEMOS = [
   {
     title: 'Judged reads',
     ask: 'Where does a turn give up when the same tool keeps failing?',
-    cast: '/demo.cast',
-    poster: 'npt:0:12',
-    note: 'jgrep kept 6 of 29 hunks, jread 4 of 41 sections · −49% tokens',
+    cast: '/judged-reads-2026-12-27.cast',
+    poster: 'npt:0:8.6',
+    note: 'jgrep kept 10 of 15 hunks · the answer with its files and lines',
   },
 ] as const;
-// The cron, /model, MCP and /remote takes (demo-cron, demo-model, demo-mcp,
-// remote.cast) left the landing on 2026-10-10: on a first visit they read as
-// "many features" when the page says one idea. They stay in web/public for
-// the docs and /features.
+// The cron, /model and MCP takes (demo-cron, demo-model, demo-mcp) left the
+// landing on 2026-10-10: on a first visit they read as "many features" when
+// the page says one idea. They stay in web/public for the docs.
 
 function Card({ d }: { d: (typeof DEMOS)[number] }) {
   const host = useRef<HTMLDivElement>(null);

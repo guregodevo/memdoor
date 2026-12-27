@@ -9,29 +9,25 @@ cd your-project && memdoor
 ```
 
 ```
-  live myapp/notes · new session · ⏵⏵ auto
-────────────────────────────────────────────────────────────────────────────────
-  Ask for a change and it reads what it needs, patches, builds and runs the
-  tests before it answers. @ mentions a file or folder · /model is which model
-  answers · /remote opens this on your phone ·
-  /help for the rest.
+ coder · v1.852.0 · pricing
 
-
-
-────────────────────────────────────────────────────────────────────────────────
+  Ask for a change and it reads what it needs, patches, builds and runs the tests before
+  it answers. @ mentions a file or folder · /model chooses which model answers · /remote
+  opens this on your phone · /help for the rest.
+────────────────────────────────────────────────────────────────────────────────────────────────
  >
-────────────────────────────────────────────────────────────────────────────────
-  ⎇ main  ·  z-ai/glm-5.3-flash  ·  rung 1/3 · first rung · the default
-  / commands · ctrl+o expand · ctrl+c quit
+────────────────────────────────────────────────────────────────────────────────────────────────
+  7.3k/1032.2k · 1% ctx  ·  ⎇ main  ·  openrouter · z-ai/glm-5.3-flash  ·  rung 1/3 · first rung
+  / commands · @ files · ctrl+f files · ctrl+g graph · ctrl+v image · alt+enter newline · ctrl+o
 ```
 
-Header: the conversation's name, "new session" until the first request,
-then that request (the title `memdoor resume` lists). Footer: git branch,
-the model that answered, its rung and the reason (`first rung · the
-default`, or `pinned by you` after `/model 3`), the mode (`auto` or `team`,
-Shift+Tab flips it: [team mode](/docs/team-mode)), the thinking effort
-(ctrl+t cycles auto, low, medium, high), then
-the keys that apply. The header names the version that runs.
+Header: the agent, the version that runs, the folder. Footer: the tokens in
+the conversation against the model's window, the git branch, the provider and
+the model that answered, its rung and the reason (`first rung · the default`,
+or `pinned by you` after `/model 3`), the mode (`auto` or `team`, Shift+Tab
+flips it: [team mode](/docs/team-mode)), the thinking effort (ctrl+t cycles
+auto, low, medium, high), then the keys that apply. A narrow terminal cuts the
+line at its edge.
 
 ![One sentence: two files read and changed, a test added, the tests run, the receipt line](/fix-and-test.cast)
 
@@ -52,25 +48,37 @@ window: a terminal bell and a notification.
 
 ## A turn, frame by frame
 
-One frame per tool call:
+Reads and searches fold into one line, and so does a finished command. An edit
+shows its diff, with line numbers. The last line is the receipt: what changed
+and what was run to check it.
 
 ```
-> write hello.py that prints the first 5 squares, then run it
+> reject discounts above 100% with a ValueError, add a test, run the tests
 
-⏺ apply_patch(input: "*** Add File: hello.py
-+for i in range(1, 6):
-+    print(i ** 2)")
-  Patch applied. added=[hello.py] modified=[] deleted=[]
+⏺ Read 2 files, searched 1 pattern
+⏺ Edit(pricing.py:5, test_pricing.py:16)
+  ⎿ Update pricing.py  +6 −0
+  ▏     @@
+  ▏   4  def line_total(unit_price, quantity, discount_pct=0):
+  ▏   5 +    if discount_pct > 100:
+  ▏   6 +        raise ValueError("discount_pct must not exceed 100")
+  ▏   7      total = unit_price * quantity
+  ▏   8      return total - total * discount_pct / 100
+  ▏     @@
+  ▏  13      def test_discount(self):
+  ▏  14          self.assertEqual(line_total(100, 1, 10), 90)
+  ▏  15
+  ▏  16 +    def test_discount_over_100_rejected(self):
+  ▏  17 +        with self.assertRaises(ValueError):
+  ▏  18 +            line_total(100, 1, 150)
+  ▏  19 +
+  … +2 lines (ctrl+o)
+⏺ Ran 1 shell command
 
-⏺ Bash(python3 hello.py)
-  1
-  4
-  9
-  16
-  25
+    line_total now raises ValueError for discounts above 100%, a test covering it was added,
+    and all 4 tests pass.
 
-    The script hello.py has been successfully run and printed the first 5
-    squares.
+    ✓ checked: 2 files changed · python3 -m unittest test_pricing -v PASS
 ```
 
 The agent works in the launch directory: file tools inside it, commands

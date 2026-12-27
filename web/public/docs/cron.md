@@ -28,7 +28,7 @@ stops itself: at most the number of times given (default 10, never more
 than 60), never more than 12 hours, never faster than every 10 seconds,
 never twice at once. Two runs in a row that cannot do the task stop it too.
 
-![Every 20 seconds, 3 times: does the build pass? The answers land in the window](/demo-cron.cast)
+![Every 20 seconds, 3 times: does the build pass? The answers land in the window](/demo-cron-2026-12-27.cast#0:27.1)
 
 `memdoor cron list`: what is scheduled, with run counts. `memdoor cron
 remove <id>`: stop one from the shell. The agent can stop any job.

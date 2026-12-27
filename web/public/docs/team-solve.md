@@ -98,4 +98,4 @@ command steps that run the samples; `verify` alone decides the run. One YAML
 file per step; `requires:` is the DAG; a role is its prompt. The files:
 [examples/workflows/team-solve](https://github.com/guregodevo/memdoor/tree/main/examples/workflows/team-solve).
 
-![The team on a ledger: a planner, two ideators in parallel, a solver, the samples, a manager, a repair round, the final check](/team-solve.cast)
+![The team on a ledger: a planner, two ideators in parallel, a solver, the samples, a manager, a repair round, the final check](/team-solve-2026-12-27.cast#1:30)
