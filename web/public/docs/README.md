@@ -1,13 +1,7 @@
 # Memdoor docs
 
-A coding agent that runs from Terminal, a shell, CI, cron or your IDE,
-on your gateway, on your key, any provider. A multi-step job runs
-as a workflow, the deterministic harness: each step checked by its output,
-the run stops only where you decide. A decision model in front of the chat
-model cuts input and cost: 44 paired runs, 74% fewer input tokens on a
-codebase question, no change on edits, 22 of 22 passed each way. The agent,
-the decision model, workflows and every door onto your gateway are open
-source (Apache-2.0).
+The open coding agent with Team Mode: cheap models, frontier results, on your
+machine. Open source, Apache-2.0.
 
 ```
 curl -fsSL https://memdoor.ai/install.sh | bash
@@ -51,23 +45,13 @@ cd your-project && memdoor
 
 ## Common questions
 
-**What do I need?** A terminal and a provider key (OpenRouter, Anthropic,
-OpenAI, Gemini, DeepSeek, …). Mac, Linux or Windows. One binary.
-
 **Do you resell me tokens?** No. You hold the provider account and pay list
-price. No code passes through memdoor.ai.
+price.
 
-**Does my code leave my machine?** Files, sessions, memory and command output
-stay local. The prompt and the excerpts a model must read leave, with
-`data_collection: deny` on every request and training hosts excluded.
-Exception: a `:free` model, pinned or the one an OpenRouter account with no
-credit answers on. Its hosts train; Memdoor says so at the pin or when the
-key is connected. Without an OpenRouter key, a decision key or a connected provider that
-serves a decision model (OpenAI, Gemini, AI/ML API, EUrouter, Baseten, LLM Gateway, Vercel AI Gateway),
-nothing is judged off-machine either.
+**Does my code leave my machine?** The prompt and the excerpts a model reads
+leave, to the provider you connected. Files, sessions and command output stay.
+[Where your data goes](/docs/security) lists every host. Hosts of `:free`
+models train on what they are sent.
 
 **Is there a token or call limit?** No cap on tool calls. The decision model
 ends a turn that has stopped making progress.
-
-**Does it work on a locked-down laptop?** One binary, no Docker, no Python,
-no package manager. See [Getting started](/docs/getting-started).

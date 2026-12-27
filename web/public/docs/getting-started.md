@@ -1,9 +1,7 @@
 # Getting Started
 
 Install, connect a key (OpenRouter, Anthropic, OpenAI, Gemini, DeepSeek, …),
-run a first turn. About two minutes. One binary for macOS (Apple Silicon or
-Intel), Linux and Windows. The three installers are tested on GitHub's
-runners on every change to them.
+run a first turn. macOS, Linux and Windows.
 
 ## Install
 
@@ -79,9 +77,7 @@ or folder. macOS: an image on the clipboard pastes in.
 
 ## Or on a box, over ssh
 
-Same first step on a machine you can ssh to with nothing installed: a VPS,
-a Mac mini, a home server, Google Cloud Shell. Install memdoor here, then
-name the box:
+A VPS, a Mac mini, a home server, with nothing installed there:
 
 ```bash
 memdoor --gateway ssh://you@box                      # the window, on the box
@@ -89,17 +85,8 @@ memdoor --gateway ssh://you@box connect openrouter   # your key, kept on the box
 memdoor --gateway ssh://you@box run "say hi"         # one turn from a script or CI
 ```
 
-No gateway on the box: the first command installs memdoor there over ssh
-(binary in `~/.local/bin`, no sudo) and runs `memdoor gateway install`,
-which registers a service (systemd --user or launchd; without a service
-manager, a background process). The window opens on it, in the box's home
-unless `--dir` names a project. Each step is printed. Runs live on the box
-and continue with the laptop closed. `memdoor --gateway ssh://you@box
-resume --last` reopens the conversation. The box's gateway
-listens on its network, token required on every door
-(`MEMDOOR_HOST=localhost` restricts it to the box). The ssh door reads the
-box's login: no password typed. More: [The
-gateway](/docs/gateway).
+The first command installs memdoor and its gateway there. Runs live on the box
+and continue with the laptop closed. More: [The gateway](/docs/gateway).
 
 ## The commands worth knowing first
 
@@ -118,9 +105,6 @@ model served and its tokens.
 
 ## The other doors
 
-Every run is a conversation on the gateway the first run started. Other
-doors onto it:
-
 ```bash
 memdoor run "fix the failing test"        # one turn, no window; exit 0 checked, 2 unverified, 3 it needed you
 git diff | memdoor run --stdin "review this diff" # --stdin: what is piped in is the input
@@ -129,20 +113,16 @@ memdoor cron add --id nightly --schedule "0 6 * * *" --agent coder --message "�
 memdoor resume --last                     # the same run, in a window; into a pipe, as text
 ```
 
-One more: the editor (VS Code, Zed, JetBrains). A run started by CI can be opened live and answered.
-Each door with its exit codes: [Headless, then attached](/docs/headless).
+[Headless, then attached](/docs/headless) and [In your editor](/docs/editor).
 
 ## The decision model
 
-Judged reads and the stop instead of a loop.
-Enabled by an OpenRouter key or a decision key (`memdoor connect typesafe`)
-beside any chat provider. With neither, tools return unjudged output.
+Judged reads, and a stop for a turn that goes nowhere. On with an OpenRouter
+key or a decision key (`memdoor connect typesafe`). With neither, tools return
+unjudged output.
 
 ## Where to next
 
-- **[Headless, then attached](/docs/headless)** — scripts, CI, cron, resume.
-- **[The gateway](/docs/gateway)** — the process on your machine every door opens onto.
-- **[Your key and the models](/docs/your-key)** — the ladder, pins, prices.
 - **[The TUI](/docs/tui)** — the screens and the keys.
-- **[In your editor](/docs/editor)** — the same coder in VS Code, Zed or JetBrains.
+- **[Your key and the models](/docs/your-key)** — the ladder, caching, prices.
 - **[Slash commands](/docs/slash-commands)** and **[CLI](/docs/cli)** — reference.

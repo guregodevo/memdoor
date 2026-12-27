@@ -1077,7 +1077,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.turnRunning = false
 				m.activeTools = nil
 				m.subagentWork = nil
-				m.note("No response for several minutes — the run likely finished or stalled. Check messages, or /new to reset the session.")
+				m.note("No response for several minutes — the run likely finished or stalled. Check messages, or /fresh to reset the session.")
 				m.viewport.SetContent(m.renderMessages())
 				m.gotoBottom()
 				return m, nil

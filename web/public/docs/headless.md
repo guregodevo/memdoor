@@ -8,41 +8,23 @@ rejoined live, not killed and started over.
 ## The rule
 
 Every command is headless except `memdoor tui`, the window. `memdoor resume`
-opens the window at a terminal and prints text into a pipe. No flag decides
-it. `memdoor run`, `workflow run`, `cron add`, `guards` and the rest take a
-prompt or arguments, write text or events and return an exit code. Stdin is
-the prompt when there are no arguments. With a prompt in the arguments, stdin
-is the input only under `--stdin`, and only when it is a pipe or a file. A
-terminal is never read.
+opens the window at a terminal and prints text into a pipe. Stdin is the
+prompt when there are no arguments. With a prompt in the arguments, stdin is
+the input only under `--stdin`, and only when it is a pipe or a file.
 
-The gateway: a background process on the machine the run belongs to, laptop
-or CI runner. `memdoor run`, `workflow run`, `workflow resume`, `cron add`,
-`resume`, `tui` and `acp` start one when none is running and set the machine
-up the first time. A run that must survive a closed laptop belongs on [a box
-that stays on](/docs/gateway): `memdoor gateway install` there; the
-laptop and ssh are doors onto it.
+A run that must survive a closed laptop belongs on [a box that stays
+on](/docs/gateway).
 
 ## Runs that need no window
 
-- Scheduled check. Inside a turn: `cron(every: "20s", task: "is CI green?",
-  times: 6)`, and the turn ends. From the shell: `memdoor cron add --id
-  nightly --schedule "0 6 * * *" --agent coder --message "…"`; `--workflow
-  <name>` schedules a workflow. [Scheduled checks](/docs/cron).
-- Workflow from the shell or CI. `memdoor workflow run <name>` starts the
-  project's workflow and prints the run. `memdoor workflow status <run-id>`:
-  each task's state. `history <name>`: earlier runs. On a CI runner: the
-  installer, the key in the environment, the command with `--wait`; it starts
-  the gateway, sets the runner up and exits with the run's outcome. On
-  GitHub: one step, `uses: guregodevo/memdoor-action@v1`, the workflow's name
-  and your key. Built in, no file in the repo: `pr-triage`, `pr-review`,
-  `security-review`, `write-tests`, `pr-description`, `explain-failure`,
-  `issue-triage`, `fix-tests`, `release-notes`, `team-solve`, `team-backlog`, `qa`, `pr-create`.
-  [Workflows](/docs/workflows).
-- Editor session. The coder in VS Code, Zed or JetBrains is a conversation on
-  the same gateway. [In your editor](/docs/editor).
+- **A scheduled check.** `memdoor cron add`, or the agent schedules its own.
+  [Scheduled checks](/docs/cron).
+- **A workflow** from a shell or CI. `memdoor workflow run <name>`.
+  [Workflows](/docs/workflows), [In CI](/docs/ci).
+- **An editor session.** [In your editor](/docs/editor).
 
 Each answers into a conversation. A check's answer wakes the conversation
-that asked, and the agent acts on it.
+that asked.
 
 ## A turn from a script
 
@@ -102,18 +84,6 @@ when the first command started, in a scratch Go project whose `Add` returned
 
 Second row: nothing changed and the test still failed, exit 2.
 
-## In CI
-
-GitHub: one step, `uses: guregodevo/memdoor-action@v1`, a workflow (one of
-the nine built in, or yours), your key or a model inside the runner. The
-run's outcome is the job's. [In CI](/docs/ci). Elsewhere, three shell lines:
-
-```bash
-curl -fsSL "https://memdoor.ai/install.sh?ci=1" | MEMDOOR_CI=1 bash
-export PATH="$HOME/.local/bin:$PATH"
-memdoor workflow run pr-review --wait --stop-at-gate
-```
-
 ## Coming back in
 
 ```
@@ -165,13 +135,6 @@ tasks are skipped.
 A turn judged unfinished by its receipts continues until it is shown done or
 a token budget is spent. The budget bounds an unattended turn. [The
 harness](/docs/no-babysitting).
-
-## If the gateway restarts
-
-Conversations and runs are on disk. A window reconnects. A turn that was
-mid-run may have finished meanwhile; its result is in the saved messages, not
-replayed. `memdoor workflow resume <run-id>` continues a cut-off workflow run
-from its last finished task.
 
 ## Next
 

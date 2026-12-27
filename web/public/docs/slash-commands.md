@@ -1,6 +1,6 @@
 # Slash commands
 
-Everything you can type in the TUI. `/` opens a dropdown that filters as you type; `/help` prints the list. Screens: **[The TUI](/docs/tui)**.
+`/` opens a dropdown that filters as you type; `/help` prints the list. Screens: **[The TUI](/docs/tui)**.
 
 ## Models and cost
 
@@ -24,7 +24,6 @@ Everything you can type in the TUI. `/` opens a dropdown that filters as you typ
 | `/skill:<name> [args]` | Run a named skill as this turn's task. Tab-completes from disk |
 | `/init` | Write the project's `AGENTS.md` — build, test, conventions — so every turn starts from it |
 | `/handoff [request]` | The model summarizes goals, decisions, progress and next steps, then a clean session starts from the summary. With a request, it is sent to the new session |
-| `/go` | Hand the last plan to the coder to execute. `/run` and `/approve` do the same |
 | `/context` | How full the context window is, and when compaction triggers |
 | `/compact [focus]` | Summarize the conversation now, rather than waiting for the budget. The focus says what to keep in mind |
 | `/agents` | The agents in this workspace and how many tools each holds |
@@ -42,17 +41,15 @@ Everything you can type in the TUI. `/` opens a dropdown that filters as you typ
 | `/mcp remove <name>` | Delete a server from its file |
 | `/mcp trust` | Let this project's `.mcp.json` servers start |
 | `/<server>:<prompt> [args]` | Run a connected server's prompt as your message; arguments in the declared order or as `name=value` |
-| `/doctor` | Health checks on the session and its connection |
 
 ## Session
 
 | Command | What it does |
 |---|---|
-| `/fresh` | Start your last request over in a clean session: the agent forgets what it read, keeps the task. Stops a running turn first |
+| `/fresh` | A clean session: the agent forgets this conversation and the screen stays. `/fresh <request>` sends that request into it. Stops a running turn first |
 | `/clear` | Wipe the agent's memory of this conversation; its next turn starts from nothing. The messages stay for `memdoor resume` |
-| `/new` | Start a fresh session |
 | `/exit` | Leave the TUI. Same as `Ctrl+C` |
-| `/help` | Print the whole list in the session |
+| `/help` | Print the list |
 
 Your own commands: any `.md` file in `<project>/.agents/commands/` is a slash command named after the file (`review-pr.md` → `/review-pr`); `.claude/commands/` is a legacy fallback. A name in both is offered once. Listed in the `/` dropdown and `/help`.
 

@@ -42,24 +42,11 @@ memdoor.ai.
 ## The models
 
 Each agent has a ladder, cheapest rung first. The footer names the model and
-the rung. `/model` pins any rung or any tool-capable model from the catalogue
-and orders its hosts by price, throughput or latency. Every request carries
-`data_collection: deny` and `require_parameters`: no host that trains on your
-code or drops the tool schema. Exception: a `:free` model, pinned or the one
-an OpenRouter account with no credit answers on. Its hosts train and the
-request says `allow`. Memdoor says so at the pin or when the key is
-connected. See **[Your key and the models](/docs/your-key)**.
+the rung. `/model` pins another. What each request says about your data:
+[Your key and the models](/docs/your-key#what-travels-and-what-does-not).
 
 ## Sessions
 
 Persist across restarts. Compact when they grow (`/compact`). A derailed
 turn is undone with `memdoor sessions rewind`, an operator command left out
 of `--help`.
-
-## What it is not
-
-- **Not a token reseller.** You hold the provider account and pay list
-  price.
-- **Not a hosted agent.** Engine, database and files are on your machine.
-- **Not an opaque router.** Model, rung and reason are in the footer. Any
-  catalogue model can be pinned by hand.

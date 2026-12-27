@@ -107,13 +107,6 @@ ssh://you@box connect openrouter` (any provider; `openrouter-login` or
 `chatgpt` sign in from the laptop's browser). Linux and macOS boxes.
 Windows: by hand, `irm memdoor.ai/install.ps1 | iex`.
 
-```bash
-memdoor --gateway ssh://you@box                                   # the window, in the box's home
-memdoor --gateway ssh://you@box --dir /srv/proj                   # the window, on a project there
-memdoor --gateway ssh://you@box run --dir /srv/proj "run the tests"
-memdoor --gateway ssh://you@box workflow run release
-```
-
 Not there yet: an image pasted into a window whose project is elsewhere.
 
 ## What is on it

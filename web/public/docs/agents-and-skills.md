@@ -2,12 +2,12 @@
 
 ## The agents
 
-A workspace ships with a team. Each has its tools, prompt and sessions.
+Each has its tools, prompt and sessions.
 
 | Agent | What it does |
 |---|---|
 | `coder` | The coding agent — the read, edit, build, verify loop, with `cron`, `workflow`, MCP and `sessions_spawn` for subtasks |
-| `planner` | Reads and searches, asks, and produces a plan (`read_file`, `grep`, `glob`, `todo_write`, `ask_user_question`, `task_flow`); `/go` hands it to the coder |
+| `planner` | Reads and searches, asks, and produces a plan (`read_file`, `grep`, `glob`, `todo_write`, `ask_user_question`, `task_flow`) |
 | `chief` | A general assistant: `web_search`, `web_fetch`, `memory`, `send_email` |
 | `verifier` | Runs the build, the tests or the program through `verify` and reports what the toolchain said (`verify`, `read_file`) |
 | `runner` | Runs a command and reports its real output; it does not write code (`bash`, `read_file`) |

@@ -37,71 +37,16 @@ name, and when: [docs/SECURITY.md](/docs/security).
 
 ## Connect a provider
 
-Every provider, its key, what its API states and its fast model:
+`memdoor connect` picks one, probes the key and keeps it. `/model <id>` works
+across every connected provider; two with the same id:
+`/model groq:qwen/qwen3.8-27b`. Each provider, its key and its fast model:
 [Providers](/docs/providers).
-
-Providers, each with a list: OpenRouter (the catalogue with real prices),
-the company AI gateway, Anthropic, OpenAI, Gemini, Groq, xAI Grok, DeepSeek,
-Baseten, any OpenAI-compatible endpoint you add. `memdoor providers`: each
-one connected or not, where its credential came from, ● on the one
-answering. `/model search` and `/model <id>` work across every connected
-provider.
-
-```
-memdoor connect                 # pick the kind, base URL prefilled, token unseen
-memdoor connect anthropic       # straight to one kind
-memdoor connect custom --probe --base https://host/v1 --key MY_TOKEN_VAR
-```
-
-Before keeping anything the gateway reads the provider's model list and
-makes one small call; a wrong URL or token fails there, in words. Token
-forms: the value, the NAME of an environment variable, or a `!command` that
-prints it (Keychain, 1Password, Vault). The file keeps what you typed, never
-the resolved secret. `--remove <id>` forgets one. Two providers with the
-same id: `/model groq:qwen/qwen3.8-27b`.
 
 ## A local LLM with memdoorllm
 
-A model on your machine, no key, no provider:
-[memdoorllm](https://github.com/guregodevo/memdoorllm) is Memdoor's runtime, the one
-we recommend. One Go server runs open models on a Mac's GPU through MLX and
-on an NVIDIA box through CUDA. It serves the chat model and the
-[decision model](/docs/no-babysitting#who-decides-the-decision-model).
-Ollama, llama.cpp and LM Studio serve the chat half.
-
-```
-memdoor connect local                         # nothing running: installs memdoorllm and the model that fits, serves it, connects
-```
-
-By hand (a CUDA build: memdoorllm's README):
-
-```
-curl -fsSL https://github.com/guregodevo/memdoorllm/releases/latest/download/install.sh | sh   # Linux, macOS (Apple silicon)
-memdoorllm pull                                    # the model that fits this machine; or: pull Qwen3-Coder-30B-A3B-Instruct-4bit
-memdoorllm serve                                   # http://127.0.0.1:8090/v1 — chat completions, tools, decisions
-memdoor connect local                         # finds it; chat and decisions, no token
-```
-
-`memdoorllm pull` with no name picks by RAM: Qwen3.5-9B at 16 GB, Qwen3.8-27B
-from 32 GB. `/model search` lists what memdoorllm serves, at no price. `/model <id>` pins
-one; the footer names it. memdoorllm loads a model at the first request naming
-it and swaps when another is asked for, so pin the one you mean.
-
-memdoorllm keeps the prompt prefix across conversations (memdoorllm 0.1.11). The
-system prompt and tools are prefilled once. A new conversation starts where
-the last two parted; the first two after a start prefill the whole prompt.
-
-On a GPU box, through the ssh door, the laptop as a window onto it:
-
-```
-memdoor --gateway ssh://you@box connect local   # installs Memdoor on the box, finds memdoorllm there
-cd your-project && memdoor --gateway ssh://you@box
-```
-
-Measured on a Google L4 at $0.71 an hour, nothing per token: Qwen3-8B about
-38 tokens a second, Qwen3-Coder-30B-A3B (128 experts, 8 active) 11. Details
-in memdoorllm's README. On memdoorllm the decision model runs there too; on the other
-runtimes decisions stay off.
+`memdoor connect local` finds a model server on this machine, or installs
+[memdoorllm](https://github.com/guregodevo/memdoorllm) and the model that fits.
+No key. The whole path: [Run Memdoor on an open-weight model](/docs/open-weight).
 
 ## The catalogue, at real prices
 

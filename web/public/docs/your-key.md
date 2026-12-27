@@ -35,26 +35,8 @@ turns finish on rung 1.
 
 ## Choosing a model yourself
 
-```bash
-memdoor model                        # each agent's ladder, first rung first
-memdoor model search glm             # the catalogue: tool-capable models, newest first, real prices
-memdoor model providers z-ai/glm-5.3 # who serves it: precision, context, uptime, price
-```
-
-In the terminal:
-
-- `/model`: the model answering and its ladder
-- `/model 3`: pin rung 3 (`rung 3/3 · pinned by you`). Kept in
-  `~/.memdoor/model.json`; every new conversation starts on it
-- `/model z-ai/glm-5.3 price`: pin a catalogue model, cheapest host first.
-  Other orderings: `throughput`, `latency`, `default`
-- `/model z-ai/glm-5.3 order baidu,morph`: your host order
-- `/model auto`: back to the ladder; drops the kept pin
-- `/model-search sonnet`: find a model to pin, with its price
-
-Any tool-capable model a connected provider lists can be pinned. A pin by
-id goes to the provider that lists it. Models that cannot call a tool are
-left out: they cannot run an agent turn.
+`/model` pins a rung or any tool-capable model a connected provider lists.
+Commands and host order: [Models](/docs/models#pinning-one).
 
 ## What travels, and what does not
 

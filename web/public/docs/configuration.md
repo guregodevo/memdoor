@@ -65,8 +65,7 @@ never ask. Off by default.
 The installer needs `curl` and a shell. No Docker, Python, package manager
 or API key on the install path. The binary is self-contained. On macOS the
 installer ad-hoc signs it (`codesign --force --sign -`); it is not
-notarized. So it runs on locked-down corporate machines where the
-alternatives cannot be installed.
+notarized.
 
 ## Next
 
