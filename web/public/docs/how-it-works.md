@@ -28,7 +28,8 @@ memdoor.ai.
 ## What happens in a turn
 
 1. **Toolbox.** Every turn sends the same tools. They open the prompt, so
-   the provider's prompt cache holds from one turn to the next.
+   the provider's prompt cache holds from one turn to the next
+   ([measured](/docs/your-key#prompt-caching)).
 2. **Judged reads.** Search, file reads and log reads pass through the
    decision model, which scores each hit, section or line against the task
    and returns the ones that count, with a probability each. A file small
