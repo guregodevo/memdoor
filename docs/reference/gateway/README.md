@@ -284,11 +284,6 @@ The Gateway is configured via `~/.memdoor/config.json` (JSON5 format).
 ```bash
 # Inference runs on a provider's key: OPENROUTER_API_KEY, or a vendor's /
 # company gateway's through `memdoor connect` (docs/features/PROVIDERS.md).
-# MEMDOOR_BILLING_TOKEN is the seat's token, only for a seat.
-
-# Configuration
-export MEMDOOR_CONFIG=~/.memdoor/config.json
-export MEMDOOR_PROFILE=production
 
 # Gateway
 export MEMDOOR_GATEWAY_PORT=18789

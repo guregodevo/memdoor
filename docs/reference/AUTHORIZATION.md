@@ -69,7 +69,7 @@ Follows the Always-Valid pattern: validated at construction, guaranteed valid th
 
 Checked via `authzService.IsWorkspaceAdmin(ctx, actorID)`.
 
-Default users from `memdoor setup`: `admin@localhost` (admin), `alice@localhost` (user), `quentin@localhost` (user).
+`memdoor setup` creates no default user: `--admin-email` and `--admin-password` name the first admin.
 
 ## 2. Channel RBAC
 

@@ -23,6 +23,7 @@ var legacyRedirects = map[string]string{
 	"/getting-started":               "/docs/getting-started",
 	"/docs/creators/getting-started": "/docs/getting-started",
 	"/pricing":                       "/enterprise",
+	"/docs/remote":                   "/docs/gateway",
 }
 
 func isSPARoute(p string) bool {

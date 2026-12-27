@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://memdoor.ai/</loc><lastmod>2026-11-01</lastmod></url>
-  <url><loc>https://memdoor.ai/pricing</loc><lastmod>2026-10-21</lastmod></url>
   <url><loc>https://memdoor.ai/download</loc><lastmod>2026-10-21</lastmod></url>
   <url><loc>https://memdoor.ai/features</loc><lastmod>2026-10-21</lastmod></url>
   <url><loc>https://memdoor.ai/compare/claude-code</loc><lastmod>2026-10-21</lastmod></url>
@@ -22,7 +21,6 @@
   <url><loc>https://memdoor.ai/docs/no-babysitting</loc><lastmod>2026-10-21</lastmod></url>
   <url><loc>https://memdoor.ai/docs/providers</loc><lastmod>2026-10-21</lastmod></url>
   <url><loc>https://memdoor.ai/docs/security</loc><lastmod>2026-10-21</lastmod></url>
-  <url><loc>https://memdoor.ai/docs/remote</loc><lastmod>2026-10-21</lastmod></url>
   <url><loc>https://memdoor.ai/docs/slash-commands</loc><lastmod>2026-10-21</lastmod></url>
   <url><loc>https://memdoor.ai/docs/tui</loc><lastmod>2026-10-21</lastmod></url>
   <url><loc>https://memdoor.ai/docs/what-is-memdoor</loc><lastmod>2026-10-21</lastmod></url>

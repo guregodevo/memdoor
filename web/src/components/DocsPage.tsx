@@ -93,7 +93,6 @@ const docsStructure: DocEntry[] = [
     path: 'guides',
     children: [
       { title: 'The TUI', path: 'tui' },
-      { title: 'Remote control', path: 'remote' },
       { title: 'In your editor', path: 'editor' },
       { title: 'Models', path: 'models' },
       { title: 'Providers', path: 'providers' },

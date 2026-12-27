@@ -16,9 +16,8 @@ import { DemoGallery } from './DemoGallery';
 // One idea on the page (2026-10-10 audit: five pitches on one page, the one
 // line outsiders repeated back buried in the second section). The hero says
 // the workflow rule; the numbers section says the saving with its caveat.
-// Remote control, MCP, the model picker and scheduled checks are on
-// /features and /enterprise; remote control is free on your own daemon since
-// 2026-10-23.
+// MCP, the model picker and scheduled checks are on /features. Remote control
+// is not on the site or in its docs (the maintainer, 2026-12-27: "less is more").
 //
 // Copy pass 2026-10-05 (the maintainer: "review landing ai slop"): each fact once, plain
 // declaratives, no "X, not Y" refrains, no list-of-three cadence.
@@ -38,17 +37,12 @@ const DOORS: { name: string; how: string; href: string }[] = [
   { name: 'A box over ssh', how: 'memdoor --gateway ssh://you@box: installed and started there on first use, the runs stay on the box', href: '/docs/gateway' },
   { name: 'Your editor', how: 'VS Code, Zed, JetBrains over ACP', href: '/docs/editor' },
   { name: 'A schedule', how: 'cron for a turn or a whole workflow', href: '/docs/cron' },
-  { name: 'Your phone', how: '/remote, or memdoor remote <id> from a script: the terminal itself, end to end encrypted', href: '/docs/remote' },
 ];
 
 const FAQ: { q: string; a: string }[] = [
   {
     q: 'Does my code leave my machine?',
     a: 'Only what a model reads leaves: the prompt to the provider you connected, and the excerpts being judged to the decision model (a hosted model, on your OpenRouter key or a decision key). Files, sessions and commands stay on your machine. Every host the binary can contact is listed at /docs/security.',
-  },
-  {
-    q: 'Can I follow a turn from my phone?',
-    a: 'Yes: /remote prints a link on your daemon, and the page is your terminal, end-to-end encrypted. No account; the memdoor.ai relay is only for a daemon kept to localhost.',
   },
   {
     q: 'What is the decision model?',
@@ -64,7 +58,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Is it free?',
-    a: 'Yes, and open source (Apache-2.0): the agent, workflows and every door onto your gateway, your phone included, on your laptop or your company\'s machines. Enterprise, with support from us, is by writing to hello@memdoor.ai.',
+    a: 'Yes, and open source (Apache-2.0): the agent, workflows and every door onto your gateway, on your laptop or your company\'s machines. Enterprise, with support from us, is by writing to hello@memdoor.ai.',
   },
   {
     q: 'Can I use my ChatGPT subscription?',
@@ -553,10 +547,6 @@ export function CoderLandingPage() {
           <span className="px-2">·</span>
           <a href="/features" className="text-neutral-600 underline underline-offset-4 hover:text-neutral-900">
             Features
-          </a>
-          <span className="px-2">·</span>
-          <a href="/docs/remote" className="text-neutral-600 underline underline-offset-4 hover:text-neutral-900">
-            Remote control
           </a>
           <span className="px-2">·</span>
           <a href="/enterprise" className="text-neutral-600 underline underline-offset-4 hover:text-neutral-900">

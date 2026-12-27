@@ -1,7 +1,7 @@
 # Overview
 
 Memdoor is a coding agent. It runs as a gateway on your machine, on your key.
-Clients: terminal, shell, CI, cron, IDE, phone. Multi-step jobs run as
+Clients: terminal, shell, CI, cron, IDE. Multi-step jobs run as
 workflows, the deterministic harness. A decision model in front of the chat
 model cuts input and cost.
 
@@ -49,15 +49,6 @@ landed below; `End` returns to live. After a gateway restart the TUI
 reconnects and sends what was typed meanwhile.
 
 → **[The TUI](/docs/tui)**, **[Slash commands](/docs/slash-commands)**
-
-## Remote control
-
-`/remote` prints a link and a QR code. The page is the TUI, served by your
-gateway, so it works with the window closed. Screen and keystrokes are
-end-to-end encrypted with a key held only in the link; the relay forwards
-ciphertext. `/remote off` revokes the link. Free on your gateway.
-
-→ **[Remote control](/docs/remote)**
 
 ## Workflows
 

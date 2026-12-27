@@ -20,8 +20,6 @@ export const SHARED: { feature: string; detail: string; also: string }[] = [
   { feature: 'Memory across sessions', detail: 'per-project notes it reads first and appends to', also: 'Claude Code, Codex CLI' },
   { feature: 'Skills', detail: 'load a procedure by name, or save your own', also: 'Claude Code, Amp' },
   { feature: 'Searches the web', detail: 'web_search answers with sources, on an OpenRouter key', also: 'Claude Code, Codex CLI, Gemini CLI, omp' },
-  { feature: 'Remote control from your phone', detail: '/remote gives a link and a QR code; the page is the terminal itself, end-to-end encrypted', also: 'Claude Code' },
-  { feature: 'Share a conversation', detail: '/share gives a read-only link, end-to-end encrypted, secrets removed; /unshare deletes it', also: 'Command Code, Kilo Code, pi, omp' },
   { feature: 'MCP servers', detail: 'paste a URL, a command line or a .mcp.json snippet; OAuth sign-in, trust before a repo\'s servers run', also: 'Claude Code, Codex CLI, Gemini CLI, OpenCode, Cline, Copilot CLI, Amp, Goose, Cursor CLI' },
   { feature: 'Subagents', detail: 'sessions_spawn runs a subtask in its own session, in parallel; its result wakes the conversation that asked', also: 'Claude Code' },
   { feature: 'Scheduled checks', detail: 'the agent schedules its own re-check ("every 20s, 6 times: is CI green?") and answers into the window that asked', also: '' },
@@ -37,7 +35,6 @@ export const DOORS: { feature: string; detail: string }[] = [
   { feature: 'A shell or CI', detail: 'memdoor run "<prompt>" is one turn with no window; its exit code is the receipt of its checks. memdoor workflow run <name> --wait, the same for a workflow' },
   { feature: 'A schedule', detail: 'memdoor cron add runs a turn or a workflow on cron; the agent schedules its own re-checks' },
   { feature: 'Your editor', detail: 'VS Code, Zed and JetBrains over ACP, the same conversation' },
-  { feature: 'Your phone', detail: '/remote in a window, or memdoor remote <id> from a script: the terminal itself on the phone, end-to-end encrypted, to watch a run and answer it' },
   { feature: 'Another machine', detail: 'memdoor --gateway <host> reaches the gateway there, every command the same' },
 ];
 
@@ -48,8 +45,7 @@ export const WORKFLOWS: { feature: string; detail: string }[] = [
   { feature: 'Done means the target exists', detail: 'a file exists or a command exits 0; a target already true is skipped' },
   { feature: 'A gate', detail: 'the run waits for your approval; a comment sends the step back' },
   { feature: 'Resume', detail: 'a failed run starts again at the failed step' },
-  { feature: 'Schedules', detail: 'memdoor cron add --workflow <name>, on your local cron, free' },
-  { feature: 'State on memdoor.ai (hosted gateway)', detail: 'a workflow can wait on what another produced, from any machine' },
+  { feature: 'Schedules', detail: 'memdoor cron add --workflow <name>, on your local cron' },
 ];
 
 export const ONLY: { feature: string; detail: string }[] = [
@@ -67,7 +63,7 @@ export function FeaturesPage() {
     setMeta({
       title: 'Features — Memdoor: one gateway every door, workflows, judged reads',
       description:
-        'What Memdoor does: one gateway behind every door (a window, a shell or CI, a schedule, your editor, your phone), workflows with a proof per step and a gate, a decision model that cuts what the agent reads, and every feature the other coding agents document, with who else has it.',
+        'What Memdoor does: one gateway behind every door (a window, a shell or CI, a schedule, your editor), workflows with a proof per step and a gate, a decision model that cuts what the agent reads, and every feature the other coding agents document, with who else has it.',
       path: '/features',
     });
   }, []);
@@ -122,33 +118,12 @@ export function FeaturesPage() {
           ))}
         </div>
 
-        {/* Remote control has a block of its own (the maintainer, 2026-09-29: "the /remote
-            is a killer feature", "let's add /remote in features page"). */}
-        <h2 className="mb-6 text-center text-2xl font-bold tracking-tight text-neutral-900">
-          The same terminal, on your phone
-        </h2>
-        <div className="mx-auto mb-16 max-w-5xl rounded-2xl bg-neutral-950 p-6 text-white sm:p-8">
-          <p className="mb-6 max-w-3xl text-sm leading-relaxed text-neutral-300">
-            Type <code className="rounded bg-neutral-800 px-1.5 py-0.5 text-white">/remote</code> and scan the code.
-            The page that opens is your terminal, drawn on your phone, end-to-end encrypted.{' '}
-            <code className="text-white">/remote view</code> gives a link that watches and cannot type.
-          </p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-            <a href="/docs/remote" className="font-semibold text-white underline underline-offset-4">
-              How it works
-            </a>
-            <a href="/enterprise" className="text-neutral-500 underline underline-offset-4 hover:text-white">
-              Self-host it, or the hosted gateway
-            </a>
-          </div>
-        </div>
-
         <h2 className="mb-3 text-center text-2xl font-bold tracking-tight text-neutral-900">
           Everything you expect from a coding agent
         </h2>
         <p className="mx-auto mb-8 max-w-2xl text-center text-sm text-neutral-500">
           Compared with Claude Code, Codex CLI, Gemini CLI, Aider, OpenCode, Cline, Copilot CLI, Amp, Goose and Cursor
-          CLI (and, for sharing, Command Code, Kilo Code, pi and omp), from their own docs. The right-hand column
+          CLI, from their own docs. The right-hand column
           says who else documents each one. One page each:{' '}
           <a className="text-neutral-900 underline underline-offset-4" href="/compare/claude-code">Claude Code</a>,{' '}
           <a className="text-neutral-900 underline underline-offset-4" href="/compare/codex-cli">Codex CLI</a>,{' '}

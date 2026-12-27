@@ -148,21 +148,6 @@ memdoor sessions export           # sessions → JSONL
 
 `sessions` is not listed in `memdoor --help`. It runs when typed.
 
-## The phone door from a script
-
-```bash
-memdoor remote <id>                    # the link on stdout; the gateway holds the conversation on it
-memdoor remote --last                  # this directory's most recent conversation
-memdoor remote                         # at a terminal: the list, and a question (which one)
-memdoor remote --view <id>             # the watch-only link
-memdoor remote off <id>                # revoke
-memdoor --gateway <box> remote <id>    # a conversation on that box: the box holds the link
-```
-
-The command form of `/remote`. The id is the one `memdoor run` and
-`memdoor resume` print. stdout is the link alone. See
-[Remote control](/docs/remote).
-
 ## Workspace and scripts
 
 ```

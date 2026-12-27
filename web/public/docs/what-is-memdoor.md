@@ -4,7 +4,7 @@ The open coding agent with Team Mode: cheap models, frontier results, on your ma
 Five Qwen3.8-27B agents beat Fable 5 on LiveCodeBench Hard, every run published. Ollama, llama.cpp, or any key. One binary, no account.
 
 Headless first: a run starts from a shell script, CI, a schedule, a
-terminal, an IDE or a phone, and finishes from any of them. Four parts:
+terminal or an IDE, and finishes from any of them. Four parts:
 
 - **Token optimization:** judged reads, a stop for stalled turns. Savings depend on the task.
 - **A single binary:** macOS, Linux, Windows. `memdoor --gateway
@@ -21,7 +21,7 @@ patches, runs the build, fixes the errors.
 
 Every run is a conversation on the gateway on your machine. Doors: the
 window; `memdoor run "<prompt>"`, no window, exit code from the checks;
-`memdoor cron add`, a schedule; the editor; the phone; `memdoor resume
+`memdoor cron add`, a schedule; the editor; `memdoor resume
 <id>`, any run back in a window. See [Headless, then attached](/docs/headless)
 and [The gateway](/docs/gateway).
 
@@ -96,12 +96,12 @@ month: bytes the judge read that the chat model did not, tool schemas not
 sent, turns ended for want of progress. On by default with an OpenRouter
 key or a decision key.
 
-Workflows, the deterministic harness: free. Graphs of agent tasks, each
+Workflows, the deterministic harness: graphs of agent tasks, each
 step proven, gated where you put a gate, by hand or on local cron
 (`memdoor cron add --workflow <name>`).
 
-Doors onto your gateway: free. The window, ssh, the phone on the gateway's
-address, runs with the laptop closed on [a box that stays on](/docs/gateway).
+Doors onto your gateway: the window, ssh, and runs with the laptop closed on
+[a box that stays on](/docs/gateway).
 Open source, Apache-2.0; a company self-hosts the same way. Enterprise:
 support, by writing to hello@memdoor.ai.
 

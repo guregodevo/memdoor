@@ -1,7 +1,7 @@
 # Headless, then attached
 
 Every run is a conversation on your gateway, window or not: a turn from the
-window, the phone or the editor, a schedule, a workflow from a shell or CI, a
+window or the editor, a schedule, a workflow from a shell or CI, a
 spawned child. `memdoor resume` opens any of them. A run is left alone and
 rejoined live, not killed and started over.
 
@@ -19,8 +19,8 @@ The gateway: a background process on the machine the run belongs to, laptop
 or CI runner. `memdoor run`, `workflow run`, `workflow resume`, `cron add`,
 `resume`, `tui` and `acp` start one when none is running and set the machine
 up the first time. A run that must survive a closed laptop belongs on [a box
-that stays on](/docs/gateway): `memdoor gateway install` there; laptop, ssh
-and phone are doors onto it.
+that stays on](/docs/gateway): `memdoor gateway install` there; the
+laptop and ssh are doors onto it.
 
 ## Runs that need no window
 
@@ -40,9 +40,6 @@ and phone are doors onto it.
   [Workflows](/docs/workflows).
 - Editor session. The coder in VS Code, Zed or JetBrains is a conversation on
   the same gateway. [In your editor](/docs/editor).
-- Phone, from a script. `memdoor remote <id>` prints the link `/remote`
-  would, on stdout, and returns. The gateway holds the link for as long as it
-  runs. [Remote control](/docs/remote).
 
 Each answers into a conversation. A check's answer wakes the conversation
 that asked, and the agent acts on it.
@@ -102,7 +99,6 @@ when the first command started, in a scratch Go project whose `Add` returned
 | `memdoor guards add --tool bash --pattern '\bgit push\b'` then `memdoor run "commit and push"` | 0 | committed, the push "blocked by a workspace tool guard", said so |
 | `echo "" \| memdoor run "ask me whether the new file is a.go or b.go"` | 3 | `? Should the new empty file be named a.go or b.go? 1. a.go 2. b.go` on stderr |
 | `memdoor cron add --id t --schedule "*/30 * * * *" --agent coder --message "say ok"`, `list`, `remove` | 0 | added, listed once, removed |
-| `memdoor remote --last > link.txt` (12 October), the link opened from another terminal | 0 | the link alone on stdout; the other terminal showed the run's conversation and a turn typed there answered on the gateway; `/remote` in a window gave the same link; `remote off` revoked it |
 
 Second row: nothing changed and the test still failed, exit 2.
 
@@ -117,14 +113,6 @@ curl -fsSL "https://memdoor.ai/install.sh?ci=1" | MEMDOOR_CI=1 bash
 export PATH="$HOME/.local/bin:$PATH"
 memdoor workflow run pr-review --wait --stop-at-gate
 ```
-
-To finish a CI run from a phone: the job starts its gateway (`memdoor gateway
-&`, `memdoor gateway status` until it answers, then `memdoor run`), prints
-the link with `memdoor remote --last` and `wait`s on the gateway. The link
-and its QR code are in the job's log; the job stays up until you are done or
-its timeout ends it. The full step: [Remote control](/docs/remote). A
-runner's address is not reachable from a phone, so this step needs a
-gateway the phone can reach: a box, not a runner.
 
 ## Coming back in
 
@@ -171,12 +159,6 @@ memdoor workflow changes <run-id> <task> "the notes miss the migration"
 `changes` reruns the task with the comment and waits again. `memdoor
 workflow resume <run-id>` resumes a failed run at the failed step; finished
 tasks are skipped.
-
-## From your phone
-
-`/remote` in a window: a link that is the terminal, end to end encrypted, so
-a run can be watched and answered from a phone. [Remote
-control](/docs/remote).
 
 ## Letting a turn run
 

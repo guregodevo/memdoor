@@ -1,7 +1,5 @@
 # Memdoor Documentation
 
-**Choose your path: Developer or AI Agent**
-
 Memdoor is a terminal layer over the models you already pay for, with a
 decision model in front of them to cut the bill: Jev judges what each tool
 returns, which rung of the model ladder a conversation needs, and when a
@@ -9,7 +7,7 @@ turn has stopped making progress ([DECIDE.md](features/DECIDE.md),
 [ADR-0015](adr/0015-decisions-through-jev-on-openrouter.md)). Chat goes
 through a provider on the person's own key (OpenRouter, a vendor, a company
 AI gateway, or one added with `memdoor connect`).
-Pro is remote control and the hosted workflow state on memdoor.ai. The CLI and TUI are the product; the web UI is login/admin.
+The CLI and TUI are the product; the web UI is login/admin.
 The coder uses the person's MCP servers ([MCP.md](features/MCP.md), 2026-10-01) and runs
 on any provider's key — the company's gateway, Anthropic, OpenAI, Gemini, Groq, xAI, DeepSeek,
 Baseten or OpenRouter ([PROVIDERS.md](features/PROVIDERS.md), 2026-10-02). The plan for the quarter is
@@ -40,7 +38,7 @@ Baseten or OpenRouter ([PROVIDERS.md](features/PROVIDERS.md), 2026-10-02). The p
 
 ### Architecture Deep Dives
 
-- **[The gateway and its doors](architecture/GATEWAY_AND_DOORS.md)** — the process that owns the work; window, ssh, headless, phone, peers
+- **[The gateway and its doors](architecture/GATEWAY_AND_DOORS.md)** — the process that owns the work; window, ssh, headless, peers
 - **[The turn loop](architecture/TURN_LOOP.md)** — one turn from message to answer: queue, toolbox, guards, approval, wake
 - **[Model routing](architecture/MODEL_ROUTING.md)** — every request through a provider; pins, the decision model, windows as data
 - **[Multi-agent architecture](architecture/MULTI_AGENT_ARCHITECTURE.md)** — agents, per-agent sessions, mentions, subagents, peers
@@ -84,18 +82,15 @@ Feature-focused walkthroughs (`docs/features/`):
 - **[Channels & Threading](features/channels-and-threading.md)**
 - **[Decisions](features/DECIDE.md)** — Jev through OpenRouter: jgrep / jread / jlogs, the message gate
 - **[Scheduled checks and cron jobs](features/cron-jobs.md)** — the coder's own `cron` tool, and `memdoor cron add`
-- **[Workflows](features/WORKFLOWS.md)** — a DAG of agent tasks from a sentence, on mario (free; the hosted run state is Pro)
+- **[Workflows](features/WORKFLOWS.md)** — a DAG of agent tasks from a sentence, on mario
 - **[MCP servers](features/MCP.md)** — `/mcp`: the person's servers, OAuth, the registry
 - **[Providers](features/PROVIDERS.md)** — each provider with its own model list, `/connect`, the company gateway, attribution
 - **[Hooks](features/HOOKS.md)** — Memdoor's own hooks beside `tool_guards`
 - **[Remote control](features/REMOTE.md)** — the terminal on your phone, sealed end to end; `/share`
 - **[Web search](features/WEB_SEARCH.md)** — OpenRouter's search tool on the person's key
 - **[Hashline edits](features/HASHLINE.md)** — line-anchored edits as an alternative to the patch format
-- **[Direct Messages (E2E)](features/DIRECT_MESSAGES_E2E.md)**
 - **[Multi-Agent Collaboration](features/multi-agent-collaboration.md)** — `@mention`-based A2A
 - **[Secrets](features/secrets.md)** — Credentials and SecretRef resolution
-- **[Stdin Piping](features/stdin-piping.md)** — pipe logs/diffs into agents
-- **[Thinking Mode](features/thinking-mode.md)**
 
 ---
 
@@ -103,13 +98,6 @@ Feature-focused walkthroughs (`docs/features/`):
 
 - **[Roadmap](ROADMAP.md)** — the quarter plan; features are [issues](https://github.com/guregodevo/memdoor/issues) labelled `now` and `next`
 - **[ADRs](adr/)** — the decisions still in force; the index is above
-
----
-
-## Advanced / Internal
-
-- **[Memory Tool](MEMORY_TOOL.md)**
-- **[Secure Credentials](SECURE_CREDENTIALS.md)**
 
 ---
 

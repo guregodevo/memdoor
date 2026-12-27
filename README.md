@@ -98,8 +98,6 @@ applied): [memdoor.ai/workflows](https://memdoor.ai/workflows).
 | `/connect` | Add a provider: OpenRouter, Anthropic, OpenAI, Gemini, DeepSeek, Baseten, Groq, xAI, any OpenAI-compatible endpoint, a company AI gateway. `/connect local`: memdoorllm on this machine or the box, or Ollama, llama.cpp, LM Studio, vLLM; no key. `/connect chatgpt`: a ChatGPT Plus/Pro plan, no key |
 | `/w` | The project's workflows and runs. `/w <name> [the task]` runs one (`/w team-solve <the task>`), enter opens a run's graph, `a` approves a gate |
 | `/usage` | This month on your key, per model, and what the decision model kept out of the bill |
-| `/remote` | This conversation on your phone: a link and a QR code, the terminal itself, end-to-end encrypted |
-| `/remote view` | A watch-only link: live, no typing, no account, up to 200 viewers. `?live=1` is the terminal alone, for a stream or OBS |
 | `/files` or `ctrl+f` | The project's files, the ones this conversation read or changed first, each with what happened to it. Enter previews, `ctrl+d` diffs, `ctrl+e` opens in `$EDITOR`, tab puts `@path` in the prompt |
 | `/graph` or `ctrl+g` | The turn as a graph: the reads, the edits that depended on them, the runs that depended on the edits, the failing check in red |
 | `/mcp` | MCP servers from a URL, a command or a `.mcp.json` snippet |
@@ -131,8 +129,6 @@ memdoor run "make the retry wait configurable and add a test"     # a headless t
 git diff | memdoor run --stdin "review this diff; one line per finding"    # --stdin: stdin is the input
 memdoor run --json "fix the failing test" | jq 'select(.event=="done")'
 memdoor workflow run release --wait                                 # progress on stderr, results on stdout
-memdoor remote --last                                               # the link /remote gives, on stdout; the gateway holds the run for your phone
-memdoor remote --view --last                                        # the watch-only link: an audience, or a pair of eyes
 ```
 
 Exit code: 0 checked, 2 unverified or a failing check, 3 a question nobody
