@@ -160,6 +160,12 @@ type responsesResponse struct {
 	Usage struct {
 		InputTokens  int64 `json:"input_tokens"`
 		OutputTokens int64 `json:"output_tokens"`
+		// InputTokensDetails is the Responses API's cache figure:
+		// cached_tokens is what came from the provider's prefix cache
+		// (developers.openai.com/api/docs/guides/prompt-caching).
+		InputTokensDetails *struct {
+			CachedTokens int64 `json:"cached_tokens"`
+		} `json:"input_tokens_details,omitempty"`
 	} `json:"usage"`
 	Error *struct {
 		Code    string `json:"code"`
@@ -354,9 +360,22 @@ func (m *responsesMessages) New(ctx context.Context, params llm.MessageNewParams
 	case rr.Status == "incomplete" && rr.IncompleteDetails != nil && rr.IncompleteDetails.Reason == "max_output_tokens":
 		out.StopReason, finish = llm.StopReasonMaxTokens, "length"
 	}
-	logLLMResponse(llmRespInfo{Caller: "agent", Agent: params.Agent, Model: model, FinishReason: finish,
-		InputTokens: rr.Usage.InputTokens, OutputTokens: rr.Usage.OutputTokens, TotalTokens: rr.Usage.InputTokens + rr.Usage.OutputTokens,
-		ContentLen: text.Len(), ContentHead: head(text.String(), 200), ToolCalls: toolCalls, FirstTokenMs: float64(time.Since(start).Milliseconds())})
+	var cacheHit int64
+	nestedCache := rr.Usage.InputTokensDetails != nil
+	if nestedCache {
+		cacheHit = rr.Usage.InputTokensDetails.CachedTokens
+	}
+	cacheHit, cacheMiss := cacheSplit(rr.Usage.InputTokens, cacheHit, 0, cacheHit > 0 || nestedCache)
+	served := answeringModel(rr.Model, model)
+	noteCall(ctx, callInfo{
+		llmRespInfo: llmRespInfo{
+			Caller: "agent", Agent: params.Agent, Model: served, FinishReason: finish,
+			InputTokens: rr.Usage.InputTokens, OutputTokens: rr.Usage.OutputTokens, TotalTokens: rr.Usage.InputTokens + rr.Usage.OutputTokens,
+			CacheHitTokens: cacheHit, CacheMissTokens: cacheMiss,
+			ContentLen: text.Len(), ContentHead: head(text.String(), 200), ToolCalls: toolCalls, FirstTokenMs: float64(time.Since(start).Milliseconds()),
+		},
+		Engine: m.client.url, GenID: rr.ID, Started: start,
+	})
 	return out, nil
 }
 
