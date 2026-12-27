@@ -29,6 +29,7 @@ func responsesSSE(w http.ResponseWriter, events ...string) {
 func responsesTestClient(t *testing.T, handler http.HandlerFunc) (LLMClient, func()) {
 	t.Helper()
 	testenv.Logger(t)
+	testenv.SetHome(t, t.TempDir()) // every answered call writes the meter ledger under $HOME
 	old := oaiRetryAfter
 	oaiRetryAfter = []time.Duration{0, 0}
 	srv := httptest.NewServer(handler)
@@ -259,5 +260,30 @@ func TestAnUntypedToolSchemaGoesOutAsAnObject(t *testing.T) {
 	}
 	if tool.InputSchema.Type != "" {
 		t.Fatalf("the caller's tool is left as it was: %+v", tool.InputSchema)
+	}
+}
+
+// The Responses API reports its cache figure under usage.input_tokens_details
+// .cached_tokens and its calls had no ledger row at all: a gateway speaking
+// this shape (a company's own gateway, a ChatGPT plan, or OpenAI's key) now
+// shows its cache hit rate in `memdoor meter` like the chat shape.
+func TestResponsesReadsTheCacheAndWritesTheMeter(t *testing.T) {
+	c, done := responsesTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		responsesSSE(w, `{"type":"response.completed","response":{"id":"r7","model":"gpt-6.1-sol","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}],"usage":{"input_tokens":3000,"output_tokens":11,"input_tokens_details":{"cached_tokens":2400}}}}`)
+	})
+	defer done()
+	if _, err := ask(c); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := ReadMeter()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("the call is in the meter: %d rows", len(entries))
+	}
+	e := entries[0]
+	if e.InputTokens != 3000 || e.CachedTokens != 2400 || e.OutputTokens != 11 || e.Model != "gpt-6.1-sol" || e.GenID != "r7" {
+		t.Fatalf("meter row: %+v", e)
 	}
 }

@@ -9,7 +9,6 @@ import (
 	"io"
 	"log/slog"
 	"memdoor/gateway/logs"
-	sharedctx "memdoor/pkg/shared/context"
 	"net"
 	"net/http"
 	"strings"
@@ -433,48 +432,30 @@ func (m *oaiMessages) New(ctx context.Context, params llm.MessageNewParams) (*ll
 	// Normalize cache-hit tokens across provider shapes: DeepSeek
 	// flat field vs OpenAI nested under prompt_tokens_details.
 	cacheHit := oaiResp.Usage.PromptCacheHitTokens
-	if cacheHit == 0 && oaiResp.Usage.PromptTokensDetails != nil {
+	nestedCache := oaiResp.Usage.PromptTokensDetails != nil
+	if cacheHit == 0 && nestedCache {
 		cacheHit = oaiResp.Usage.PromptTokensDetails.CachedTokens
 	}
+	cacheHit, cacheMiss := cacheSplit(int64(oaiResp.Usage.PromptTokens), cacheHit,
+		oaiResp.Usage.PromptCacheMissTokens, cacheHit > 0 || oaiResp.Usage.PromptCacheMissTokens > 0 || nestedCache)
 	// The model that ANSWERED, not the one asked for: a provider may route
 	// to another (found 2026-09-26: Opus turns metered as DeepSeek after a
 	// pin was released).
 	served := answeringModel(oaiResp.Model, modelLabel)
-	info := llmRespInfo{
-		Caller:          "agent",
-		Agent:           params.Agent,
-		Model:           served,
-		FinishReason:    choice.FinishReason,
-		InputTokens:     oaiResp.Usage.PromptTokens,
-		OutputTokens:    oaiResp.Usage.CompletionTokens,
-		TotalTokens:     oaiResp.Usage.TotalTokens,
-		CacheHitTokens:  cacheHit,
-		CacheMissTokens: oaiResp.Usage.PromptCacheMissTokens,
-		ContentLen:      len(choice.Message.Content),
-		ContentHead:     truncate(choice.Message.Content, 600),
-		ToolCalls:       len(choice.Message.ToolCalls),
-	}
-	info.FirstTokenMs = firstTokenMs
-	info.Upstream = oaiResp.Provider
-	logLLMResponse(info)
+	noteCall(ctx, callInfo{
+		llmRespInfo: llmRespInfo{
+			Caller: "agent", Agent: params.Agent, Model: served, Upstream: oaiResp.Provider,
+			FinishReason: choice.FinishReason,
+			InputTokens:  oaiResp.Usage.PromptTokens, OutputTokens: oaiResp.Usage.CompletionTokens, TotalTokens: oaiResp.Usage.TotalTokens,
+			CacheHitTokens: cacheHit, CacheMissTokens: cacheMiss,
+			ContentLen: len(choice.Message.Content), ContentHead: truncate(choice.Message.Content, 600),
+			ToolCalls: len(choice.Message.ToolCalls), FirstTokenMs: firstTokenMs,
+		},
+		Engine: m.client.baseURL, CostUSD: oaiResp.Usage.Cost, GenID: oaiResp.ID, Started: requestStart,
+	})
 	if m.client.attribute {
 		go noteServedHost(m.client.apiKey, model, oaiResp.Provider)
 	}
-	// Token usage into the same ledger as every brain call (memdoor llm meter).
-	RecordMeter(MeterEntry{
-		TS:           time.Now(),
-		Engine:       m.client.baseURL,
-		Model:        served,
-		InputTokens:  int64(oaiResp.Usage.PromptTokens),
-		CachedTokens: int64(cacheHit),
-		OutputTokens: int64(oaiResp.Usage.CompletionTokens),
-		DurationMS:   time.Since(requestStart).Milliseconds(),
-		User:         ctxString(ctx, sharedctx.ActorIDKey),
-		Agent:        ctxString(ctx, sharedctx.AgentIDKey),
-		Session:      ctxString(ctx, sharedctx.SessionIDKey),
-		CostUSD:      oaiResp.Usage.Cost,
-		GenID:        oaiResp.ID,
-	})
 
 	message := convertOAIToAnthropicWithTools(choice, oaiResp.Usage, served, tools)
 	if consumeErr != nil {

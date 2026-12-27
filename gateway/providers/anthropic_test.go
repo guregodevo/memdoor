@@ -29,6 +29,7 @@ func anthropicSSE(w http.ResponseWriter, events ...string) {
 func anthropicTestClient(t *testing.T, handler http.HandlerFunc) (LLMClient, func()) {
 	t.Helper()
 	testenv.Logger(t)
+	testenv.SetHome(t, t.TempDir()) // every answered call writes the meter ledger under $HOME
 	old := oaiRetryAfter
 	oaiRetryAfter = []time.Duration{0, 0}
 	srv := httptest.NewServer(handler)
@@ -303,5 +304,40 @@ func TestAnthropicCountsTheCachedPromptAsInput(t *testing.T) {
 				t.Fatalf("usage = %+v, want the whole prompt (11839) in and 7 out", msg.Usage)
 			}
 		})
+	}
+}
+
+// Anthropic's input_tokens is only what came after the last cache breakpoint:
+// the prompt's real size is input + cache read + cache write, so the fit
+// ladder and the token calibration must see the sum — and the same call writes
+// the meter ledger row, so `memdoor meter` shows Anthropic's cache hit rate.
+func TestAnthropicCountsTheWholePromptAndWritesTheMeter(t *testing.T) {
+	c, done := anthropicTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		anthropicSSE(w,
+			`{"type":"message_start","message":{"id":"msg_c","model":"claude-sonnet-5","usage":{"input_tokens":50,"cache_read_input_tokens":4000,"cache_creation_input_tokens":950}}}`,
+			`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
+			`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ok"}}`,
+			`{"type":"content_block_stop","index":0}`,
+			`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}`,
+			`{"type":"message_stop"}`)
+	})
+	defer done()
+	msg, err := ask(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if msg.Usage.InputTokens != 5000 || msg.Usage.OutputTokens != 7 {
+		t.Fatalf("prompt size is input+cache read+cache write: %+v", msg.Usage)
+	}
+	entries, err := ReadMeter()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("the call is in the meter: %d rows", len(entries))
+	}
+	e := entries[0]
+	if e.InputTokens != 5000 || e.CachedTokens != 4000 || e.OutputTokens != 7 || e.Model != "claude-sonnet-5" {
+		t.Fatalf("meter row: %+v", e)
 	}
 }
