@@ -300,8 +300,6 @@ func loadSlashCommands(agent string) []string {
 		"/mcp",           // the MCP servers the coder can use: add, sign in, state
 		"/update",        // install the published build
 		"/dir",           // re-root the session on another directory
-		"/share",         // a read-only link to this conversation, end-to-end encrypted
-		"/unshare",       // delete this conversation's shared links
 		"/context",       // the window: system prompt, tools, conversation, when it compacts
 		"/compact",       // summarize the conversation now
 		"/handoff",       // summarize, then start over from the summary
