@@ -55,9 +55,7 @@ task reads it as `{{ output "log" }}` in its prompt.
 A task cannot change its own check. Programs a target command runs from
 the project (`./check.sh`, `sh scripts/verify.sh`) are snapshotted at task
 start; a write to one is refused with the reason; one changed by other
-means is restored after the tool call and before the check. Origin: a run
-whose check could never pass, where on the third try the agent rewrote the
-script to exit 0. What the check depends on (the tests `go test` runs, a
+means is restored after the tool call and before the check. What the check depends on (the tests `go test` runs, a
 Makefile recipe) remains the task's work.
 
 ## Keeping one
@@ -131,22 +129,12 @@ Each summary quotes the page it read; the proof is the file.
 
 ![A fan-out: one fetch, five readers at once, one merge](/workflow-hn-2026-12-27.cast#0:19.5)
 
-A team is requirements too. [GVS5H](https://github.com/slee-persis/GVS5H):
-five fresh contexts of one open model matching a frontier model on hard
-coding problems, communicating only through files (plan, notes, current
-solution). As tasks: a planner, two ideators in parallel, a solver, the
-samples run by a `command` step, a manager reading the captured result,
-one repair round, a final check that alone decides. In the repo:
-[`examples/workflows/team-solve`](https://github.com/guregodevo/memdoor/tree/main/examples/workflows/team-solve),
-with the problem it ran on and what the run found. First ten problems of
-the paper's list, five passes: 9.8 of 10 against the authors' 9.6 and Fable
-5's 8.0 in one call: [the result](/docs/team-solve). The paper's 100
-hardest LiveCodeBench problems, Qwen3.8-27B with thinking off: the team 47,
-one call 35. Harness, per-problem tables, caveats: the example's `bench/`
-folder.
+A team is requirements too: a planner, two ideators in parallel, a solver, a
+`command` step that runs the samples, a manager, a repair round, a final check
+that alone decides. [The result](/docs/team-solve) and [the
+files](https://github.com/guregodevo/memdoor/tree/main/examples/workflows/team-solve).
 
 ![A team on a ledger: a planner, two ideators in parallel, a solver, the samples, a manager, a repair round, the final check](/team-solve-2026-12-27.cast#1:30)
-
 
 Memdoor reviews its commits with one workflow and tests its terminal with
 another. Both are in its repo:

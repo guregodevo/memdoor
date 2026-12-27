@@ -1,7 +1,6 @@
 # CLI
 
-`memdoor <group> <command>`. `--help` at any level is the reference. This
-page is the map.
+`memdoor <group> <command>`. `--help` at any level is the reference.
 
 ## Getting going
 
@@ -52,7 +51,6 @@ memdoor meter --models            # this month per model, largest first (what /u
 memdoor savings                   # what the decision model kept out of your bill this month
 memdoor savings --month 2026-08   # a month you have already paid for
 ```
-
 
 ## Workflows
 
@@ -127,7 +125,6 @@ earlier one.
 ```
 memdoor resume                    # what you've worked on here, newest first, and which one to open
 memdoor resume --all              # every directory, not just this one
-memdoor resume                    # list and choose
 memdoor resume --last             # the one you were just in
 memdoor resume 2                  # straight to number 2 from the list
 memdoor resume 8488c86b           # the id the window printed when you left it
@@ -166,7 +163,7 @@ memdoor agent list|show|add|update|delete
 ## Running the gateway
 
 ```
-memdoor gateway                   # the gateway in the foreground on :18789 (the API, the /r/ remote pages, the docs); install|status|uninstall run it as a service
+memdoor gateway                   # the gateway in the foreground on :18789; install|status|uninstall run it as a service
 memdoor doctor                    # is it healthy
 memdoor logs query --regex "<re>" --since 10m
 memdoor logs errors --since 5m

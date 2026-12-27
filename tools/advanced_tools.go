@@ -631,13 +631,9 @@ func SlashCommand(input json.RawMessage) (string, error) {
 	case "/compact":
 		return handleCompactCommand(parts[1:])
 
-	case "/new":
-		return `{"status": "info", "message": "To start a new session, please exit and restart the TUI, or use the gateway API to create a new session."}`, nil
-
 	case "/help":
 		return `Available slash commands:
 - /compact - Check context usage and compaction status
-- /new - Start a new session (requires restart)
 - /help - Show this help message
 
 Pattern: OpenClaw slash command system`, nil
@@ -703,7 +699,7 @@ func handleCompactCommand(args []string) (string, error) {
 	} else if summary.MessageCount > 500 {
 		response.WriteString("⚠️  Session heavily bloated with 500+ messages\n\n")
 		response.WriteString("Recommendations:\n")
-		response.WriteString("1. Type /new to start a fresh session (recommended)\n")
+		response.WriteString("1. Type /fresh to start a fresh session (recommended)\n")
 		response.WriteString("2. Continue - AI compaction will trigger on next message\n")
 		response.WriteString("   (slower, creates intelligent summary)\n\n")
 		response.WriteString("Note: Old session history is preserved on disk\n")

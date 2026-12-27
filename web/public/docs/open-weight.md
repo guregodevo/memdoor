@@ -72,16 +72,24 @@ memdoor model                    # the model that answers, and what it lists for
 
 ![memdoor connect local finds memdoorllm on this machine, tests Qwen3.5-9B, keeps it and pins it](/connect-local.cast)
 
-`memdoor connect local` lists the model servers on the gateway's machine (memdoorllm, Ollama, llama.cpp, LM Studio, vLLM, on their default ports). Pick one by number. With none running on Linux or macOS, it offers to install memdoorllm and the model that fits the machine. A memdoorllm older than the latest release is updated first when it is in `~/.local/bin`, where memdoorllm's installer puts it. A memdoorllm elsewhere is left as is, with the command to update it. On a Mac the check needs a memdoorllm that memdoor installed: it keeps the release's checksum in `~/.memdoor/memdoorllm-release.sha256`.
+`memdoor connect local` lists the model servers on the gateway's machine, on
+their default ports. Pick one by number. With none running on Linux or macOS,
+it offers to install memdoorllm and the model that fits. A memdoorllm in
+`~/.local/bin` older than the latest release is updated first; one elsewhere
+is left as is, with the command to update it. On a Mac the check needs a
+memdoorllm that memdoor installed: it keeps the release's checksum in
+`~/.memdoor/memdoorllm-release.sha256`.
 `--base http://localhost:8000/v1` names another. The probe reads the model
 list and makes one call; a large model may take minutes to load. `/model
 search` lists what the runtime serves, `/model qwen3:8b-32k` pins one. A
-model pulled after the connect is found on its next pin.
+model pulled after the connect is found on its next pin. memdoorllm loads a
+model at the first request naming it and swaps when another is asked for.
 
 In a terminal, `connect local` keeps the tested model as your pin. New conversations start on `local:<model>`. `/model auto` removes the pin.
 
 On a box: `memdoor --gateway ssh://you@box connect local` installs Memdoor
-there and connects the box's runtime. `@box:coder …` here runs the turn on
+there and connects the box's runtime. A Google L4 at $0.71 an hour: Qwen3-8B
+about 38 tokens a second, Qwen3-Coder-30B-A3B 11. `@box:coder …` here runs the turn on
 the box ([peers](/docs/providers#the-box-s-model-answers-the-laptop)).
 
 ## 4. A turn

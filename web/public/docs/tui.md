@@ -127,41 +127,26 @@ A frame summarizes the result. `ctrl+o` shows the raw output underneath.
 
 ## Slash commands
 
-### Typing `/` lists everything
-
-The dropdown opens on `/` and filters as you type. Skills, including ones
-the agent wrote, appear under `/skill:`:
+`/` opens the list and filters it as you type:
 
 ```
-╭──────────────────────────────────────────────────────────────────────────────╮
-│  /usage                                                                      │
-│  /dir                                                                        │
-│  /copy                                                                       │
-│  /clear                                                                      │
-│  /new                                                                        │
-│  /exit                                                                       │
-│  /skill:review                                                               │
-│  up/down navigate • Enter/Tab select • Esc close                             │
-╰──────────────────────────────────────────────────────────────────────────────╯
-────────────────────────────────────────────────────────────────────────────────
- > /
+╭────────────────────────────────────────────────────────────────────────────────────────────╮
+│  /w team-solve    A team of fresh contexts does the task a prompt defines, in the projec…  │
+│  /w               The workflows and their runs; /w <name> <the task> runs one (/w team-s…  │
+│  /init            Write the project's AGENTS.md (build, test, conventions) so every turn…  │
+│  /model           Which model answers this conversation and why; /model 2 pins a rung, /…  │
+│  /model-search    Find a model in the catalogue (id, context, cost band); /model-search …  │
+│  /connect         Add a provider: OpenRouter, Anthropic, OpenAI, Gemini, a company gatew…  │
+│  /usage           What this workspace has used this month: model requests, tokens, cost …  │
+│  /files           The project's files, what this conversation touched first (ctrl+f)       │
+│  /graph           This turn as a graph: reads, edits, runs and what each depended on (ct…  │
+│  /mcp             The MCP servers the coder can use: add one, sign in, see their state (…  │
+│  /update          Install the newest memdoor build; the window restarts into this conver…  │
+│  /dir             Re-root the session on another directory (bare /dir shows the current …  │
+│   ↓ 32 more                                                                                │
+│  up/down navigate • Enter/Tab select • Esc close                                           │
+╰────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
-
-In the coding agent the list carries `/model` and `/go`.
-
-### `/usage` — what this month cost
-
-```
-> /usage
-
-  This month (2026-09)
-
-  Turns        184      Input tokens    4.1M      Decisions   612
-  Models       z-ai/glm-5.3-flash (171)  ·  z-ai/glm-5.3 (13)
-```
-
-Memdoor's per-turn ledger; the provider's account is the authority on
-cost. `memdoor meter` prints every line.
 
 ### `/model` — which model is answering, and pinning one
 
@@ -190,53 +175,7 @@ cycles the sort:
 
 Prices omitted from this capture; they change daily.
 
-### `/context` — how full the window is
-
-```
-> /context
-
-    Context Usage
-
-    Tokens: 3.2k tokens / 28.7k tokens (11.2%)
-
-     ████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
-
-    Status: Healthy
-    • No compaction needed yet
-    • Local compaction will trigger at 60%
-```
-
-`/compact` reports the same budget from the compaction side.
-
-### `/agents` — who's available
-
-```
-> /agents
-
-    agent:coder
-    Name: coder
-    Tools: 17 configured
-
-    agent:planner
-    Name: planner
-    Tools: 4 configured
-```
-
-### `/skill:<name>` — run a skill as the task
-
-A skill is a markdown file on disk. `/skill:review some/file.go` makes it
-the turn's task. A file dropped into `.agents/skills/` appears in the
-dropdown at once.
-
-### `/go`, `/fresh`, `/clear`, `/new`, `/exit`
-
-`/go` (also `/run`, `/approve`): hands a produced plan to the coder.
-`/clear`: the agent forgets this conversation; the messages stay for
-`memdoor resume`. `/fresh`: `/clear`, then the last request again; for a
-turn that read too much. `/new`: a fresh session. `/exit`: same as
-`Ctrl+C`.
-
-Full reference: [Slash commands](/docs/slash-commands).
+Every command: [Slash commands](/docs/slash-commands).
 
 ## Reading long output
 
@@ -289,7 +228,4 @@ No argument: list and ask. `resume 2`: the second row. Listed per folder;
 ## Where to next
 
 - **[Headless, then attached](/docs/headless)** — runs that need no window, and coming back into one.
-- **[Boundaries](/docs/boundaries)** — what the agent may touch, as rules you can read.
-- **[Features](/docs/features)** — the complete overview.
-- **[Getting Started](/docs/getting-started)** — install, key, first turn.
-- **[How It Works](/docs/how-it-works)** — the architecture underneath.
+- **[Boundaries](/docs/boundaries)** — what the agent may touch.
