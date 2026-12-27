@@ -210,3 +210,98 @@ func TestAnthropicStreamErrorsAndGuard(t *testing.T) {
 		t.Fatalf("the guard stops the read and marks it: %+v %v", msg, err)
 	}
 }
+
+// The Anthropic wire asks for the prompt cache explicitly: without a
+// cache_control breakpoint the API caches nothing, and the whole prefix
+// (system prompt, tool schemas, conversation) is read at full price on every
+// tool round. The breakpoints go on the last system block, the last tool,
+// and the last block of the last message — and the caller's params are not
+// changed, so the other wire shapes see none.
+func TestAnthropicAsksThePromptCacheWithBreakpoints(t *testing.T) {
+	var got map[string]any
+	c, done := anthropicTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &got)
+		anthropicSSE(w, anthropicOK...)
+	})
+	defer done()
+	desc := "Run a command"
+	toolA := llm.ToolParam{Name: "bash", Description: &desc, InputSchema: llm.ToolInputSchemaParam{Properties: map[string]any{"command": map[string]any{"type": "string"}}}}
+	toolB := llm.ToolParam{Name: "read_file", Description: &desc, InputSchema: llm.ToolInputSchemaParam{Properties: map[string]any{"path": map[string]any{"type": "string"}}}}
+	params := llm.MessageNewParams{
+		Model: "claude-sonnet-5", MaxTokens: 64,
+		System: []llm.TextBlockParam{{Type: "text", Text: "You are the coder."}},
+		Tools:  []llm.ToolUnionParam{{OfTool: &toolA}, {OfTool: &toolB}},
+		Messages: []llm.MessageParam{
+			llm.NewUserMessage(llm.NewTextBlock("ls")),
+			{Role: llm.MessageParamRoleAssistant, Content: []llm.ContentBlockParamUnion{{OfToolUse: &llm.ToolUseBlockParam{Type: "tool_use", ID: "tu_1", Name: "bash", Input: json.RawMessage(`{"command":"ls"}`)}}}},
+			{Role: llm.MessageParamRoleUser, Content: []llm.ContentBlockParamUnion{
+				{OfToolResult: &llm.ToolResultBlockParam{Type: "tool_result", ToolUseID: "tu_1", Content: []llm.ToolResultBlockParamContentUnion{{OfText: &llm.TextBlockParam{Type: "text", Text: "a.go"}}}}},
+				llm.NewTextBlock("go on"),
+			}},
+		},
+	}
+	if _, err := c.Messages().New(context.Background(), params); err != nil {
+		t.Fatal(err)
+	}
+	ephemeral := func(v any) bool {
+		m, ok := v.(map[string]any)
+		return ok && m["type"] == "ephemeral"
+	}
+	if sys := got["system"].([]any); len(sys) != 1 || !ephemeral(sys[0].(map[string]any)["cache_control"]) {
+		t.Fatalf("the system prompt carries the breakpoint: %v", got["system"])
+	}
+	tools := got["tools"].([]any)
+	if len(tools) != 2 || tools[0].(map[string]any)["cache_control"] != nil || !ephemeral(tools[1].(map[string]any)["cache_control"]) {
+		t.Fatalf("the last tool carries the breakpoint, not the first: %v", tools)
+	}
+	msgs := got["messages"].([]any)
+	last := msgs[len(msgs)-1].(map[string]any)["content"].([]any)
+	if !ephemeral(last[len(last)-1].(map[string]any)["cache_control"]) {
+		t.Fatalf("the last block of the last message carries the breakpoint: %v", last)
+	}
+	for _, m := range msgs[:len(msgs)-1] {
+		for _, b := range m.(map[string]any)["content"].([]any) {
+			if b.(map[string]any)["cache_control"] != nil {
+				t.Fatalf("only the last block is marked: %v", b)
+			}
+		}
+	}
+	if params.System[0].CacheControl != nil || params.Tools[1].OfTool.CacheControl != nil ||
+		params.Messages[2].Content[1].OfText.CacheControl != nil {
+		t.Fatal("the caller's params were changed")
+	}
+}
+
+// Anthropic's input_tokens leaves out the cached part of the prompt. The
+// runtime sizes the context and spends the turn budget from this figure, so
+// it must be the whole prompt, streamed or not (live 2026-12-27: an 11,839
+// token prompt came back as 2).
+func TestAnthropicCountsTheCachedPromptAsInput(t *testing.T) {
+	const usage = `"usage":{"input_tokens":2,"cache_creation_input_tokens":452,"cache_read_input_tokens":11385,"output_tokens":7}`
+	for name, reply := range map[string]http.HandlerFunc{
+		"stream": func(w http.ResponseWriter, _ *http.Request) {
+			anthropicSSE(w,
+				`{"type":"message_start","message":{"id":"m1","model":"claude-sonnet-5",`+usage+`}}`,
+				`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":"ok"}}`,
+				`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}`,
+				`{"type":"message_stop"}`)
+		},
+		"one object": func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"id":"m1","type":"message","role":"assistant","model":"claude-sonnet-5","stop_reason":"end_turn","content":[{"type":"text","text":"ok"}],`+usage+`}`)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, done := anthropicTestClient(t, reply)
+			defer done()
+			msg, err := c.Messages().New(context.Background(), llm.MessageNewParams{MaxTokens: 64, Messages: []llm.MessageParam{llm.NewUserMessage(llm.NewTextBlock("hi"))}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if msg.Usage.InputTokens != 11839 || msg.Usage.OutputTokens != 7 {
+				t.Fatalf("usage = %+v, want the whole prompt (11839) in and 7 out", msg.Usage)
+			}
+		})
+	}
+}

@@ -70,8 +70,12 @@ func anthropicMessagesOf(in []llm.MessageParam) ([]anthropicMessage, error) {
 				// chat shape drops it too (anthropic_wire_test.go).
 				continue
 			case b.OfImage != nil:
-				raw, err = json.Marshal(map[string]any{"type": "image", "source": map[string]string{
-					"type": "base64", "media_type": b.OfImage.MediaType, "data": b.OfImage.Data}})
+				img := map[string]any{"type": "image", "source": map[string]string{
+					"type": "base64", "media_type": b.OfImage.MediaType, "data": b.OfImage.Data}}
+				if b.OfImage.CacheControl != nil {
+					img["cache_control"] = b.OfImage.CacheControl
+				}
+				raw, err = json.Marshal(img)
 			case b.OfToolResult != nil:
 				raw, err = json.Marshal(toolResultWithOutput(b.OfToolResult))
 			default:
@@ -151,6 +155,12 @@ func (m *anthropicMessages) New(ctx context.Context, params llm.MessageNewParams
 	if m.client.model != "" {
 		model = m.client.model
 	}
+	// The Anthropic wire caches the prefix only where a cache_control
+	// breakpoint sits (pkg/llm/cache.go marks the system prompt, the tool
+	// schemas and the last block of the last message). Tools are shaped
+	// first so a nil OfTool entry cannot swallow the last marker.
+	params.Tools = anthropicTools(params.Tools)
+	params = llm.MarkCacheBreakpoints(params)
 	msgs, err := anthropicMessagesOf(params.Messages)
 	if err != nil {
 		return nil, fmt.Errorf("anthropic request: %w", err)
@@ -161,7 +171,7 @@ func (m *anthropicMessages) New(ctx context.Context, params llm.MessageNewParams
 	}
 	body, err := json.Marshal(anthropicRequest{
 		Model: model, MaxTokens: maxTokens, System: params.System, Messages: msgs,
-		Tools: anthropicTools(params.Tools), Temperature: params.Temperature, TopP: params.TopP, TopK: params.TopK, StopSeqs: params.StopSeqs, Stream: true,
+		Tools: params.Tools, Temperature: params.Temperature, TopP: params.TopP, TopK: params.TopK, StopSeqs: params.StopSeqs, Stream: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("anthropic request: %w", err)
@@ -281,7 +291,7 @@ func (m *anthropicMessages) New(ctx context.Context, params llm.MessageNewParams
 	if acc.guarded {
 		out.StopReason = llm.StopReasonStreamGuard
 	}
-	out.Usage.InputTokens, out.Usage.OutputTokens = acc.inputTokens, acc.outputTokens
+	out.Usage.InputTokens, out.Usage.OutputTokens = acc.promptTokens(), acc.outputTokens
 	var text strings.Builder
 	toolCalls := 0
 	for _, b := range acc.blocks {
@@ -302,7 +312,7 @@ func (m *anthropicMessages) New(ctx context.Context, params llm.MessageNewParams
 		}
 	}
 	logLLMResponse(llmRespInfo{Caller: "agent", Agent: params.Agent, Model: model, FinishReason: acc.stopReason,
-		InputTokens: acc.inputTokens, OutputTokens: acc.outputTokens, TotalTokens: acc.inputTokens + acc.outputTokens,
+		InputTokens: acc.promptTokens(), OutputTokens: acc.outputTokens, TotalTokens: acc.promptTokens() + acc.outputTokens,
 		CacheHitTokens: acc.cacheRead, CacheMissTokens: acc.cacheWrite,
 		ContentLen: text.Len(), ContentHead: head(text.String(), 200), ToolCalls: toolCalls, FirstTokenMs: acc.firstTokenMs(start)})
 	return out, nil
@@ -325,6 +335,13 @@ type anthropicStream struct {
 type anthropicBlock struct {
 	kind, id, name string
 	text           strings.Builder
+}
+
+// promptTokens is the whole prompt. Anthropic's input_tokens leaves out what
+// was read from or written to the cache; the other wires count it, and the
+// context estimate and the turn budget need it.
+func (a *anthropicStream) promptTokens() int64 {
+	return a.inputTokens + a.cacheRead + a.cacheWrite
 }
 
 func (a *anthropicStream) firstTokenMs(start time.Time) float64 {

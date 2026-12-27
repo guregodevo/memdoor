@@ -132,6 +132,9 @@ type ImageBlockParam struct {
 	MediaType string `json:"media_type"`
 	// Data is the picture, base64, without the data: prefix.
 	Data string `json:"data"`
+	// CacheControl is where the provider's cache breakpoint goes when this
+	// picture is the last block of the last message.
+	CacheControl *CacheControl `json:"cache_control,omitempty"`
 }
 
 // MarshalJSON emits the active Of* pointer's content. Empty unions
@@ -180,26 +183,37 @@ func (c *ContentBlockParamUnion) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// CacheControl asks the provider to cache the prefix up to this block
+// (Anthropic's prompt caching). Type is "ephemeral": the 5-minute lifetime,
+// refreshed on every hit.
+type CacheControl struct {
+	Type string `json:"type"`          // "ephemeral"
+	TTL  string `json:"ttl,omitempty"` // "1h" for the long lifetime
+}
+
 // TextBlockParam is the text-block param.
 type TextBlockParam struct {
-	Type string `json:"type"`
-	Text string `json:"text"`
+	Type         string        `json:"type"`
+	Text         string        `json:"text"`
+	CacheControl *CacheControl `json:"cache_control,omitempty"`
 }
 
 // ToolUseBlockParam is the tool_use-block param.
 type ToolUseBlockParam struct {
-	Type  string          `json:"type"`
-	ID    string          `json:"id"`
-	Name  string          `json:"name"`
-	Input json.RawMessage `json:"input"`
+	Type         string          `json:"type"`
+	ID           string          `json:"id"`
+	Name         string          `json:"name"`
+	Input        json.RawMessage `json:"input"`
+	CacheControl *CacheControl   `json:"cache_control,omitempty"`
 }
 
 // ToolResultBlockParam is the tool_result-block param.
 type ToolResultBlockParam struct {
-	Type      string                             `json:"type"`
-	ToolUseID string                             `json:"tool_use_id"`
-	Content   []ToolResultBlockParamContentUnion `json:"content"`
-	IsError   bool                               `json:"is_error,omitempty"`
+	Type         string                             `json:"type"`
+	ToolUseID    string                             `json:"tool_use_id"`
+	Content      []ToolResultBlockParamContentUnion `json:"content"`
+	IsError      bool                               `json:"is_error,omitempty"`
+	CacheControl *CacheControl                      `json:"cache_control,omitempty"`
 }
 
 // ToolResultBlockParamContentUnion mirrors the SDK's nested
@@ -311,6 +325,8 @@ type ToolParam struct {
 	Name        string               `json:"name"`
 	Description *string              `json:"description,omitempty"`
 	InputSchema ToolInputSchemaParam `json:"input_schema"`
+	// CacheControl is a cache breakpoint after the tool schemas (Anthropic).
+	CacheControl *CacheControl `json:"cache_control,omitempty"`
 }
 
 // ToolUnionParam wraps a ToolParam in the union shape the SDK
