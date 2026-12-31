@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -125,7 +127,7 @@ func TestInstallMemdoorllmRunsTheInstallerThePullAndTheServer(t *testing.T) {
 	if err := installMemdoorllm(run, "/usr/local/bin/memdoorllm", memdoorllmRelease{}); err != nil {
 		t.Fatal(err)
 	}
-	if len(ran) != 2 || ran[0] != "/usr/local/bin/memdoorllm pull" {
+	if len(ran) != 2 || ran[0] != "'/usr/local/bin/memdoorllm' pull" {
 		t.Fatalf("memdoorllm already there: no installer, its own path used: %q", ran)
 	}
 
@@ -144,7 +146,7 @@ func TestInstallMemdoorllmRunsTheInstallerThePullAndTheServer(t *testing.T) {
 	ran = nil
 	noName := func(script string, tee io.Writer) error { ran = append(ran, script); return nil }
 	_ = installMemdoorllm(noName, "memdoorllm", memdoorllmRelease{})
-	if ran[len(ran)-1] != "memdoorllm serve --detach" {
+	if ran[len(ran)-1] != "'memdoorllm' serve --detach" {
 		t.Fatalf("a pull that names no model serves without one: %q", ran)
 	}
 }
@@ -208,5 +210,33 @@ func TestMemdoorllmIsOfferedOnLinuxAndMacOnly(t *testing.T) {
 	gatewayAddr = "http://box.example:18789"
 	if memdoorllmOffer() != nil {
 		t.Fatal("no offer for a gateway elsewhere")
+	}
+}
+
+func TestInstallMemdoorllmRunsAPathWithShellCharactersAsOneWord(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sh")
+	}
+	tmp := t.TempDir()
+	t.Chdir(tmp)
+	dir := filepath.Join(tmp, "my tools; touch pwned; it's")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(dir, "memdoorllm")
+	calls := filepath.Join(tmp, "calls")
+	fake := "#!/bin/sh\necho \"$@\" >> '" + calls + "'\n"
+	if err := os.WriteFile(bin, []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := installMemdoorllm(shellRunner, bin, memdoorllmRelease{}); err != nil {
+		t.Fatalf("a memdoorllm under %q runs: %v", dir, err)
+	}
+	got, _ := os.ReadFile(calls)
+	if string(got) != "pull\nserve --detach\n" {
+		t.Fatalf("the memdoorllm there was asked to pull and serve: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(tmp, "pwned")); err == nil {
+		t.Fatal("the path was read as shell")
 	}
 }
