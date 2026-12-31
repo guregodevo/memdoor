@@ -28,11 +28,12 @@ import (
 // "signal the end of a turn from tab"). A dot that quietly disappears is easy
 // to miss across a row of tabs; a turn that took four minutes deserves to be
 // noticed the moment it lands. So the title keeps a ✓ until the next key or the
-// window regaining focus, and — only when the terminal has told us the window
-// is NOT in focus — the turn's end also rings: a BEL, which tmux, iTerm2,
+// window regaining focus, and — when the terminal has told us the window is
+// NOT in focus, or has never reported focus at all (away) — the turn's end
+// also rings: a BEL, which tmux, iTerm2,
 // Ghostty/cmux and most terminals turn into a marked tab, and an OSC 9
-// notification, which the ones that show notifications turn into one. In the
-// window you are looking at, nothing rings: you can see it.
+// notification, which the ones that show notifications turn into one. In a
+// window the terminal says you are looking at, nothing rings: you can see it.
 //
 // The session title (the first thing asked, model_view.go setTitle) is what
 // tells two tabs apart; a window that has not been asked anything yet says
@@ -111,11 +112,17 @@ func (m *Model) turnEnded() tea.Cmd {
 	if m.lastOutcome.state == "" {
 		m.lastOutcome = windowStatus{state: statusDone}
 	}
-	if !m.blurred {
+	if !m.away() {
 		return nil
 	}
 	return ring(m.windowStatus().endNote(m.sessionTitle()))
 }
+
+// away reports whether the person may not be looking: the terminal said the
+// window lost focus, or it has never said anything about focus. tmux reports
+// none unless focus-events is on, and some terminals report none at all; a
+// window that waited for a report there never rang.
+func (m Model) away() bool { return m.blurred || !m.focusReported }
 
 // ring tells a person who is not looking: cmux's own notification, which the
 // next turn can clear (cmux.go), else a BEL and an OSC 9.

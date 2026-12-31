@@ -160,8 +160,13 @@ type Model struct {
 	// blurred is true once the terminal reports the window lost focus, and
 	// doneUnseen marks a turn that finished while nobody was looking — both
 	// for the end-of-turn signal (window_title.go).
-	blurred    bool
-	doneUnseen bool
+	blurred bool
+	// focusReported is true once the terminal has reported focus either
+	// way. Until then nothing says whether the person is looking (tmux with
+	// focus-events off, a terminal without focus reporting), and the end of
+	// a turn rings.
+	focusReported bool
+	doneUnseen    bool
 	// lastStatus is the OSC 7501 state already sent and lastCmux the cmux
 	// sidebar entry, so an unchanged state is not sent again; lastOutcome
 	// (done, or the failed step) is what the tab shows once nothing runs
