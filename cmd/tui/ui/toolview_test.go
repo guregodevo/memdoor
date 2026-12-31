@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 // Each kind of work wears its own colour, and a tool nobody registered stays
@@ -130,7 +132,7 @@ func TestEditFrameLineNumbers(t *testing.T) {
 			if got := callLabel(viewFor("apply_patch"), string(in), out, 100); got != c.label {
 				t.Errorf("label = %q, want %q", got, c.label)
 			}
-			frame := stripANSI(renderDiff(c.patch, out, true, false))
+			frame := stripANSI(renderDiff(c.patch, out, true, false, 0))
 			var nums []int
 			for _, row := range strings.Split(frame, "\n")[1:] {
 				field := strings.TrimPrefix(row, "  ▏")
@@ -263,11 +265,11 @@ func TestDiffAnnouncesTruncation(t *testing.T) {
 	for i := 0; i < 60; i++ {
 		b.WriteString("+line\n")
 	}
-	body := stripANSI(renderDiff(b.String(), "", false, false))
+	body := stripANSI(renderDiff(b.String(), "", false, false, 0))
 	if !strings.Contains(body, "+46 lines (ctrl+o)") {
 		t.Errorf("capped diff does not announce how much it cut:\n%s", body)
 	}
-	expanded := stripANSI(renderDiff(b.String(), "", true, false))
+	expanded := stripANSI(renderDiff(b.String(), "", true, false, 0))
 	if strings.Contains(expanded, "lines (ctrl+o)") {
 		t.Errorf("expanded diff still truncates:\n%s", expanded)
 	}
@@ -278,7 +280,7 @@ func TestDiffAnnouncesTruncation(t *testing.T) {
 func TestDiffLineNumbers(t *testing.T) {
 	patch := "*** Update File: sq.py\n def sq(n):\n-    return n + n\n+    return n * n\n"
 	out := "Patch applied.\n\nsq.py is now:\ndef sq(n):\n    return n * n\n"
-	body := stripANSI(renderDiff(patch, out, false, false))
+	body := stripANSI(renderDiff(patch, out, false, false, 0))
 	for _, want := range []string{"   1  def sq(n):", "   2 -    return n + n", "   2 +    return n * n"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("diff missing numbered row %q:\n%s", want, body)
@@ -288,7 +290,7 @@ func TestDiffLineNumbers(t *testing.T) {
 	// Blank lines used to derail numbering: an empty line matches every other
 	// empty line, so a search-first walk leapt down the file.
 	add := "*** Add File: a.py\n+one\n+\n+two\n+\n+three\n"
-	body = stripANSI(renderDiff(add, "", false, false))
+	body = stripANSI(renderDiff(add, "", false, false, 0))
 	for _, want := range []string{"   1 +one", "   3 +two", "   5 +three"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("added file missing numbered row %q:\n%s", want, body)
@@ -299,7 +301,7 @@ func TestDiffLineNumbers(t *testing.T) {
 // A line the renderer cannot place gets no number rather than a wrong one.
 func TestDiffOmitsUnknownLineNumbers(t *testing.T) {
 	patch := "*** Update File: x.go\n unrelated context that is not in the file\n"
-	body := stripANSI(renderDiff(patch, "x.go is now:\npackage main\n", false, false))
+	body := stripANSI(renderDiff(patch, "x.go is now:\npackage main\n", false, false, 0))
 	if strings.Contains(body, "1 unrelated") {
 		t.Errorf("unlocatable row was numbered anyway:\n%s", body)
 	}
@@ -313,7 +315,7 @@ func TestDiffNumbersHunkWithNoContext(t *testing.T) {
 	// The file the patch produced: b() starts at line 8, the fresh lines land at 9/10.
 	file := "package x\n\nfunc a() {\n\tfmt.Println(1)\n\treturn\n}\n\nfunc b() {\n\t// fresh\n\t// lines\n\treturn\n}\n"
 	patch := "*** Update File: a.go\n@@ func b() {\n+\t// fresh\n+\t// lines\n"
-	body := stripANSI(renderDiff(patch, "a.go is now:\n"+file, true, false))
+	body := stripANSI(renderDiff(patch, "a.go is now:\n"+file, true, false, 0))
 	for _, want := range []string{"   9 +    // fresh", "  10 +    // lines"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("hunk without context missing numbered row %q:\n%s", want, body)
@@ -326,7 +328,7 @@ func TestDiffNumbersHunkWithNoContext(t *testing.T) {
 func TestDiffNumbersSecondHunkFromItsHeader(t *testing.T) {
 	file := "package x\n\nfunc a() {\n\tfmt.Println(9)\n\treturn\n}\n\nfunc b() {\n\treturn // x\n}\n"
 	patch := "*** Update File: a.go\n@@\n \tfmt.Println(9)\n \treturn\n }\n@@ func b() {\n-\treturn\n+\treturn // x\n }\n"
-	body := stripANSI(renderDiff(patch, "a.go is now:\n"+file, true, false))
+	body := stripANSI(renderDiff(patch, "a.go is now:\n"+file, true, false, 0))
 	for _, want := range []string{"   9 -    return", "   9 +    return // x"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("second hunk not numbered from its header, missing %q:\n%s", want, body)
@@ -339,7 +341,7 @@ func TestDiffNumbersSecondHunkFromItsHeader(t *testing.T) {
 func TestDiffNumbersPureDeletionHunk(t *testing.T) {
 	file := "package x\n\nfunc a() {\n\n}\n\nfunc b() {\n\treturn\n}\n"
 	patch := "*** Update File: a.go\n@@ func a() {\n-\tfmt.Println(9)\n-\treturn\n }\n"
-	body := stripANSI(renderDiff(patch, "a.go is now:\n"+file, true, false))
+	body := stripANSI(renderDiff(patch, "a.go is now:\n"+file, true, false, 0))
 	for _, want := range []string{"   5 -    fmt.Println(9)", "   5 -    return"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("pure-deletion hunk missing numbered row %q:\n%s", want, body)
@@ -352,7 +354,7 @@ func TestDiffNumbersPureDeletionHunk(t *testing.T) {
 func TestDiffIgnoresInventedHunkHeader(t *testing.T) {
 	file := "package x\n\nfunc a() {\n\treturn\n}\n"
 	patch := "*** Update File: a.go\n@@ fix the bug\n \treturn\n }\n"
-	body := stripANSI(renderDiff(patch, "a.go is now:\n"+file, true, false))
+	body := stripANSI(renderDiff(patch, "a.go is now:\n"+file, true, false, 0))
 	for _, want := range []string{"   4      return", "   5  }"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("invented header derailed numbering, missing %q:\n%s", want, body)
@@ -580,5 +582,44 @@ func TestSpawnFrameStaysLiveWhileTheChildWorks(t *testing.T) {
 	}
 	if !strings.Contains(plainText(m.renderBlock(1, m.messages[1])), "✓ reported back") {
 		t.Fatal("the settled frame says the child reported back")
+	}
+}
+
+// Live 2026-12-31: a refused patch to a table row of 230 columns. The row was
+// written whole, the terminal wrapped it, and the error's first line was drawn
+// over the part that wrapped.
+func TestADiffLineWiderThanTheWindowIsWrapped(t *testing.T) {
+	const width = 60
+	long := "| Does it estimate correctly? | " + strings.Repeat("Only on a card it has measured. ", 6) + "| measured, 3 cards |"
+	patch := "*** Begin Patch\n*** Update File: docs/a/very/long/path/that/goes/on/and/on/and/on/plan-review.md\n@@\n-" + long + "\n+" + long + " END\n\tfunc f() {}\n*** End Patch"
+
+	for name, frame := range map[string]string{
+		"a patch":         renderDiff(patch, "", true, false, width),
+		"a refused patch": renderDiff(patch, "", true, true, width),
+		"an edit result":  renderEditResult("Updated docs/plan-review.md\n-"+long+"\n+"+long+" END", width),
+	} {
+		plain := stripANSI(frame)
+		for _, row := range strings.Split(plain, "\n") {
+			if w := ansi.StringWidth(row); w > width {
+				t.Errorf("%s: a row of %d columns in a window of %d: %q", name, w, width, row)
+			}
+		}
+		// Every character of the line is still there, over more rows.
+		var text strings.Builder
+		for _, row := range strings.Split(plain, "\n")[1:] {
+			text.WriteString(strings.TrimPrefix(strings.TrimLeft(row, " ▏0123456789"), " "))
+		}
+		if got := strings.ReplaceAll(text.String(), " ", ""); !strings.Contains(got, strings.ReplaceAll("+"+long+" END", " ", "")) {
+			t.Errorf("%s: the wrapped rows lost text:\n%s", name, plain)
+		}
+	}
+
+	// A tab is spaces, so the row's width is the one measured.
+	if plain := stripANSI(renderDiff(patch, "", true, false, width)); strings.Contains(plain, "\t") {
+		t.Errorf("a tab left in a diff row:\n%s", plain)
+	}
+	// A width not known leaves the line whole, as before.
+	if plain := stripANSI(renderDiff(patch, "", true, false, 0)); !strings.Contains(plain, "+"+long+" END") {
+		t.Errorf("with no width the line is cut:\n%s", plain)
 	}
 }

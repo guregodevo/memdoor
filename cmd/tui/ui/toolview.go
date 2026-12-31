@@ -369,7 +369,7 @@ func (v writeView) Body(r ToolRender) string {
 		// A failed patch changed nothing. Showing its diff under a plain
 		// "Update foo.go +1 −0" header reads as applied — the reader has to
 		// notice the error line underneath to learn otherwise.
-		return renderDiff(patch, r.Output, r.Expand, r.Err != "")
+		return renderDiff(patch, r.Output, r.Expand, r.Err != "", r.Width)
 	}
 	return ""
 }

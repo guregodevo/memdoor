@@ -223,7 +223,7 @@ func (m Model) renderMessage(msg Message) string {
 			case msg.ToolOutput == "":
 				output.WriteString(resultStyle.Render("  (No content)"))
 			case msg.ToolName == "edit_file":
-				output.WriteString(renderEditResult(msg.ToolOutput))
+				output.WriteString(renderEditResult(msg.ToolOutput, m.width))
 			default:
 				// Tool frames are EXPANDABLE (ctrl+o) — an 8-line cap hides exactly
 				// what the babysitting user needs (a question's context, the todo
