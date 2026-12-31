@@ -99,12 +99,16 @@ type Model struct {
 	width          int
 	height         int
 	contextTokens  int
-	contextLimit   int
-	contextParts   contextParts // /context: what the window holds
-	contextPercent float64
-	ready          bool
-	err            error
-	program        *tea.Program
+	// turnOutputTokens is what the model has written this turn: the sum of
+	// its finished calls, each the provider's own count (the gateway's
+	// "tokens" event). A call in progress adds nothing until it ends.
+	turnOutputTokens int
+	contextLimit     int
+	contextParts     contextParts // /context: what the window holds
+	contextPercent   float64
+	ready            bool
+	err              error
+	program          *tea.Program
 	// thinkSplit routes streamed <think> content to the thinking block rather
 	// than the answer, tracking markers across chunk boundaries.
 	thinkSplit thinkStreamSplitter

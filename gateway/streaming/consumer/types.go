@@ -77,7 +77,7 @@ type LifecycleEventData struct {
 // ToolEventData represents parsed tool event data
 // Stream: "tool"
 type ToolEventData struct {
-	Event  string `json:"event"`  // "start", "update", "result", "complete", "progress", "subagent", "background", "rule_kept", "suggestion"
+	Event  string `json:"event"`  // "start", "update", "result", "complete", "progress", "subagent", "background", "rule_kept", "suggestion", "tokens"
 	Tool   string `json:"tool"`   // Tool name
 	Input  string `json:"input"`  // Tool input (JSON or string)
 	Output string `json:"output"` // Tool output/result
@@ -89,6 +89,7 @@ type ToolEventData struct {
 	Seconds int    `json:"seconds"` // how long the tool (or the spawned run) has been at it
 	Agent   string `json:"agent"`   // subagent: the agent doing the work
 	Session string `json:"session"` // subagent: the spawned run's session
+	Tokens  int    `json:"tokens"`  // tokens: what a finished model call wrote, the provider's count
 	State   string `json:"state"`   // subagent: "running" or "done"; background: how the command ended ("exit 0"); rule_kept: the line to show; suggestion: the text
 }
 

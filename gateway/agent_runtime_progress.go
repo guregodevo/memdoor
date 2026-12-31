@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"memdoor/gateway/infra"
+	"memdoor/pkg/llm"
 	"memdoor/pkg/notes"
 	"memdoor/pkg/shared"
 	"memdoor/tools"
@@ -35,6 +36,11 @@ const (
 	// this file emits, beside the existing "start" / "complete".
 	toolEventProgress = "progress"
 	subagentEvent     = "subagent"
+	// outputTokensEvent says how many tokens a model call of the turn wrote,
+	// in "tokens", when the call ends: the provider's own count, which it
+	// gives with the answer and not before. The window adds them up for the
+	// turn (the spinner's "↓ 1.2k tokens").
+	outputTokensEvent = "tokens"
 	// backgroundEndedEvent says a command a bash call left running has ended
 	// (bash_stream.go): its call's input, and how it ended in "state". The
 	// call returned long before, so no tool frame can carry it.
@@ -214,4 +220,14 @@ func (ar *AgentRuntime) watchToolProgressEvery(session *Session, runID, toolID, 
 			}
 		})
 	}
+}
+
+// reportOutputTokens tells the window what a finished model call wrote.
+func (ar *AgentRuntime) reportOutputTokens(runID, sessionID string, message *llm.Message) {
+	if ar == nil || ar.events == nil || runID == "" || message == nil || message.Usage.OutputTokens <= 0 {
+		return
+	}
+	ar.events.EmitEvent(runID, infra.EventStreamTool, sessionID, map[string]interface{}{
+		"event": outputTokensEvent, "tokens": message.Usage.OutputTokens,
+	})
 }

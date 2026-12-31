@@ -134,6 +134,9 @@ func (a *TUIEventAdapter) handleToolUpdate(event *consumer.ProcessedEvent) {
 		case "suggestion":
 			a.program.Send(suggestionMsg{text: data.State})
 			return
+		case "tokens":
+			a.program.Send(outputTokensMsg{tokens: data.Tokens})
+			return
 		case "subagent":
 			a.program.Send(subagentWorkMsg{sessionID: data.Session, agent: data.Agent, tool: data.Tool, seconds: data.Seconds, done: data.State == "done"})
 			return

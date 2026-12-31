@@ -58,3 +58,28 @@ func TestTheSpinnerSaysWhatRuns(t *testing.T) {
 		t.Fatalf("thinking: %q", bar)
 	}
 }
+
+// The spinner adds up what the turn's model calls wrote, beside the size of
+// the context, and starts again from zero on the next turn.
+func TestTheSpinnerCountsTheTurnsOutputTokens(t *testing.T) {
+	m := historyModel(t)
+	turn(t, m, "first")
+	m.isThinking, m.thinkingStartTime, m.contextTokens = true, time.Now(), 8900
+	if bar := m.renderThinkingBar(); strings.Contains(bar, "↓") || !strings.Contains(bar, "8.9k context") {
+		t.Fatalf("before any call ended: %q", bar)
+	}
+	for _, n := range []int{320, 900} {
+		nm, _ := m.Update(outputTokensMsg{tokens: n})
+		*m = nm.(Model)
+	}
+	if bar := m.renderThinkingBar(); !strings.Contains(bar, "↓ 1.2k tokens · 8.9k context") {
+		t.Fatalf("after two calls: %q", bar)
+	}
+
+	nm, _ := m.Update(runCompleteMsg{})
+	*m = nm.(Model)
+	turn(t, m, "second")
+	if m.turnOutputTokens != 0 {
+		t.Fatalf("the next turn starts at %d", m.turnOutputTokens)
+	}
+}
