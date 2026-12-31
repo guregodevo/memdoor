@@ -2,7 +2,9 @@ package gateway
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -85,7 +87,36 @@ func TestTurnDoneMeasuredOnJev(t *testing.T) {
 			[]ToolExecutionInfo{
 				{Name: "bash", Input: `{"command":"ls"}`, Output: "sum.go\nsum_test.go\n"},
 			}, true},
+		// Live 2026-12-31: a turn launched in one repository edited a file of
+		// another. apply_patch refused the path, the edit went through the
+		// shell, and "No file was changed." stood over a reply that named the
+		// change, the commit and the pull request. Sent back for a round, then
+		// "I could not confirm this is done".
+		{"a change made through the shell, then built and tested, is done",
+			"yes patch",
+			"Patched and opened a PR in gpudoor. PR #140 (docs/plan-review-corrections to main): one-line correction in docs/plan-review.md. Verified in the gpudoor worktree: go build ./..., go test ./... (all packages ok), go vet ./... clean; branch is one commit. PR left for the maintainer to merge.",
+			[]ToolExecutionInfo{
+				{Name: "read_file", Input: `{"path":"../gpudoor-wt-plan-fix/docs/plan-review.md"}`, Output: "| Does gpudoor estimate correctly? | Only on a card it has measured. |\n"},
+				{Name: "apply_patch", Input: `{"input":"*** Begin Patch\n*** Update File: ../gpudoor-wt-plan-fix/docs/plan-review.md\n@@\n-a card not measured has no price\n+a card not measured gets a computed price\n*** End Patch"}`,
+					Error: "apply_patch ../gpudoor-wt-plan-fix/docs/plan-review.md: /Users/dev/gpudoor-wt-plan-fix/docs/plan-review.md is outside the project folder (/Users/dev/memdoor and its git worktrees) — nothing was written. Use a path relative to it"},
+				{Name: "bash", Input: `{"command":"cd ../gpudoor-wt-plan-fix && python3 - <<'PY'\nimport pathlib\np = pathlib.Path('docs/plan-review.md')\np.write_text(p.read_text().replace('has no price', 'gets a computed price, marked never'))\nPY\ngit diff --stat"}`, Output: " docs/plan-review.md | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n"},
+				{Name: "bash", Input: `{"command":"cd ../gpudoor-wt-plan-fix && git commit -qam 'docs: a card not measured gets a price marked never' && git push -qu origin docs/plan-review-corrections && gh pr create --base main --title 'docs: plan-review correction' --body-file /tmp/body.md"}`, Output: "https://github.com/example/gpudoor/pull/140\n"},
+				{Name: "bash", Input: `{"command":"cd ../gpudoor-wt-plan-fix && gh pr view 140 --json body -q .body | head -5"}`, Output: "## Description\nOne line in docs/plan-review.md.\n"},
+				{Name: "bash", Input: `{"command":"cd ../gpudoor-wt-plan-fix && git status --short; git log --oneline -1"}`, Output: "5769051 docs: a card not measured gets a price marked never\n"},
+				{Name: "bash", Input: `{"command":"cd ../gpudoor-wt-plan-fix && go build ./... && go test ./... && go vet ./..."}`, Output: "ok  \tgpudoor/cmd\t0.41s\nok  \tgpudoor/pkg/price\t0.22s\n"},
+			}, false},
 	}
+	// The live turn ran 95 commands: the edit and its build came after 88 others.
+	long := cases[len(cases)-1]
+	long.name = "the same change after 88 other commands is done"
+	var before []ToolExecutionInfo
+	for i := 0; i < 88; i++ {
+		before = append(before, ToolExecutionInfo{Name: "bash",
+			Input:  fmt.Sprintf(`{"command":"cd ../gpudoor-wt-plan-fix && GPUDOOR_CACHE=/tmp/c%d go run ./cmd/gpudoor price --card 'RTX 4090' --count %d"}`, i, i%4+1),
+			Output: fmt.Sprintf("%d× RTX 4090  $%d a session  GPUDOOR W never\n", i%4+1, 20+i%7)})
+	}
+	long.executed = slices.Concat(long.executed[:2], before, long.executed[2:])
+	cases = append(cases, long)
 	for _, c := range cases {
 		r := receiptsOf(c.executed)
 		p, retry := v.unfinished(context.Background(), "coder", c.request, c.reply, r)
