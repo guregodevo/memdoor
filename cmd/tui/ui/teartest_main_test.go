@@ -33,7 +33,7 @@ func TestTearHarness(t *testing.T) {
 		}
 	}
 
-	m := NewModel("ws://localhost:0/ws", "demo", "chan", "", func(string, string, string, string) error { return nil })
+	m := NewModel("ws://localhost:0/ws", "demo", "chan", "", func(string, string, string) error { return nil })
 	p := tea.NewProgram(m, tea.WithOutput(NewSyncWriter(os.Stdout))) // what ships: cmd/cli wraps the same way
 	go func() {
 		time.Sleep(500 * time.Millisecond)

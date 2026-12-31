@@ -19,7 +19,7 @@ func notesOf(m Model) string {
 // /update stops the gateway to replace its binary: the window says the
 // gateway restarts on the new build, not that the connection was lost.
 func TestUpdateSaysTheGatewayRestartsNotLost(t *testing.T) {
-	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text, mode string) error { return nil })
+	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text string) error { return nil })
 	m.updateOp = func() (string, error) { return "Installed v9.9.9.", nil }
 	step := func(msg tea.Msg) { nm, _ := m.Update(msg); m = nm.(Model) }
 	step(tea.WindowSizeMsg{Width: 100, Height: 40})
@@ -45,7 +45,7 @@ func TestUpdateSaysTheGatewayRestartsNotLost(t *testing.T) {
 
 // Outside an update a drop is still said loudly.
 func TestADropOutsideAnUpdateIsStillLoud(t *testing.T) {
-	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text, mode string) error { return nil })
+	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text string) error { return nil })
 	step := func(msg tea.Msg) { nm, _ := m.Update(msg); m = nm.(Model) }
 	step(tea.WindowSizeMsg{Width: 100, Height: 40})
 	step(websocketConnectedMsg{})
@@ -58,7 +58,7 @@ func TestADropOutsideAnUpdateIsStillLoud(t *testing.T) {
 // The model that answered is named in the footer, not in a line under the
 // answer.
 func TestTheAnsweringModelIsInTheFooterNotUnderTheAnswer(t *testing.T) {
-	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text, mode string) error { return nil })
+	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text string) error { return nil })
 	step := func(msg tea.Msg) { nm, _ := m.Update(msg); m = nm.(Model) }
 	step(tea.WindowSizeMsg{Width: 100, Height: 40})
 	step(websocketConnectedMsg{})

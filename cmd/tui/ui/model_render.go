@@ -119,7 +119,7 @@ func (m Model) renderMessage(msg Message) string {
 			Foreground(lipgloss.Color(colDim))
 
 		// Status marker: a SPINNING braille glyph while the tool runs, a white ⏺
-		// when done, red ⏺ on a real error (plan-mode blocks get plan blue). The
+		// when done, red ⏺ on a real error. The
 		// running frame advances because thinkingTickMsg re-renders the viewport
 		// while a tool is active. Done is a fact the result sets, not a guess
 		// from empty output: `Bash(touch x)` answers nothing and is finished.
@@ -128,8 +128,6 @@ func (m Model) renderMessage(msg Message) string {
 		case toolRunning:
 			frame := brailleFrames[int(time.Now().UnixMilli()/spinnerStep.Milliseconds())%len(brailleFrames)]
 			marker = lipgloss.NewStyle().Foreground(lipgloss.Color(spinnerColor)).Render(frame) // running — spinner
-		case toolPlanBlocked:
-			marker = lipgloss.NewStyle().Foreground(lipgloss.Color(colPlan)).Render("⏺") // plan-mode block — soft blue
 		case toolFailed:
 			marker = lipgloss.NewStyle().Foreground(lipgloss.Color(colErr)).Render("⏺") // error — red
 		default:
@@ -207,10 +205,6 @@ func (m Model) renderMessage(msg Message) string {
 		if msg.ToolOutput != "" || msg.ToolError != "" {
 			output.WriteString("\n")
 			switch {
-			case toolState(msg) == toolPlanBlocked:
-				// Read-only guidance in plan mode — soft blue, no red "Error:".
-				planStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(colPlan))
-				output.WriteString(planStyle.Render("  ⏸ " + msg.ToolError))
 			case msg.ToolError != "":
 				errorStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(colErr))
 				dimStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(colDim))

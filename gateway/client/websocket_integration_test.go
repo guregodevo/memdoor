@@ -132,7 +132,7 @@ func TestClient_RealGateway_BidirectionalCompression(t *testing.T) {
 
 	// Test 1: Send small message (should NOT be compressed)
 	t.Run("SmallMessage_Uncompressed", func(t *testing.T) {
-		err := client.SendChat("Hello gateway!", "")
+		err := client.SendChat("Hello gateway!")
 		if err != nil {
 			t.Errorf("Failed to send small message: %v", err)
 		}
@@ -144,7 +144,7 @@ func TestClient_RealGateway_BidirectionalCompression(t *testing.T) {
 	t.Run("LargeMessage_Compressed", func(t *testing.T) {
 		// Create message larger than 8KB
 		largeText := strings.Repeat("This is a large message that will be compressed. ", 200) // ~10KB
-		err := client.SendChat(largeText, "")
+		err := client.SendChat(largeText)
 		if err != nil {
 			t.Errorf("Failed to send large message: %v", err)
 		}
@@ -176,7 +176,7 @@ func TestClient_RealGateway_BidirectionalCompression(t *testing.T) {
 	// Test 4: Wait for agent to respond (gateway will send compressed messages if >8KB)
 	t.Run("ReceiveCompressedFromGateway", func(t *testing.T) {
 		// Send a message that will trigger a large response
-		err := client.SendChat("Tell me a very long story about WebSocket compression", "")
+		err := client.SendChat("Tell me a very long story about WebSocket compression")
 		if err != nil {
 			t.Errorf("Failed to send message: %v", err)
 		}
@@ -318,7 +318,7 @@ func TestClient_ConcurrentSends(t *testing.T) {
 		wg.Add(1)
 		go func(id int) {
 			defer wg.Done()
-			err := client.SendChat(fmt.Sprintf("Message %d", id), "")
+			err := client.SendChat(fmt.Sprintf("Message %d", id))
 			if err != nil {
 				errors <- err
 			}
@@ -360,7 +360,7 @@ func TestClient_DisconnectReconnect(t *testing.T) {
 	time.Sleep(500 * time.Millisecond)
 
 	// Send message
-	client1.SendChat("First connection", "")
+	client1.SendChat("First connection")
 	time.Sleep(200 * time.Millisecond)
 
 	// Disconnect
@@ -378,7 +378,7 @@ func TestClient_DisconnectReconnect(t *testing.T) {
 	time.Sleep(500 * time.Millisecond)
 
 	// Send message after reconnect
-	if err := client2.SendChat("Second connection", ""); err != nil {
+	if err := client2.SendChat("Second connection"); err != nil {
 		t.Errorf("Failed to send after reconnect: %v", err)
 	}
 
@@ -403,7 +403,7 @@ func BenchmarkClient_SendMessages(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		client.SendChat("Benchmark message", "")
+		client.SendChat("Benchmark message")
 	}
 }
 
@@ -428,6 +428,6 @@ func BenchmarkClient_SendLargeMessages(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		client.SendChat(largeMsg, "")
+		client.SendChat(largeMsg)
 	}
 }

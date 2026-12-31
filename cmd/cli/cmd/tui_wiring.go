@@ -26,12 +26,12 @@ type tuiWiring struct {
 	decisionsOff bool
 	decisionsWhy string // the provider that refused the decision call, and its words
 	curDir       func() string
-	posterFor    func(channelID, channelName string) func(agent, w, text, mode string) error
+	posterFor    func(channelID, channelName string) func(agent, w, text string) error
 	fs           ui.FS // the project's reads when it is on the gateway's machine; nil = this machine
 }
 
 func newTUIWiring(c *Client, wsID, wsAddr string, curDir func() string,
-	posterFor func(channelID, channelName string) func(agent, w, text, mode string) error) *tuiWiring {
+	posterFor func(channelID, channelName string) func(agent, w, text string) error) *tuiWiring {
 	on, refused := gatewayDecisions(c)
 	return &tuiWiring{
 		c: c, wsID: wsID, wsAddr: wsAddr,
@@ -57,7 +57,7 @@ func (w *tuiWiring) remoteFor(agent, chID, chName string) remoteSession {
 		Gateway: gatewayAddr, Token: c.token, Workspace: wsID, ChannelID: chID,
 		ChannelName: chName, Dir: w.curDir,
 		Account: brokerToken(),
-		Post:    func(text string) error { return post(agent, wsID, text, "acceptEdits") },
+		Post:    func(text string) error { return post(agent, wsID, text) },
 		History: func() []ui.Message { return fetchTranscript(c, chID, remoteHistoryLimit) },
 	}
 	remote.TTY = func() tea.Model {
@@ -185,9 +185,9 @@ func (w *tuiWiring) baseConfig(agent, chID, chName string, page int) ui.PageConf
 // the directory the window was launched from (curDir, read per turn: /dir
 // re-roots a session), sent with every turn. Each poster is bound to one
 // page's channel.
-func tuiPoster(c *Client, wsID string, curDir func() string) func(channelID, channelName string) func(agent, w, text, mode string) error {
-	return func(channelID, channelName string) func(agent, w, text, mode string) error {
-		return func(agent, w, text, mode string) error {
+func tuiPoster(c *Client, wsID string, curDir func() string) func(channelID, channelName string) func(agent, w, text string) error {
+	return func(channelID, channelName string) func(agent, w, text string) error {
+		return func(agent, w, text string) error {
 			// Note the conversation before sending: the first turn names it, and
 			// every turn keeps it at the top of `memdoor resume`.
 			recordSession(sessionRecord{
@@ -198,12 +198,11 @@ func tuiPoster(c *Client, wsID string, curDir func() string) func(channelID, cha
 				Dir:         curDir(),
 			})
 			return c.PostExpectOK("/api/messages", map[string]interface{}{
-				"channel_id":      channelID,
-				"text":            "@" + agent + " " + text,
-				"workspace":       wsID,
-				"permission_mode": mode, // Claude-style plan/acceptEdits/default (empty = default)
-				"workdir":         curDir(),
-				"suggest_next":    true,
+				"channel_id":   channelID,
+				"text":         "@" + agent + " " + text,
+				"workspace":    wsID,
+				"workdir":      curDir(),
+				"suggest_next": true,
 			})
 		}
 	}

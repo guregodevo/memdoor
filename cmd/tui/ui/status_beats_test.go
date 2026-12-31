@@ -64,7 +64,7 @@ func TestTheModelWaitBeatKeepsTheTurnAlive(t *testing.T) {
 		t.Fatalf("waiting: got %#v", spy.got[0])
 	}
 
-	m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx, mode string) error { return nil })
+	m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx string) error { return nil })
 	step := func(msg tea.Msg) { nm, cmd := m.Update(msg); m = nm.(Model); runCmd(cmd) }
 	step(tea.WindowSizeMsg{Width: 100, Height: 40})
 	step(websocketConnectedMsg{})

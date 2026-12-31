@@ -17,7 +17,7 @@ func TestTypingAtOpensTheFilePicker(t *testing.T) {
 	defer os.Chdir(wd)
 	os.Chdir(root)
 
-	m := NewModel("ws://localhost:0/ws", "demo", "chan", "", func(string, string, string, string) error { return nil })
+	m := NewModel("ws://localhost:0/ws", "demo", "chan", "", func(string, string, string) error { return nil })
 	m.input.SetValue("fix @ma")
 	m.refreshMentions()
 	if !m.showFileMentions || len(m.fileMatches) != 1 || m.fileMatches[0] != "cmd/main.go" {

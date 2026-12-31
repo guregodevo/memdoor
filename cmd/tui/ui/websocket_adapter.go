@@ -253,10 +253,8 @@ func (a *WebSocketAdapter) SetSink(s msgSender) {
 }
 
 // SendMessage sends a chat message
-// SendMessage sends a chat turn with the current Claude-style permission mode
-// ("default"|"acceptEdits"|"plan"; empty = default).
-func (a *WebSocketAdapter) SendMessage(text, permissionMode string) error {
-	return a.client.SendChat(text, permissionMode)
+func (a *WebSocketAdapter) SendMessage(text string) error {
+	return a.client.SendChat(text)
 }
 
 // SendAnswer replies to an interactive ask_user_question.
@@ -325,15 +323,6 @@ func (a *WebSocketAdapter) handleAgentEvent(msg protocol.Message) {
 		options := stringsOf(eventData["options"])
 		if qid != "" && question != "" && len(options) > 0 {
 			a.program.Send(questionMsg{id: qid, question: question, options: options})
-			return
-		}
-	}
-
-	// exit_plan_mode: the agent finished planning and presented a plan. Render it as
-	// a clean proposal block (the raw tool JSON never reaches the chat now).
-	if stream == "plan" && a.program != nil {
-		if plan, _ := eventData["plan"].(string); strings.TrimSpace(plan) != "" {
-			a.program.Send(planProposalMsg{plan: plan})
 			return
 		}
 	}

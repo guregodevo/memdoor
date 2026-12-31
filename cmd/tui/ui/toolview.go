@@ -63,7 +63,7 @@ func viewFor(tool string) ToolView {
 		return judgedView{tool: strings.ToLower(tool)}
 	case "apply_patch", "edit", "edit_file", "write", "write_file", "create_file", "str_replace", "search_replace":
 		return writeView{tool: tool}
-	case "todo_write", "todo_read", "exit_plan_mode":
+	case "todo_write", "todo_read":
 		return planView{tool: tool}
 	case "memory", "recall":
 		return recallView{tool: tool}
@@ -90,18 +90,17 @@ func viewFor(tool string) ToolView {
 // A tool with no entry renders under its technical name — a missing mapping
 // should look plain, never wrong.
 var toolDisplayNames = map[string]string{
-	"apply_patch":    "Edit",
-	"edit":           "Edit",
-	"edit_file":      "Edit",
-	"str_replace":    "Edit",
-	"write":          "Write",
-	"write_file":     "Write",
-	"create_file":    "Write",
-	"read_file":      "Read",
-	"bash":           "Bash",
-	"todo_write":     "Plan",
-	"todo_read":      "Plan",
-	"exit_plan_mode": "Plan",
+	"apply_patch": "Edit",
+	"edit":        "Edit",
+	"edit_file":   "Edit",
+	"str_replace": "Edit",
+	"write":       "Write",
+	"write_file":  "Write",
+	"create_file": "Write",
+	"read_file":   "Read",
+	"bash":        "Bash",
+	"todo_write":  "Plan",
+	"todo_read":   "Plan",
 }
 
 // displayName returns what to SHOW for a tool. Never use it to identify a tool:

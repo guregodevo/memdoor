@@ -28,7 +28,7 @@ import (
 //	client := client.New(gatewayURL, sessionKey, options)
 //	client.Connect()
 //	client.OnMessage(func(msg protocol.Message) { ... })
-//	client.SendChat("hello", "")
+//	client.SendChat("hello")
 //	client.Close()
 type Client struct {
 	// Connection
@@ -385,15 +385,10 @@ func (c *Client) SendAnswer(questionID, answer string) error {
 	})
 }
 
-// SendChat sends a chat message to the gateway. permissionMode is the Claude-style
-// interaction mode for the turn ("default"|"acceptEdits"|"plan"); empty is omitted
-// and treated as default server-side.
+// SendChat sends a chat message to the gateway.
 // Thread-safe: Can be called by multiple goroutines concurrently
-func (c *Client) SendChat(text, permissionMode string) error {
+func (c *Client) SendChat(text string) error {
 	data := map[string]interface{}{"text": text}
-	if permissionMode != "" {
-		data["permission_mode"] = permissionMode
-	}
 	// Claude-CLI semantics: the coder works on the project the client was
 	// LAUNCHED from. Send our cwd; the gateway roots the coder's file/bash
 	// confinement there (falling back to its own default when absent).

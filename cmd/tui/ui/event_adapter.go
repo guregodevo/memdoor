@@ -143,12 +143,10 @@ func (a *TUIEventAdapter) handleToolUpdate(event *consumer.ProcessedEvent) {
 		return
 	}
 
-	// These tools have dedicated TUI surfaces — the interactive question picker
-	// and the plan proposal — delivered via their own "question"/"plan" events.
-	// Suppress their GENERIC tool_call rendering, which would otherwise dump the
-	// raw {"question","options"} / plan JSON into the thread beside the real UI.
-	switch event.ToolUpdate.Name {
-	case "ask_user_question", "exit_plan_mode":
+	// The question picker is this tool's surface, delivered by its own
+	// "question" event. Its generic tool_call rendering would put the raw
+	// {"question","options"} JSON in the thread beside the picker.
+	if event.ToolUpdate.Name == "ask_user_question" {
 		return
 	}
 

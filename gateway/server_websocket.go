@@ -476,6 +476,10 @@ func (s *Server) handleMessage(c *Client, msg *Message) {
 		}
 
 	case "chat":
+		if pm, _ := msg.Data["permission_mode"].(string); pm == removedPlanMode {
+			c.sendMessage(Message{Type: "error", Error: planModeRemoved})
+			return
+		}
 		// Route to AI agent via queue system
 		text, ok := msg.Data["text"].(string)
 		if !ok {
@@ -514,13 +518,6 @@ func (s *Server) handleMessage(c *Client, msg *Message) {
 		jobCtx := context.WithValue(context.Background(), sharedctx.SandboxContextKey,
 			sandbox.SandboxContext{WorkspaceSlug: wsSlug})
 
-		// Claude-style interaction mode for the turn (plan/acceptEdits/default),
-		// sent by the TUI. Rides job.Context to the run so executeTool gates
-		// mutating tools in plan mode (read-only).
-		if pm, _ := msg.Data["permission_mode"].(string); pm != "" {
-			jobCtx = context.WithValue(jobCtx, sharedctx.PermissionModeKey, pm)
-		}
-
 		// The client's launch directory (Claude-CLI semantics): the coder's
 		// confinement roots at the project the TUI was started from. Absolute,
 		// existing directories only — anything else falls back to the default.
@@ -536,10 +533,8 @@ func (s *Server) handleMessage(c *Client, msg *Message) {
 		}
 
 		// A TUI chat turn runs the coding agent (the "coder" buddy) by default:
-		// its palette + system prompt, gated by the permission mode above. The
-		// mode changes permission, not which agent runs. Without this the WS
-		// path would run the bare default profile (no coding tools, no
-		// plan-mode instructions).
+		// its palette + system prompt. Without this the WS path would run the
+		// bare default profile (no coding tools).
 		//
 		// A LEADING @name routes the turn to that agent instead: "@planner
 		// outline this" must not run the CODER, which lacks that agent's tools

@@ -122,7 +122,4 @@ func TestAFailedCommandWearsTheErrorBullet(t *testing.T) {
 	if got := toolState(Message{Role: "tool_call", ToolName: "bash"}); got != toolRunning {
 		t.Fatalf("no result yet is running, got %v", got)
 	}
-	if got := toolState(Message{Role: "tool_call", ToolName: "read_file", ToolError: "refused in plan mode"}); got != toolPlanBlocked {
-		t.Fatalf("a plan-mode block is not a failure, got %v", got)
-	}
 }

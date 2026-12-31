@@ -30,7 +30,7 @@ type Model struct {
 	// poster falls back to the raw ws chat (tests).
 	workspace string
 	channelID string
-	poster    func(agent, workspace, text, mode string) error
+	poster    func(agent, workspace, text string) error
 	fs        FS // what the window reads of the project; nil = this machine (sessiondir.go)
 	// Network-effect ops (injected by cmd/cli, which owns the authed client).
 	// Model ops (injected by cmd/cli).
@@ -207,23 +207,8 @@ type questionMsg struct {
 	options  []string
 }
 
-// planProposalMsg is delivered when the agent calls exit_plan_mode — the plan text
-// to render as a proposal (instead of the raw tool JSON leaking into the chat).
-type planProposalMsg struct {
-	plan string
-}
-
 // FirstAgent is the agent of the page the TUI opens on (pages.go): the coder.
 func FirstAgent() string { return "coder" }
-
-// permissionModeString is the server's permission_mode value. The coder ALWAYS
-// runs in auto mode — it writes and runs without asking; the ONLY interruption
-// point is the ask_user_question picker. The old default/acceptEdits/plan cycle
-// (Claude-CLI style) is gone: with the babysit loop, honesty guards, and the
-// question tool, modes only added a ritual between the user and the work.
-func (m Model) permissionModeString() string {
-	return "acceptEdits"
-}
 
 // modeLabel is the header badge: the mode Shift+Tab flips, as the footer says
 // it. It read "⏵⏵ auto" in team mode too, and with the footer scrolled off by

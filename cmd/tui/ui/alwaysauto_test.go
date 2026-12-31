@@ -23,16 +23,14 @@ func runCmd(cmd tea.Cmd) {
 	}
 }
 
-// TestAlwaysAuto pins the no-modes contract: the coder always runs in auto
-// (permission_mode "acceptEdits"), Shift+Tab no longer cycles anything, and a
-// submitted turn dispatches straight to the coder. The ONLY interruption point
+// TestAlwaysAuto pins the no-modes contract: the coder always runs in auto,
+// Shift+Tab does not change where a turn goes, and a submitted turn
+// dispatches straight to the coder. The ONLY interruption point
 // is the ask_user_question picker (covered below).
 func TestAlwaysAuto(t *testing.T) {
-	var modes []string
 	var agents []string
-	poster := func(agent, workspace, text, mode string) error {
+	poster := func(agent, workspace, text string) error {
 		agents = append(agents, agent)
-		modes = append(modes, mode)
 		return nil
 	}
 	m := NewModel("http://x", "ws/demo", "chan", "", poster)
@@ -41,22 +39,16 @@ func TestAlwaysAuto(t *testing.T) {
 	step(tea.WindowSizeMsg{Width: 100, Height: 40})
 	step(websocketConnectedMsg{})
 
-	if got := m.permissionModeString(); got != "acceptEdits" {
-		t.Fatalf("always-auto: permission mode must be acceptEdits, got %q", got)
-	}
 	if !strings.Contains(m.modeLabel(), "auto") {
 		t.Fatalf("header badge should say auto, got %q", m.modeLabel())
 	}
 
-	// Shift+Tab is a no-op now — it must not change the dispatch mode.
+	// Shift+Tab must not change where the turn goes.
 	step(tea.KeyMsg{Type: tea.KeyShiftTab})
 	m.input.SetValue("write a fizzbuzz")
 	step(tea.KeyMsg{Type: tea.KeyEnter})
 	if len(agents) != 1 || agents[0] != "coder" {
 		t.Fatalf("turn should go straight to the coder, got %v", agents)
-	}
-	if modes[0] != "acceptEdits" {
-		t.Fatalf("dispatch must carry acceptEdits, got %q", modes[0])
 	}
 	_ = time.Now // keep the time import used by the remaining tests
 }
@@ -66,7 +58,7 @@ func TestAlwaysAuto(t *testing.T) {
 // it). The answer send goes over the WS (nil in tests), so we assert on state.
 func TestInteractiveQuestion(t *testing.T) {
 	newM := func() (Model, func(tea.Msg) Model) {
-		m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx, mode string) error { return nil })
+		m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx string) error { return nil })
 		step := func(msg tea.Msg) Model { nm, cmd := m.Update(msg); m = nm.(Model); runCmd(cmd); return m }
 		step(tea.WindowSizeMsg{Width: 100, Height: 40})
 		step(websocketConnectedMsg{})
@@ -117,7 +109,7 @@ func TestInteractiveQuestion(t *testing.T) {
 // TestSpinnerWatchdog: a thinking spinner with no activity past the threshold is
 // cleared by the tick handler, so a lost completion event can't hang the UI.
 func TestSpinnerWatchdog(t *testing.T) {
-	m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx, mode string) error { return nil })
+	m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx string) error { return nil })
 	step := func(msg tea.Msg) { nm, cmd := m.Update(msg); m = nm.(Model); runCmd(cmd) }
 	step(tea.WindowSizeMsg{Width: 100, Height: 40})
 	step(websocketConnectedMsg{})
@@ -132,7 +124,7 @@ func TestSpinnerWatchdog(t *testing.T) {
 	}
 
 	// A recent event keeps the spinner alive.
-	m2 := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx, mode string) error { return nil })
+	m2 := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx string) error { return nil })
 	step2 := func(msg tea.Msg) { nm, cmd := m2.Update(msg); m2 = nm.(Model); runCmd(cmd) }
 	step2(tea.WindowSizeMsg{Width: 100, Height: 40})
 	m2.isThinking = true
@@ -148,7 +140,7 @@ func TestSpinnerWatchdog(t *testing.T) {
 // the agent's last act was a tool call) must clear the spinner. runCompleteMsg is
 // the only signal that does it, and the lifecycle-complete event is what sends it.
 func TestRunCompleteClearsSpinner(t *testing.T) {
-	m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx, mode string) error { return nil })
+	m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx string) error { return nil })
 	step := func(msg tea.Msg) { nm, cmd := m.Update(msg); m = nm.(Model); runCmd(cmd) }
 	step(tea.WindowSizeMsg{Width: 100, Height: 40})
 	step(websocketConnectedMsg{})
@@ -164,7 +156,7 @@ func TestRunCompleteClearsSpinner(t *testing.T) {
 // too (2026-11-14), the only mode on screen once ctrl+o's graph pushed the
 // footer off.
 func TestTheHeaderSaysTheMode(t *testing.T) {
-	m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx, mode string) error { return nil })
+	m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx string) error { return nil })
 	m.modeOp = func(mode string) (string, error) { return mode, nil }
 	if got := ansi.Strip(m.modeLabel()); got != "⏵⏵ auto" {
 		t.Fatalf("a new window is auto: %q", got)

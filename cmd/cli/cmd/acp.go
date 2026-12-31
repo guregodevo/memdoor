@@ -276,11 +276,10 @@ func (r *gatewayRunner) Run(ctx context.Context, conversation, cwd, text string,
 	}()
 	recordSession(sessionRecord{ChannelID: conversation, ChannelName: "acp", Title: firstLine(text), Workspace: r.workspace, Dir: cwd})
 	post := map[string]interface{}{
-		"channel_id":      conversation,
-		"text":            "@" + r.agentName() + " " + text,
-		"workspace":       r.workspace,
-		"permission_mode": "acceptEdits",
-		"workdir":         cwd,
+		"channel_id": conversation,
+		"text":       "@" + r.agentName() + " " + text,
+		"workspace":  r.workspace,
+		"workdir":    cwd,
 	}
 	if r.asPeer {
 		post["asked_by_peer"] = true

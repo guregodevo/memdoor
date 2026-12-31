@@ -71,13 +71,6 @@ const (
 	// Zero means "use provider default", same as llm.ChatRequest.
 	BuddyTemperatureKey ContextKey = "buddy_temperature"
 
-	// PermissionModeKey carries the user's current interaction mode for the turn:
-	// "default", "acceptEdits", or "plan" (Claude-style, cycled with Shift+Tab).
-	// The agent runtime gates tool execution on it — plan mode is read-only, so
-	// the single coding agent researches and calls exit_plan_mode instead of
-	// mutating; acceptEdits/default allow edits. Empty means "default".
-	PermissionModeKey ContextKey = "permission_mode"
-
 	// WorkdirKey carries the client's working directory for the turn — the
 	// directory the TUI was LAUNCHED from (Claude-CLI semantics: cd into your
 	// project, run memdoor tui, the coder works on THAT project). The coder's

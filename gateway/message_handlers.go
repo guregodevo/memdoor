@@ -174,7 +174,7 @@ func (cs *ChatServer) handleMessages(w http.ResponseWriter, r *http.Request) {
 			Text           string   `json:"text"`                      // Simplified: just text in request body
 			SenderID       string   `json:"sender_id,omitempty"`       // Override sender for internal service calls
 			Workspace      string   `json:"workspace"`                 // Workspace slug (required)
-			PermissionMode string   `json:"permission_mode,omitempty"` // Claude-style mode: default|acceptEdits|plan
+			PermissionMode string   `json:"permission_mode,omitempty"` // Read only to refuse "plan" (planModeRemoved); any other value is ignored
 			Workdir        string   `json:"workdir,omitempty"`         // Client's launch dir — the coder works on THIS project (Claude-CLI semantics)
 			AskedByPeer    bool     `json:"asked_by_peer,omitempty"`   // Another gateway asks through @<peer>:<agent>: the reply's mentions are its to resolve
 			SuggestNext    bool     `json:"suggest_next,omitempty"`    // The client shows a suggestion for the next message (a window)
@@ -187,6 +187,11 @@ func (cs *ChatServer) handleMessages(w http.ResponseWriter, r *http.Request) {
 
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+
+		if req.PermissionMode == removedPlanMode {
+			http.Error(w, `{"error":"`+planModeRemoved+`"}`, http.StatusBadRequest)
 			return
 		}
 
@@ -272,7 +277,6 @@ func (cs *ChatServer) handleMessages(w http.ResponseWriter, r *http.Request) {
 			ChannelID:           req.ChannelID,
 			AuthorID:            authorID,
 			SkipMembershipCheck: isInternalService,
-			PermissionMode:      req.PermissionMode,
 			Workdir:             req.Workdir,
 			AskedByPeer:         req.AskedByPeer,
 			SuggestNext:         req.SuggestNext,

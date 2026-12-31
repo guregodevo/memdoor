@@ -90,7 +90,7 @@ func (k *ruleKeeper) watch(ctx context.Context, agent, message string, codebase 
 	fromPerson, _ := ctx.Value(sharedctx.FromPersonKey).(bool)
 	dir, _ := ctx.Value(sharedctx.WorkdirKey).(string)
 	message = personsWords(message)
-	if !fromPerson || dir == "" || message == "" || strings.HasPrefix(message, "/") || permissionModeFromContext(ctx) == permissionModePlan {
+	if !fromPerson || dir == "" || message == "" || strings.HasPrefix(message, "/") {
 		return nil
 	}
 	if !canJudge(k.svc, agent) {

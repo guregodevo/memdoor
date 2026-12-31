@@ -50,7 +50,7 @@ func TestMinimal_SendMultipleMessages(t *testing.T) {
 
 	// Send first chat message (should work)
 	t.Log("Sending first message...")
-	if err := client.SendChat("test message 1", ""); err != nil {
+	if err := client.SendChat("test message 1"); err != nil {
 		t.Fatalf("Failed to send first message: %v", err)
 	}
 
@@ -59,7 +59,7 @@ func TestMinimal_SendMultipleMessages(t *testing.T) {
 
 	// Send second chat message (this is where RSV2 error occurs in TUI)
 	t.Log("Sending second message...")
-	if err := client.SendChat("test message 2", ""); err != nil {
+	if err := client.SendChat("test message 2"); err != nil {
 		t.Fatalf("Failed to send second message: %v", err)
 	}
 
@@ -68,7 +68,7 @@ func TestMinimal_SendMultipleMessages(t *testing.T) {
 
 	// Send third message
 	t.Log("Sending third message...")
-	if err := client.SendChat("test message 3", ""); err != nil {
+	if err := client.SendChat("test message 3"); err != nil {
 		t.Fatalf("Failed to send third message: %v", err)
 	}
 

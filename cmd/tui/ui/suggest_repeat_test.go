@@ -9,7 +9,7 @@ import (
 
 func hintModel(msgs ...Message) Model {
 	m := NewPage(PageConfig{GatewayAddr: "http://x", Workspace: "w", ChannelID: "c", Agent: "coder", Plan: "pro",
-		Poster: func(agent, workspace, text, mode string) error { return nil }})
+		Poster: func(agent, workspace, text string) error { return nil }})
 	m.messages = append(m.messages, msgs...)
 	return m
 }

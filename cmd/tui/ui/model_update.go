@@ -108,7 +108,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// so a lost completion event can never leave the spinner hanging forever.
 	switch msg.(type) {
 	case assistantThinkingMsg, assistantStreamingMsg, assistantResponseMsg,
-		toolCallStartMsg, toolCallCompleteMsg, questionMsg, planProposalMsg, contextUpdateMsg,
+		toolCallStartMsg, toolCallCompleteMsg, questionMsg, contextUpdateMsg,
 		toolProgressMsg, subagentWorkMsg, modelWaitMsg, backgroundEndedMsg,
 		subagentStartMsg, subagentEndMsg, runCompleteMsg:
 		m.lastEventAt = time.Now()
@@ -885,15 +885,6 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// The agent asked an interactive question and is blocked on the answer.
 		m.pendingQuestion = &pendingQuestion{id: msg.id, question: msg.question, options: msg.options}
 		m.messages = append(m.messages, Message{Role: "system", Content: "" + msg.question, Timestamp: time.Now()})
-		m.viewport.SetContent(m.renderMessages())
-		m.gotoBottom()
-		return m, nil
-
-	case planProposalMsg:
-		// exit_plan_mode presented a plan. Render it as a clean proposal block. In
-		// plan mode the approval prompt follows at run-complete (a/e/r); in other
-		// modes it's just an informational plan the agent proceeds to implement.
-		m.messages = append(m.messages, Message{Role: "system", Content: "Proposed plan\n\n" + strings.TrimSpace(msg.plan), Timestamp: time.Now()})
 		m.viewport.SetContent(m.renderMessages())
 		m.gotoBottom()
 		return m, nil

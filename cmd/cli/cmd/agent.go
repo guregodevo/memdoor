@@ -16,7 +16,6 @@ var (
 	agentChannel  string
 	agentID       string
 	agentThinking string
-	agentMode     string
 )
 
 var agentCmd = &cobra.Command{
@@ -47,11 +46,6 @@ var agentCmd = &cobra.Command{
 			"channel_id": channelID,
 			"text":       "@" + agentID + " " + fullMessage,
 			"workspace":  workspaceSlug,
-		}
-		// Claude-style interaction mode: plan (read-only research + exit_plan_mode),
-		// acceptEdits, or default. Empty = default.
-		if agentMode != "" {
-			body["permission_mode"] = agentMode
 		}
 
 		if err := c.PostExpectOK("/api/messages", body); err != nil {
@@ -270,7 +264,6 @@ func init() {
 	agentCmd.Flags().StringVarP(&agentChannel, "channel", "c", "", "Channel name")
 	agentCmd.Flags().StringVarP(&agentID, "agent-id", "a", "", "Agent ID to mention")
 	agentCmd.Flags().StringVarP(&agentThinking, "thinking", "t", "auto", "Thinking mode: enabled|disabled|auto")
-	agentCmd.Flags().StringVar(&agentMode, "mode", "", "Interaction mode: plan (read-only) | acceptEdits | default")
 
 	// LLM provider/model are locked at install time (managed tier) — no
 	// --model or --provider flag here, and no runtime switch elsewhere.

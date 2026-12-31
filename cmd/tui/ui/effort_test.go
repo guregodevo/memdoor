@@ -12,7 +12,7 @@ import (
 // gateway and the footer says which; the effort is not touched (it has
 // ctrl+t, #87).
 func TestShiftTabFlipsTheMode(t *testing.T) {
-	m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx, mode string) error { return nil })
+	m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx string) error { return nil })
 	var sent, efforts []string
 	m.modeOp = func(mode string) (string, error) { sent = append(sent, mode); return mode, nil }
 	m.effortOp = func(level string) (string, error) { efforts = append(efforts, level); return level, nil }
@@ -83,7 +83,7 @@ func TestTheFooterShowsTheEffortInUse(t *testing.T) {
 // A PICKER OWNS THE KEYBOARD: ctrl+t while a question waits for an answer
 // changes nothing and sends nothing.
 func TestCtrlTWaitsForTheQuestion(t *testing.T) {
-	m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx, mode string) error { return nil })
+	m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx string) error { return nil })
 	sent := 0
 	m.effortOp = func(level string) (string, error) { sent++; return level, nil }
 	m.pendingQuestion = &pendingQuestion{}
@@ -109,7 +109,7 @@ func TestARefusedSettingIsReadBack(t *testing.T) {
 		{tea.KeyCtrlT, func(s Status) string { return s.Effort }, Status{Effort: "high", Mode: "auto"}, "effort not changed"},
 		{tea.KeyShiftTab, func(s Status) string { return s.Mode }, Status{Effort: "high", Mode: "auto"}, "mode not changed"},
 	} {
-		m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx, mode string) error { return nil })
+		m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx string) error { return nil })
 		refused := func(string) (string, error) { return "", errors.New("gateway unreachable") }
 		m.effortOp, m.modeOp = refused, refused
 		m.statusOp = func() Status { return c.held }

@@ -73,13 +73,12 @@ the request copies the value onto a fresh `context.Background()`:
 
 - `message.Service.PostMessage` (`pkg/message/service.go`) detaches it before
   `HandleAgentMentions`, and adds the turn's keys from the request body: the
-  `PermissionMode`, the `Workdir` (kept only when absolute and an existing directory),
-  and `AskedByPeer`.
+  `Workdir` (kept only when absolute and an existing directory) and `AskedByPeer`.
 - `gateway/thread_handlers.go` does the same for a thread reply.
 - `asyncTurnContext` (`pkg/message/peers.go`) is the detach for a turn woken by an
-  agent's reply: it carries the execution context (with its mention depth), the
-  `WorkdirKey` and the `PermissionModeKey` of the turn before it, so a woken turn runs
-  in the thread's project and mode rather than the scratch directory.
+  agent's reply: it carries the execution context (with its mention depth) and the
+  `WorkdirKey` of the turn before it, so a woken turn runs
+  in the thread's project rather than the scratch directory.
 
 Agent-to-agent mentions deepen the context instead of copying it:
 `HandleAgentMentions` refuses an agent author whose context says `!CanMentionAgents()`,
@@ -97,7 +96,6 @@ is set in one or two places and read with a typed `ctx.Value(...)` assertion.
 | Key | Set by | Read by |
 |-----|--------|---------|
 | `WorkdirKey` | the TUI's launch directory: `server_websocket.go` (`msg.Data["workdir"]`, refused when it is not a directory on the gateway's machine), `PostMessage` (`req.Workdir`), `server_jobs.go` (`job.Workdir`, and the requester's directory on a spawned job), `asyncTurnContext` | `turnWorkdir` (`gateway/agent_runtime_coder.go`), the coder's write root; `cron_tool.go`, `workflow_tool.go`, `gateway/providers/attribution.go` |
-| `PermissionModeKey` | the TUI's `permission_mode` (`default`, `acceptEdits`, `plan`) in `server_websocket.go`; `req.PermissionMode` in `PostMessage`; copied by `server_jobs.go` and `asyncTurnContext` | `permissionModeFromContext` (`agent_runtime_coder.go`): plan mode makes the turn read-only |
 | `AskedByPeerKey` | `PostMessage` when the body says `asked_by_peer` (a `@<peer>:<agent>` turn from another gateway) | `askedByPeer` (`pkg/message/peers.go`): the reply wakes nobody here, its names are the asker's |
 | `SandboxContextKey` | `executeAgentTurn` (a `sandbox.SandboxContext` with the channel's workspace, the slug, the initiating user and the agent); `server_websocket.go` with the connection's workspace slug | `agent_runtime_tools.go`, `agent_runtime_inference.go`, `remote_tool_adapter.go`: the workspace a tool runs in |
 | `ActorIDKey`, `WorkspaceIDKey` | `AuthMiddleware.Handler` beside the struct; `server_jobs.go` copies the actor onto a job's run for attribution | `authorization.GetActorID`, hence `requireAuth` and `requireAdmin` |
@@ -123,8 +121,7 @@ The approval mode (`approve` setting, `MEMDOOR_APPROVE`) is not a context value:
   `system:internal` as admin.
 - `authorization.Service.outsideActorsWorkspace` (`pkg/authorization/permissions.go`)
   refuses a human's read of a channel in another workspace, using `WorkspaceID`.
-- Inside a run, `turnWorkdir`, `permissionModeFromContext` and `askedByPeer` read
-  their keys as above.
+- Inside a run, `turnWorkdir` and `askedByPeer` read their keys as above.
 
 ## In tests
 

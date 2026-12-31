@@ -11,7 +11,7 @@ import (
 // types, and queues nothing: no reconnect will ever flush it.
 func TestRefusedWindowGuidesInsteadOfQueuing(t *testing.T) {
 	var posted []string
-	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text, mode string) error {
+	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text string) error {
 		posted = append(posted, text)
 		return nil
 	})

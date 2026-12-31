@@ -13,7 +13,7 @@ import (
 // agent still routes to that agent with the command as its task.
 func TestMentionBeforeSlashIsACommand(t *testing.T) {
 	var posted string
-	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text, mode string) error {
+	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text string) error {
 		posted = agent + "|" + text
 		return nil
 	})
