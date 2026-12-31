@@ -43,6 +43,7 @@ func blockKey(msg Message, width int, expanded bool, live string) uint64 {
 	// frame spun for the rest of the session (live 2026-10-01).
 	write(strconv.FormatBool(msg.ToolDone))
 	write(strconv.FormatBool(msg.Streamed))
+	write(strconv.FormatBool(msg.Expanded))
 	write(msg.ToolTook.String())
 	write(strconv.FormatBool(msg.IsThinking))
 	write(strconv.FormatBool(msg.Streaming))

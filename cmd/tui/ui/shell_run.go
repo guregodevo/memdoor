@@ -66,7 +66,7 @@ func toolRunKind(tool string) runKind {
 
 // quietKind is the run msg joins: a call that finished and succeeded.
 func quietKind(msg Message) runKind {
-	if msg.Role != "tool_call" || toolState(msg) != toolSucceeded {
+	if msg.Role != "tool_call" || msg.Expanded || toolState(msg) != toolSucceeded {
 		return runNone
 	}
 	return toolRunKind(msg.ToolName)

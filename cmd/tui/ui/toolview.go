@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 )
@@ -132,18 +133,66 @@ func (commandView) Label(input string, width int) string {
 
 func (commandView) Body(ToolRender) string { return "" }
 
+// commandPreviewLines is how many lines of its command a frame shows until
+// it is expanded.
+const commandPreviewLines = 2
+
 // commandLine is the command, drawn under a line that describes it; "" when
-// the call's line is the command already. It is not the view's Body: a body
-// stands in for the result, and a command's result is still drawn.
-func commandLine(input string, width int, expand bool) string {
-	cmd := stringField(input, "command")
+// the call's line is the command already. Collapsed it is the command's first
+// lines, each cut to the width; expanded it is whole. tally, when there is
+// one, follows it in brackets: how long the command has run and what it has
+// printed. It is not the view's Body: a body stands in for the result, and a
+// command's result is still drawn.
+func commandLine(input string, width int, expand bool, tally string) string {
+	cmd := strings.TrimSpace(stringField(input, "command"))
 	if cmd == "" || commandDescription(input) == "" {
 		return ""
 	}
+	lines := strings.Split(strings.ReplaceAll(cmd, "\t", "  "), "\n")
 	if !expand {
-		cmd = cutTo(strings.Join(strings.Fields(cmd), " "), width-9)
+		cut := len(lines) > commandPreviewLines
+		if cut {
+			lines = lines[:commandPreviewLines]
+		}
+		for i, l := range lines {
+			lines[i] = cutTo(strings.TrimRight(l, " \r"), width-9)
+		}
+		if cut {
+			lines[len(lines)-1] += "…"
+		}
 	}
-	return lipgloss.NewStyle().Foreground(lipgloss.Color(colDim)).Render("  ⎿ $ " + cmd)
+	if tally != "" {
+		lines[len(lines)-1] += " (" + tally + ")"
+	}
+	dim := lipgloss.NewStyle().Foreground(lipgloss.Color(colDim))
+	for i, l := range lines {
+		lead := "      "
+		if i == 0 {
+			lead = "  " + frameConnector + " $ "
+		}
+		lines[i] = dim.Render(lead + l)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// runTally is what a running call has to show for itself: how long it has
+// run, and how many lines it has printed.
+func runTally(elapsed time.Duration, live string) string {
+	tally := formatElapsed(elapsed)
+	if n := liveLines(live); n == 1 {
+		tally += " · 1 line"
+	} else if n > 1 {
+		tally += fmt.Sprintf(" · %d lines", n)
+	}
+	return tally
+}
+
+// liveLines counts the lines a running call has printed.
+func liveLines(live string) int {
+	if live = strings.TrimRight(live, "\n"); live == "" {
+		return 0
+	}
+	return strings.Count(live, "\n") + 1
 }
 
 // commandDescription is the one line a shell call gives for the person

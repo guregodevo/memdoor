@@ -204,6 +204,7 @@ func NewPage(cfg PageConfig) Model {
 		contextLimit:      0,
 		contextPercent:    0.0,
 		activeTools:       make(map[string]time.Time),
+		mouseOff:          !MouseWanted(),
 		activeSubagents:   make(map[string]string),
 		slashCommands:     slashCommands,
 		showAutocomplete:  false,

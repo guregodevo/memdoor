@@ -131,8 +131,9 @@ func tagMsg(page int, msg tea.Msg) tea.Msg {
 // App holds the pages and shows one.
 type App struct {
 	pages   []Model
-	agents  []string // the agent of each page
-	unseen  []bool   // a background page whose turn ended
+	agents  []string    // the agent of each page
+	unseen  []bool      // a background page whose turn ended
+	screen  *screenRows // which call a screen row belongs to, for every page (screen_rows.go)
 	cur     int
 	program *tea.Program
 	width   int
@@ -154,7 +155,8 @@ func NewApp(first Model, newPage func(agent string, page int) (Model, error)) Ap
 		panic("NewApp: the first page must be built with PageConfig{Paged: true, Page: 0}")
 	}
 	first.background = false
-	return App{pages: []Model{first}, agents: []string{first.codeAgent}, unseen: []bool{false}, newPage: newPage}
+	first.screen = &screenRows{}
+	return App{pages: []Model{first}, agents: []string{first.codeAgent}, unseen: []bool{false}, newPage: newPage, screen: first.screen}
 }
 
 // Current is the page showing (tests).
@@ -171,10 +173,11 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch t := msg.(type) {
 	case tea.WindowSizeMsg:
 		a.width, a.height = t.Width, t.Height
+		a.screen.resize(t.Width, t.Height)
 		var cmds []tea.Cmd
 		if !a.bannered {
 			a.bannered = true
-			cmds = append(cmds, tea.Println(a.pages[a.cur].renderBanner()))
+			cmds = append(cmds, a.println(a.pages[a.cur].renderBanner()))
 		}
 		for i := range a.pages {
 			cmds = append(cmds, a.updatePage(i, a.pageSize()))
@@ -198,6 +201,22 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		return a, a.updatePage(t.page, t.msg)
+	case tea.MouseMsg:
+		// A click is resolved here, where the whole block is known: the
+		// page gets the line of its transcript or the printed message.
+		if a.pages[a.cur].mouseOff {
+			return a, nil
+		}
+		if t.Action != tea.MouseActionPress || t.Button != tea.MouseButtonLeft {
+			break
+		}
+		click := callClickMsg{msg: noOwner}
+		if line, printed, live, ok := a.screen.at(t.Y); ok && live {
+			click = callClickMsg{live: true, line: line}
+		} else if ok && printed.page == a.cur {
+			click.msg = printed.msg
+		}
+		return a, a.updatePage(a.cur, click)
 	case tea.KeyMsg:
 		// With one page there is nothing to switch to, and ctrl+t is the
 		// page's own: it cycles the reasoning effort (#87).
@@ -242,6 +261,7 @@ func (a App) switchPage(n int) (tea.Model, tea.Cmd) {
 			panic("App: the page factory must build with PageConfig{Paged: true, Page: <index given>}")
 		}
 		m.background = true
+		m.screen = a.screen
 		a.pages = append(a.pages, m)
 		a.agents = append(a.agents, agent)
 		a.unseen = append(a.unseen, false)
@@ -267,7 +287,7 @@ func (a App) switchPage(n int) (tea.Model, tea.Cmd) {
 	a.pages[idx].lastCmux = ""
 	// The terminal's scrollback is one stream: a rule says whose lines
 	// follow.
-	cmds = append(cmds, tea.Println(pageRule(agent, a.width)))
+	cmds = append(cmds, a.println(pageRule(agent, a.width)))
 	// The page redraws for the size it may have missed while away.
 	if a.width > 0 {
 		cmds = append(cmds, a.updatePage(idx, a.pageSize()))
@@ -327,8 +347,26 @@ func (a App) renderStrip() string {
 // only when there is another page to switch to.
 func (a App) View() string {
 	page := a.pages[a.cur].View()
-	if len(pageAgents()) < 2 {
-		return page
+	if len(pageAgents()) >= 2 {
+		strip := a.renderStrip()
+		page = fmt.Sprintf("%s\n%s", strip, page)
+		if a.screen != nil {
+			a.screen.liveRow += lipgloss.Height(strip)
+		}
 	}
-	return fmt.Sprintf("%s\n%s", a.renderStrip(), page)
+	a.screen.drew(lipgloss.Height(page))
+	return page
+}
+
+// StartingAt says which screen row the window's first line is drawn on, as
+// the terminal answered before the window started (CursorRow).
+func (a App) StartingAt(row int) App {
+	a.screen.top, a.screen.known = row, true
+	return a
+}
+
+// println prints lines no click opens to the scrollback, and counts them.
+func (a App) println(text string) tea.Cmd {
+	a.screen.print(a.cur, text, nil)
+	return tea.Println(text)
 }

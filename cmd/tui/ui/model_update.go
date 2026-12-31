@@ -128,6 +128,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if handled, cmd := m.updateTurnGraph(msg); handled {
 		return m, cmd
 	}
+	// A click on a call expands it, or folds it back (call_click.go).
+	if click, ok := msg.(callClickMsg); ok {
+		return m, m.clickCall(click)
+	}
 	if handled, cmd := m.updateWorkflowPanel(msg); handled {
 		return m, cmd
 	}

@@ -127,6 +127,7 @@ func (m Model) View() string {
 	if following {
 		m.viewport.GotoBottom()
 	}
+	m.screen.showsLive(0, vpHeight, m.viewport.YOffset)
 
 	// Return full view
 	out := fmt.Sprintf("%s%s%s%s%s%s\n%s", m.viewport.View(), jumpBar, activityBar, todosBar, autocompleteDropdown, modelPicker, footer)
