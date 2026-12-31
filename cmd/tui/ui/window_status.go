@@ -62,12 +62,8 @@ func (m Model) activityLabel() string {
 	switch {
 	case m.compacting:
 		return "Compacting context"
-	case len(m.activeTools) == 1:
-		for name := range m.activeTools {
-			return "Running " + displayName(name)
-		}
-	case len(m.activeTools) > 1:
-		return fmt.Sprintf("Running %d tools", len(m.activeTools))
+	case len(m.activeTools) > 0:
+		return m.toolsLabel()
 	case len(m.subagentWork) == 1:
 		for _, w := range m.subagentWork {
 			if w.agent != "" && w.tool != "" {

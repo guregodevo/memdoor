@@ -130,6 +130,7 @@ type Model struct {
 	thinkingStartTime time.Time                    // When thinking started
 	lastEventAt       time.Time                    // Last run event received; drives the spinner watchdog (never hang forever)
 	activeTools       map[string]time.Time         // Tool name -> start time (for running tools)
+	activeToolInputs  map[string]string            // Tool name -> the running call's input: what the spinner says it works on (activity.go)
 	activeSubagents   map[string]string            // Session ID -> task description
 	subagentWork      map[string]subagentWorkState // Session ID -> what a SPAWNED run is doing (mirrored; see subagentWorkState)
 	subagentTrail     map[string]*spawnTrail       // Session ID -> everything a spawned run has done, drawn under its Spawn frame
