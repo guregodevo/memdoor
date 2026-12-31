@@ -170,6 +170,14 @@ func (ar *AgentRuntime) DeletePersistedSession(sessionID string) error {
 	return ar.persistence.DeleteSession(sessionID)
 }
 
+// PersistedTurnCount is how many turns the persisted transcript holds.
+func (ar *AgentRuntime) PersistedTurnCount(sessionID string) int {
+	if ar.persistence == nil {
+		return 0
+	}
+	return ar.persistence.TurnCount(sessionID)
+}
+
 // RewindPersistedSession drops the last N turns from the persisted transcript
 // (see SessionPersistence.RewindSession). The caller clears the in-memory
 // session so the next turn reloads the truncated file.

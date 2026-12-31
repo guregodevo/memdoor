@@ -19,12 +19,12 @@ func rewindModel(t *testing.T, rewindErr error) (*Model, *[]int) {
 	m = nm.(Model)
 	nm, _ = m.Update(websocketConnectedMsg{})
 	m = nm.(Model)
-	m.rewind = func(agent string, turns int) error {
+	m.rewind = func(agent string, turns int) (RewoundFiles, error) {
 		if agent != "coder" {
 			t.Errorf("rewind asked for %q", agent)
 		}
 		asked = append(asked, turns)
-		return rewindErr
+		return RewoundFiles{Restored: []string{"main.go"}, Skipped: []string{"notes.md"}}, rewindErr
 	}
 	return &m, &asked
 }
@@ -88,7 +88,7 @@ func TestRewindPutsTheDroppedPromptBack(t *testing.T) {
 	if got := m.input.Value(); got != "make it blue" {
 		t.Fatalf("the box holds %q", got)
 	}
-	if !strings.Contains(lastNote(m), "no longer remembers the last turn") || !strings.Contains(lastNote(m), "Files") {
+	if !strings.Contains(lastNote(m), "no longer remembers the last turn") || !strings.Contains(lastNote(m), "Put back 1 file") {
 		t.Fatalf("the note: %q", lastNote(m))
 	}
 
@@ -151,5 +151,25 @@ func TestRewindSkipsWhatWasNotATurn(t *testing.T) {
 	rewind(t, m, "/rewind")
 	if got := m.input.Value(); got != "add a login page" {
 		t.Fatalf("the box holds %q", got)
+	}
+}
+
+// The note says which files were put back and which were left alone.
+func TestRewindNamesTheFiles(t *testing.T) {
+	m, _ := rewindModel(t, nil)
+	turn(t, m, "make it blue")
+	rewind(t, m, "/rewind")
+	note := lastNote(m)
+	for _, want := range []string{"Put back 1 file: main.go.", "Left alone, changed since: notes.md."} {
+		if !strings.Contains(note, want) {
+			t.Fatalf("the note %q lacks %q", note, want)
+		}
+	}
+	if got := (RewoundFiles{}).sentence(); !strings.Contains(got, "No file was put back") {
+		t.Fatalf("nothing restored: %q", got)
+	}
+	many := RewoundFiles{Restored: []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}}
+	if got := many.sentence(); !strings.Contains(got, "Put back 10 files: 1, 2, 3, 4, 5, 6, 7, 8 and 2 more.") {
+		t.Fatalf("ten files: %q", got)
 	}
 }

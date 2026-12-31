@@ -173,6 +173,9 @@ func (ar *AgentRuntime) ProcessMessage(ctx context.Context, userMessage string, 
 	// turn (bash_stream.go).
 	ctx, endTurn := withTurnEnd(ctx)
 	defer endTurn()
+	// The project's files before and after the turn, for /rewind
+	// (turn_checkpoint.go).
+	defer ar.checkpointTurn(ctx, session)()
 
 	resp, err := ar.processMessage(ctx, userMessage, session, runID, extraSystemPrompt)
 	if err != nil && runID != "" {

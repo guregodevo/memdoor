@@ -202,10 +202,12 @@ The slash commands of `memdoor` (the window). `/` lists them with what each does
 | `/copy` | Copy the last interaction (or /copy N, or /copy all) to the clipboard |
 | `/clear` | Wipe the agent's memory of this conversation: its next turn starts from nothing |
 | `/fresh` | A clean session: the agent forgets this conversation (the screen stays); with a request, sends it |
-| `/rewind` | Drop the last turn from what the agent remembers and put its prompt back in the box; /rewind N drops N. Files stay as they are |
+| `/rewind` | Drop the last turn from what the agent remembers and put its prompt back in the box; /rewind N drops N. The files those turns changed are put back |
 | `/resume` | Open another conversation of this project: a picker, or /resume <n or id> as memdoor resume takes them |
 | `/exit or /quit` | Close this window (ctrl+c does too); the gateway and the conversation stay |
 | `/help` | Show this help message |
+
+`/rewind` puts back the files the dropped turns changed, in a git repository: the gateway snapshots the project before and after each turn under `~/.memdoor/checkpoints` and never writes to the project's own repository. A file edited since the turn is left alone and named. `MEMDOOR_CHECKPOINTS=off` takes no snapshot.
 
 Keys: `Esc` interrupts a running turn; `Up` and `Down` recall the prompts sent from this directory, kept in `~/.memdoor/prompts.jsonl`; `Shift+Tab` switches the mode, auto (one turn) or team (the turn runs as team-solve); `ctrl+t` cycles the thinking effort, auto, low, medium, high; `ctrl+o` expands tool frames and a workflow's every step; `ctrl+f` is `/files`, `ctrl+g` is `/graph`; `End` jumps to the latest message; `a` alone approves the gate this window's run waits at.
 
