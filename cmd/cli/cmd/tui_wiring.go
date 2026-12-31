@@ -132,6 +132,14 @@ func (w *tuiWiring) baseConfig(agent, chID, chName string, page int) ui.PageConf
 					"workspace": wsID, "channel_id": chID, "agent": agent, "turns": turns,
 				})
 			},
+			// /resume: the conversations `memdoor resume` lists for this
+			// directory, read from the local index (resume.go).
+			Conversations: func() ([]ui.Conversation, error) {
+				return otherConversations(w.curDir(), chID), nil
+			},
+			Conversation: func(arg string) (ui.Conversation, error) {
+				return namedConversation(w.curDir(), chID, arg)
+			},
 			Handoff: func(agent string) (string, error) {
 				var r struct {
 					Handoff string `json:"handoff"`

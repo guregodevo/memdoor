@@ -18,7 +18,9 @@ import (
 func TestTheWindowOffersNoMoneyCommands(t *testing.T) {
 	m := NewModel("ws://localhost:0/ws", "demo", "chan", "", func(string, string, string) error { return nil })
 	offered := strings.Join(m.slashCommands, " ")
-	for _, gone := range []string{"/topup", "/pause", "/resume"} {
+	// /resume was the third: it resumed a paused subscription. Since #558
+	// the name opens another conversation (resume.go), as `memdoor resume` does.
+	for _, gone := range []string{"/topup", "/pause"} {
 		if strings.Contains(offered, gone) {
 			t.Errorf("%s is still offered: %s", gone, offered)
 		}

@@ -58,7 +58,7 @@ func isNetworkCmd(cmd string) bool {
 	switch cmd {
 	case "/model-search",
 		"/usage", "/meter", "/model", "/update", "/remote", "/share", "/unshare",
-		"/clear", "/fresh", "/rewind", "/compact", "/handoff", "/btw", "/search", "/mcp", "/w", "/workflow", "/connect", "/files", "/graph":
+		"/clear", "/fresh", "/rewind", "/resume", "/compact", "/handoff", "/btw", "/search", "/mcp", "/w", "/workflow", "/connect", "/files", "/graph":
 		return true
 	}
 	return strings.HasPrefix(cmd, "/workflow:")
@@ -188,6 +188,8 @@ func (m *Model) runNetworkCmd(fields []string) tea.Cmd {
 		return func() tea.Msg { return freshMsg{task: task, err: op(agent)} }
 	case "/rewind":
 		return m.rewindCommand(fields[1:])
+	case "/resume":
+		return m.resumeCommand(fields[1:])
 	case "/handoff":
 		// Summarize the conversation with the model, start over from the
 		// summary (session_compact.go), then send the request if one came.

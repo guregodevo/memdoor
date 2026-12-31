@@ -17,6 +17,17 @@ type updateResultMsg struct {
 // window quit to be re-executed into the same conversation.
 func (m Model) RestartAfterUpdate() bool { return m.restartAfterUpdate }
 
+// ResumeInto on the App: the conversation a page's /resume chose, "" when
+// none did.
+func (a App) ResumeInto() string {
+	for _, p := range a.pages {
+		if p.resumeInto != "" {
+			return p.resumeInto
+		}
+	}
+	return ""
+}
+
 // RestartAfterUpdate on the App: any page asked for it.
 func (a App) RestartAfterUpdate() bool {
 	for _, p := range a.pages {

@@ -35,6 +35,7 @@ var slashHelp = []struct{ usage, help string }{
 	{"/clear", "Wipe the agent's memory of this conversation: its next turn starts from nothing"},
 	{"/fresh", "A clean session: the agent forgets this conversation (the screen stays); with a request, sends it"},
 	{"/rewind", "Drop the last turn from what the agent remembers and put its prompt back in the box; /rewind N drops N. Files stay as they are"},
+	{"/resume", "Open another conversation of this project: a picker, or /resume <n or id> as memdoor resume takes them"},
 	{"/exit", "Close this window (ctrl+c does too); the gateway and the conversation stay"},
 	{"/quit", "Close this window (ctrl+c does too); the gateway and the conversation stay"},
 	{"/help", "Show this help message"},
