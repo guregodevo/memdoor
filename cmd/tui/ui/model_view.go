@@ -201,16 +201,6 @@ func formatTokensShort(n int) string {
 	return fmt.Sprintf("%d", n)
 }
 
-// thinkingVerbs are the rotating gerunds shown while the assistant works —
-// Claude-CLI style (single whimsical words), not full sentences.
-var thinkingVerbs = []string{
-	"Cogitating", "Pondering", "Noodling", "Ruminating", "Percolating",
-	"Synthesizing", "Crunching", "Composing", "Brewing", "Conjuring",
-	"Considering", "Deliberating", "Wrangling", "Mulling", "Tinkering",
-	"Puzzling", "Musing", "Inferring", "Orchestrating", "Marinating",
-	"Simmering", "Churning", "Hatching", "Spelunking", "Vibing",
-}
-
 // formatElapsed renders a live duration like Claude Code: "12s" under a minute,
 // "2m 30s" beyond. Guards negatives so a clock skew never prints garbage.
 func formatElapsed(d time.Duration) string {
@@ -255,14 +245,7 @@ func (m Model) renderThinkingBar() string {
 			label = fmt.Sprintf("Compacting context (%s)", formatTokens(m.compactedTokens[0]))
 		}
 	case len(m.activeTools) > 0:
-		if len(m.activeTools) == 1 {
-			for toolName := range m.activeTools {
-				label = "Running " + toolName
-				break
-			}
-		} else {
-			label = fmt.Sprintf("Running %d tools", len(m.activeTools))
-		}
+		label = m.toolsLabel()
 	case len(m.subagentWork) > 0:
 		// A run this screen spawned, and what it is doing right now. Without
 		// it the screen went blank for the whole delegated job: the work
@@ -290,8 +273,7 @@ func (m Model) renderThinkingBar() string {
 			label += fmt.Sprintf(" — %s so far", humanBytes(m.pendingCallBytes))
 		}
 	case m.isThinking:
-		// Rotate the gerund every ~3s so it's readable, not a flicker.
-		label = thinkingVerbs[int(elapsed.Seconds()/3)%len(thinkingVerbs)]
+		label = "Thinking"
 	case m.turnRunning:
 		// The turn is alive and nothing more specific is known: the model
 		// is generating (a tool call streams no text) or a round is about

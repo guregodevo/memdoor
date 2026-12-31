@@ -1179,6 +1179,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.activeTools = make(map[string]time.Time)
 		}
 		m.activeTools[msg.toolName] = time.Now()
+		if m.activeToolInputs == nil {
+			m.activeToolInputs = make(map[string]string)
+		}
+		m.activeToolInputs[msg.toolName] = msg.toolInput
 
 		// Update activity start time if this is the first tool
 		if len(m.activeTools) == 1 {

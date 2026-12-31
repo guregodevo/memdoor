@@ -95,12 +95,12 @@ func TestCmuxFollowsTheTurn(t *testing.T) {
 	}
 
 	runAll(cmuxTurnStarted())
-	m := Model{turnRunning: true, blurred: true, activeTools: map[string]time.Time{"bash": time.Now()}}
+	m := Model{turnRunning: true, blurred: true, activeTools: map[string]time.Time{"bash": time.Now()}, activeToolInputs: map[string]string{"bash": `{"command":"go test ./..."}`}}
 	runAll((&m).cmuxStatusCmd())
 	if (&m).cmuxStatusCmd() != nil {
 		t.Error("an unchanged status is not sent again")
 	}
-	wantCalls(t, calls(), "clear-notifications --workspace ws-1", "set-status memdoor Running "+displayName("bash"))
+	wantCalls(t, calls(), "clear-notifications --workspace ws-1", "set-status memdoor Running go test ./...")
 
 	m.activeTools, m.isThinking = nil, true
 	runAll((&m).cmuxStatusCmd())
