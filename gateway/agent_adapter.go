@@ -258,11 +258,6 @@ func NewAgentRuntimeWithFactory(clientFactory *providers.ClientFactory, apiKey s
 		tools.AskUserQuestionDefinition,
 		tools.TodoWriteDefinition,
 		tools.TodoReadDefinition,
-		// Plan mode: the single coding agent, while in plan (read-only) mode,
-		// researches and then calls exit_plan_mode to present its plan for
-		// Accept/Refuse approval (Claude-style). Available so a plan-mode turn
-		// has a way to signal "plan ready".
-		tools.ExitPlanModeDefinition,
 		tools.SearchReplaceDefinition,
 		tools.AgentsListDefinition,
 		tools.GatewayDefinition,

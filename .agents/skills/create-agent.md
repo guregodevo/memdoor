@@ -74,7 +74,7 @@ Profiles, when you set `profile:` through the config file rather than `--tools`:
 Everything the coder turns use lives in the registry (`tools/*.go`):
 read_file, jread, jgrep, locate, glob, grep, list_files, apply_patch,
 write_file, edit_file, search_replace, bash, todo_write, todo_read, notes,
-recall, memory, skill, task, task_flow, exit_plan_mode, sessions_*,
+recall, memory, skill, task_flow, sessions_*,
 session_status, web_fetch, web_search, chrome_devtools, logs_query,
 report_bug, verify, channels, cron, send_email, send_invite,
 context, status, agent_log, agents_list, gateway, ask_user_question,

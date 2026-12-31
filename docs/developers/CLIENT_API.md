@@ -108,8 +108,9 @@ curl -s -X POST http://localhost:18789/api/messages -H "Authorization: Bearer $T
 ```
 
 `POST /api/messages` body: `channel_id` and `workspace` (slug) are required;
-`text` is the message; `permission_mode` is `plan` (read-only turn),
-`acceptEdits` or empty; `workdir` is an absolute directory on the gateway's
+`text` is the message; `permission_mode: "plan"` is a 400 (plan mode was
+removed, every turn may write and run) and any other value is ignored;
+`workdir` is an absolute directory on the gateway's
 machine the coder works in (a missing or relative one is a 400);
 `attachment_ids` are ids from `POST /api/files`. The caller must be a member
 of the channel (403 otherwise).
@@ -267,7 +268,7 @@ Message`). The types are the constants in that file:
 |---|---|---|
 | server → client | `connected` | on open |
 | client → server | `ping` / server `pong` | keepalive |
-| client → server | `chat` | `text`; `permission_mode` (`plan`, `acceptEdits`); `workdir`, an absolute directory on the gateway's machine |
+| client → server | `chat` | `text`; `workdir`, an absolute directory on the gateway's machine. `permission_mode: "plan"` is answered with an `error` |
 | client → server | `cancel` | interrupt the running turn (Esc); the server answers `cancelled` |
 | client → server | `answer` | `question_id`, `answer`: the reply to an `ask_user_question` picker |
 | server → client | `chat_response`, `agent_response` | the turn's reply |

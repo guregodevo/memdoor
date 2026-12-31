@@ -15,7 +15,7 @@ import (
 // forever with no error anywhere. The reader's session was over and nothing
 // told them.
 func TestAFailedExecutionShowsTheErrorAndClearsTheRun(t *testing.T) {
-	var m tea.Model = NewModel("ws://localhost:0/ws", "w", "c", "", func(string, string, string, string) error { return nil })
+	var m tea.Model = NewModel("ws://localhost:0/ws", "w", "c", "", func(string, string, string) error { return nil })
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
 	m, _ = m.Update(assistantThinkingMsg{})
 	m, _ = m.Update(assistantStreamingMsg{content: `{"name":"apply_patch","arg`})

@@ -302,7 +302,7 @@ ALWAYS finish by verifying: build/run your change with the bash tool, read the R
 var coderToolPalette = `["bash","read_file","apply_patch","grep","jgrep","jread","glob","todo_write","todo_read","locate","skill","ask_user_question","notes","recall","see","web_search","web_fetch","mcp","cron","workflow","sessions_spawn","session_search"]`
 
 const (
-	coderDescription = "Coding agent — plans then reads, writes and runs code on this machine via bash and file tools. Plan mode is read-only; accept-edits applies changes."
+	coderDescription = "Coding agent — plans then reads, writes and runs code on this machine via bash and file tools."
 	coderPersonality = "Precise, honest. Reads before editing, matches the surrounding style, verifies with build/test, never fakes a result."
 )
 

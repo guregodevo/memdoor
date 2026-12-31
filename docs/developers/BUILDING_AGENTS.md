@@ -195,10 +195,6 @@ a restart:
   the picker; no answer in five minutes is a no, so a turn nobody watches
   changes nothing. Reads never ask.
 
-- `--mode plan` on `memdoor agent` (or `permission_mode: "plan"` on the
-  message) makes one turn read-only: the agent researches and ends with
-  `exit_plan_mode` instead of editing.
-
 `sandbox_scope` on the row keeps a `user` agent out of other people's data;
 `admin_only` keeps an agent you are still shaping away from everyone else.
 
@@ -225,8 +221,8 @@ memdoor logs errors --since 5m
 memdoor sessions rewind --channel test --turns 1
 ```
 
-`memdoor agent` takes `--thinking enabled|disabled|auto` and `--mode
-plan|acceptEdits`; piped stdin is attached to the message as a code block.
+`memdoor agent` takes `--thinking enabled|disabled|auto`; piped stdin is
+attached to the message as a code block.
 The reply's prose is a claim; the filesystem and the session's tool
 results are the receipt. An agent that mentions another (`@verifier run
 the tests`) wakes it in the same thread, bounded by the mention depth.

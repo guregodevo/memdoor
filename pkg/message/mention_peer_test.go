@@ -46,12 +46,9 @@ func TestATurnAPeerAskedForWakesNobodyHere(t *testing.T) {
 	if !askedByPeer(ctx) {
 		t.Fatal("the flag was set")
 	}
-	next := asyncTurnContext(context.WithValue(context.WithValue(ctx, sharedctx.WorkdirKey, "/srv/app"), sharedctx.PermissionModeKey, "plan"))
+	next := asyncTurnContext(context.WithValue(ctx, sharedctx.WorkdirKey, "/srv/app"))
 	if wd, _ := next.Value(sharedctx.WorkdirKey).(string); wd != "/srv/app" {
 		t.Errorf("the next turn lost the project: %q", wd)
-	}
-	if mode, _ := next.Value(sharedctx.PermissionModeKey).(string); mode != "plan" {
-		t.Errorf("the next turn lost the mode: %q", mode)
 	}
 	if askedByPeer(next) {
 		t.Error("the peer flag is the asked turn's alone, not its chain's")

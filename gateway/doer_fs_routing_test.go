@@ -57,17 +57,3 @@ func TestAgentWorksOnCodebase(t *testing.T) {
 		}
 	}
 }
-
-// TestPermissionModeFromContext locks the permission-mode context resolution: an
-// unset mode is "default", and a set mode is read back. The coder's tools are never
-// blocked by mode — the model + hard-to-fail tools do the work — so there is no
-// tool-gating contract to test here.
-func TestPermissionModeFromContext(t *testing.T) {
-	if permissionModeFromContext(context.Background()) != permissionModeDefault {
-		t.Fatal("unset mode should resolve to default")
-	}
-	plan := context.WithValue(context.Background(), sharedctx.PermissionModeKey, permissionModePlan)
-	if permissionModeFromContext(plan) != permissionModePlan {
-		t.Fatal("plan mode should be read back from ctx")
-	}
-}

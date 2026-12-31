@@ -52,9 +52,6 @@ func asyncTurnContext(ctx context.Context) context.Context {
 	if wd, _ := ctx.Value(sharedctx.WorkdirKey).(string); wd != "" {
 		next = context.WithValue(next, sharedctx.WorkdirKey, wd)
 	}
-	if mode, _ := ctx.Value(sharedctx.PermissionModeKey).(string); mode != "" {
-		next = context.WithValue(next, sharedctx.PermissionModeKey, mode)
-	}
 	return next
 }
 

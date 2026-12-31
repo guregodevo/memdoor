@@ -23,7 +23,7 @@ func TestStrandHarness(t *testing.T) {
 	if os.Getenv("MEMDOOR_TUI_STRANDTEST") == "" {
 		t.Skip("manual harness; set MEMDOOR_TUI_STRANDTEST=1 inside a terminal")
 	}
-	m := NewModel("ws://localhost:0/ws", "demo", "chan", "", func(string, string, string, string) error { return nil })
+	m := NewModel("ws://localhost:0/ws", "demo", "chan", "", func(string, string, string) error { return nil })
 	p := tea.NewProgram(m, tea.WithOutput(NewSyncWriter(os.Stdout)))
 	go func() {
 		time.Sleep(400 * time.Millisecond)

@@ -10,7 +10,7 @@ import (
 // A task typed with no model opens the way to one: the /connect picker, the
 // message kept for when a model answers. No dead end (2026-11-11).
 func TestATaskWithNoModelOpensConnect(t *testing.T) {
-	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text, mode string) error {
+	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text string) error {
 		t.Fatal("nothing is sent to a gateway with no model")
 		return nil
 	})
@@ -53,7 +53,7 @@ func TestModelWithANameSearches(t *testing.T) {
 		}
 	}
 	var asked string
-	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text, mode string) error { return nil })
+	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text string) error { return nil })
 	m.route = func(string) (string, error) { t.Fatal("a name went to the route"); return "", nil }
 	m.modelCatalog = func(q, provider string) ([]CatalogModel, error) { asked = q; return nil, nil }
 	step := func(msg tea.Msg) { nm, cmd := m.Update(msg); m = nm.(Model); runCmd(cmd) }
@@ -71,7 +71,7 @@ func TestModelWithANameSearches(t *testing.T) {
 // message the gate held comes back into the box, and Enter sends it.
 func TestAConnectLiftsTheGateAtOnce(t *testing.T) {
 	var sent []string
-	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text, mode string) error {
+	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text string) error {
 		sent = append(sent, text)
 		return nil
 	})

@@ -12,7 +12,7 @@ import (
 
 func scrollbackModel(t *testing.T) Model {
 	t.Helper()
-	m := NewModel("ws://localhost:0/ws", "demo", "chan", "", func(string, string, string, string) error { return nil })
+	m := NewModel("ws://localhost:0/ws", "demo", "chan", "", func(string, string, string) error { return nil })
 	m.ready = true
 	m.width, m.height = 100, 40
 	m.viewport.Width, m.viewport.Height = 100, 30
@@ -314,7 +314,7 @@ func TestTheBarSaysSomethingWithoutAName(t *testing.T) {
 // indicator, and completing the turn must clear it. A pendingCall left set
 // would pin the bar to "Writing a … call" for the rest of the session.
 func TestStreamingAHalfWrittenCallLightsAndClearsTheIndicator(t *testing.T) {
-	var m tea.Model = NewModel("ws://localhost:0/ws", "w", "c", "", func(string, string, string, string) error { return nil })
+	var m tea.Model = NewModel("ws://localhost:0/ws", "w", "c", "", func(string, string, string) error { return nil })
 	m, _ = m.Update(assistantStreamingMsg{content: "I'll make the calls.\n"})
 	if got := m.(Model).pendingCall; got != "" {
 		t.Fatalf("indicator lit on plain text: %q", got)
@@ -342,7 +342,7 @@ func TestStreamingAHalfWrittenCallLightsAndClearsTheIndicator(t *testing.T) {
 // more deltas — so the bar would read "Writing a bash call…" for the rest of
 // the session, describing something that stopped happening.
 func TestATurnEndingMidCallClearsTheIndicator(t *testing.T) {
-	var m tea.Model = NewModel("ws://localhost:0/ws", "w", "c", "", func(string, string, string, string) error { return nil })
+	var m tea.Model = NewModel("ws://localhost:0/ws", "w", "c", "", func(string, string, string) error { return nil })
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40}) // without a size the renderer produces nothing
 	m, _ = m.Update(assistantStreamingMsg{content: `I'll make the calls.` + "\n" + `{"name":"bash","arg`})
 	if got := m.(Model).pendingCall; got != "bash" {
@@ -365,7 +365,7 @@ func TestATurnEndingMidCallClearsTheIndicator(t *testing.T) {
 // authoritative and must replace what streamed — the streamed form is plain,
 // the final one is the markdown-rendered answer.
 func TestANonEmptyFinalReplyStillReplacesTheStreamedText(t *testing.T) {
-	var m tea.Model = NewModel("ws://localhost:0/ws", "w", "c", "", func(string, string, string, string) error { return nil })
+	var m tea.Model = NewModel("ws://localhost:0/ws", "w", "c", "", func(string, string, string) error { return nil })
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
 	m, _ = m.Update(assistantStreamingMsg{content: "partial ans"})
 	m, _ = m.Update(assistantResponseMsg{content: "the complete answer"})
@@ -415,7 +415,7 @@ func TestAHeldCallShowsTheBarEvenAfterThinkingCleared(t *testing.T) {
 // 2026-08-31 12:39: "Writing a glob call… (9m 0s)" pinned since a turn that
 // ended nine minutes earlier, over a session doing something else entirely.
 func TestARunCompleteClearsTheHeldCallIndicator(t *testing.T) {
-	var m tea.Model = NewModel("ws://localhost:0/ws", "w", "c", "", func(string, string, string, string) error { return nil })
+	var m tea.Model = NewModel("ws://localhost:0/ws", "w", "c", "", func(string, string, string) error { return nil })
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
 	m, _ = m.Update(assistantStreamingMsg{content: `{"name":"glob","arg`})
 	if got := m.(Model).pendingCall; got != "glob" {
@@ -451,7 +451,7 @@ func TestTheWritingIndicatorShowsGrowth(t *testing.T) {
 // list showed twice, above and below the transcribe frame). Only text the
 // reader has not seen yet is added.
 func TestFinalReplyDoesNotRepeatProseStreamedAroundAFrame(t *testing.T) {
-	var m tea.Model = NewModel("ws://localhost:0/ws", "w", "c", "", func(string, string, string, string) error { return nil })
+	var m tea.Model = NewModel("ws://localhost:0/ws", "w", "c", "", func(string, string, string) error { return nil })
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
 	prose := "I've transcribed the file. Candidate moments: the freedom beat."
 	m, _ = m.Update(assistantStreamingMsg{content: prose})

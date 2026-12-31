@@ -10,7 +10,7 @@ import (
 // The banner names the running version (#90) with the agent and the project.
 // It is printed once above the transcript; the frame holds no header.
 func TestTheBannerNamesTheVersion(t *testing.T) {
-	m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx, mode string) error { return nil })
+	m := NewModel("http://x", "ws/demo", "chan", "", func(a, w, tx string) error { return nil })
 	m.connected, m.width = true, 80
 	m.status.Version = "v1.794.0"
 	banner := stripANSI(m.renderBanner())

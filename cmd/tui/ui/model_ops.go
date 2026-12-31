@@ -20,7 +20,7 @@ import (
 // The conversation is scoped to a workspace: the websocket subscribes by
 // workspace + channel (the gateway builds the session key), and poster sends
 // each turn scoped to it. A nil poster falls back to the raw ws chat (tests).
-func NewModel(gatewayAddr, workspace, channelID, token string, poster func(agent, workspace, text, mode string) error) Model {
+func NewModel(gatewayAddr, workspace, channelID, token string, poster func(agent, workspace, text string) error) Model {
 	return NewPage(PageConfig{GatewayAddr: gatewayAddr, Workspace: workspace, ChannelID: channelID, Token: token, Poster: poster, Agent: FirstAgent()})
 }
 
@@ -77,7 +77,7 @@ type PageConfig struct {
 	ChannelID        string
 	Token            string
 	Agent            string
-	Poster           func(agent, workspace, text, mode string) error
+	Poster           func(agent, workspace, text string) error
 	Ops              Ops
 	Resume           Resume
 	// Page is this page's index in the App (pages.go); Paged says the page
@@ -468,13 +468,12 @@ func routeByMention(defaultAgent, text string) (agent, rest string) {
 
 func (m *Model) dispatch(agent, text string) tea.Cmd {
 	if m.poster != nil {
-		poster, workspace, mode := m.poster, m.workspace, m.permissionModeString()
-		return func() tea.Msg { return sendResultMsg{err: poster(agent, workspace, text, mode)} }
+		poster, workspace := m.poster, m.workspace
+		return func() tea.Msg { return sendResultMsg{err: poster(agent, workspace, text)} }
 	}
 	if m.connected {
-		// Production path: run the single coding agent (server-side). Always-auto:
-		// permissionModeString is the one source of the turn's permission mode.
-		_ = m.ws.SendMessage(text, m.permissionModeString())
+		// Production path: run the single coding agent (server-side).
+		_ = m.ws.SendMessage(text)
 	}
 	return nil
 }

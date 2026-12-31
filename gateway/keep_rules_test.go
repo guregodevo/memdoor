@@ -211,9 +211,6 @@ func TestNothingIsKept(t *testing.T) {
 		"not from a person": {ruleTurn{setting: "on", judge: yes(), ctx: func(ctx context.Context) context.Context {
 			return context.WithValue(ctx, sharedctx.FromPersonKey, false)
 		}}, 0},
-		"plan mode": {ruleTurn{setting: "on", judge: yes(), ctx: func(ctx context.Context) context.Context {
-			return context.WithValue(ctx, sharedctx.PermissionModeKey, permissionModePlan)
-		}}, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			file, line := c.turn.run(t)

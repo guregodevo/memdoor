@@ -13,7 +13,6 @@ type toolStatus int
 
 const (
 	toolRunning toolStatus = iota
-	toolPlanBlocked
 	toolFailed
 	toolSucceeded
 )
@@ -22,9 +21,6 @@ func toolState(msg Message) toolStatus {
 	switch {
 	case !msg.toolSettled():
 		return toolRunning
-	case msg.ToolError != "" && strings.Contains(msg.ToolError, "plan mode"):
-		// Expected read-only guidance, not a failure: never alarming red.
-		return toolPlanBlocked
 	case msg.ToolError != "":
 		return toolFailed
 	case strings.HasPrefix(msg.ToolOutput, tools.CommandFailedPrefix):

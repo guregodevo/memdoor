@@ -93,7 +93,7 @@ func (m Model) View() string {
 	// Size the viewport to EXACTLY the space left by all the OTHER chrome, so the
 	// total output is always m.height lines. A hardcoded margin overflowed whenever
 	// a variable-height element appeared (the activity/todos bars, autocomplete,
-	// the model picker, the question PICKER, or a wrapped plan-ready footer line) —
+	// the model picker, the question PICKER, or a wrapped footer line) —
 	// and output taller than the terminal makes it scroll down continuously. Each
 	// of activityBar/todosBar/etc. carries a leading "\n", so strings.Count(…,"\n")
 	// is the number of lines it adds; the "- 2" covers the two "\n" separators in

@@ -203,7 +203,6 @@ type PostMessageRequest struct {
 	AuthorID            shared.ActorID
 	Content             MessageContent
 	SkipMembershipCheck bool   // Trusted internal callers (system:internal) bypass membership validation
-	PermissionMode      string // Claude-style interaction mode for the turn: "default"|"acceptEdits"|"plan" (empty = default)
 	Workdir             string // Client's launch directory — the coder's confinement roots here (Claude-CLI semantics); empty = server default
 	AskedByPeer         bool   // Another gateway asked for this turn through a peer mention: the reply's mentions are its to resolve, none fire here
 	SuggestNext         bool   // The client shows a suggestion for the person's next message when the turn ends
@@ -404,11 +403,6 @@ func (s *Service) PostMessage(ctx context.Context, req PostMessageRequest) (*Mes
 			}
 		}
 
-		// Carry the turn's interaction mode (plan/acceptEdits/default) to the agent
-		// run so executeTool can gate mutating tools in plan mode (Claude-style).
-		if req.PermissionMode != "" {
-			asyncCtx = context.WithValue(asyncCtx, sharedctx.PermissionModeKey, req.PermissionMode)
-		}
 		// The client's launch directory (Claude-CLI semantics): the coder works on
 		// THAT project. Validated absolute+existing here; empty falls back later.
 		if req.Workdir != "" && filepath.IsAbs(req.Workdir) {

@@ -8,8 +8,7 @@ today, by file and function; the thread through [QUEUE](../reference/QUEUE.md),
 
 A window posts a turn as a message. `cmd/cli/cmd/tui_wiring.go tuiPoster` sends
 `POST /api/messages` with the channel, the text prefixed `@<agent> `, the
-workspace, the `permission_mode` the window is in and `workdir`, the directory
-the window was launched from. A leading `@name` the person typed routes the
+workspace and `workdir`, the directory the window was launched from. A leading `@name` the person typed routes the
 turn to that agent (`cmd/tui/ui/model_ops.go RouteByMention`); `memdoor agent
 -m` posts the same way.
 
@@ -21,9 +20,8 @@ the `@mentions` from the text (`resolveMentions`; a DM with one agent mentions
 it by itself, `addDMAutoMentions`), keeps the mentions of channel members only
 (`validateMentions`), saves the message and, when there is a mention or a
 message gate is configured, starts the turn on a detached context carrying the
-`ExecutionContext` (actor, workspace, mention depth) and three values from
-`pkg/shared/context/keys.go`: `PermissionModeKey`, `WorkdirKey`,
-`AskedByPeerKey`.
+`ExecutionContext` (actor, workspace, mention depth) and two values from
+`pkg/shared/context/keys.go`: `WorkdirKey` and `AskedByPeerKey`.
 
 `HandleAgentMentions` decides who runs. An agent-authored message past
 `maxMentionDepth` (2, `pkg/shared/execution_context.go CanMentionAgents`) wakes
@@ -148,12 +146,8 @@ edit the program its own check runs), the agent's allowlist,
 guardBlocks`), the ask gate (`ask_gate.go`: a question the agent could answer
 by reading or running goes back to it), approval, then for a codebase agent the
 confinement of every path to the turn's workdir and the git worktrees of its
-repository (`coderPathEscape`, `confineToCoderWorkdir`, `tools.InProject`). Plan mode (`permission_mode: "plan"`, `memdoor agent
---mode plan`) is read-only: `planModeRefuses` (`agent_runtime_coder.go`) turns
-back bash, apply_patch, write_file, edit_file, sessions_spawn, cron, workflow,
-task_flow, chrome, send_email and every MCP tool with the way out, and
-`exit_plan_mode` is told to wait for approval in that mode and to proceed
-otherwise. `ask_user_question` is emitted as a
+repository (`coderPathEscape`, `confineToCoderWorkdir`, `tools.InProject`).
+`ask_user_question` is emitted as a
 `question` event and blocks on `question_broker.go` until the window's `answer`
 arrives.
 

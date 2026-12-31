@@ -16,7 +16,7 @@ import (
 // balance are not shown at all. What the window offers must be what the
 // person in front of it can actually act on.
 func TestTheWindowOffersNoMoneyCommands(t *testing.T) {
-	m := NewModel("ws://localhost:0/ws", "demo", "chan", "", func(string, string, string, string) error { return nil })
+	m := NewModel("ws://localhost:0/ws", "demo", "chan", "", func(string, string, string) error { return nil })
 	offered := strings.Join(m.slashCommands, " ")
 	for _, gone := range []string{"/topup", "/pause", "/resume"} {
 		if strings.Contains(offered, gone) {

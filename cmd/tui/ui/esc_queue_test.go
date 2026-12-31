@@ -15,7 +15,7 @@ func midTurnModel(t *testing.T) (*Model, func(tea.Msg), func() []string) {
 	t.Helper()
 	var mu sync.Mutex
 	var posted []string
-	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text, mode string) error {
+	m := NewModel("http://x", "ws", "chan", "", func(agent, w, text string) error {
 		mu.Lock()
 		posted = append(posted, text)
 		mu.Unlock()

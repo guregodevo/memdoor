@@ -112,11 +112,6 @@ func (s *Server) executeAgentJob(ctx context.Context, job *queue.AgentJob) error
 		if sandboxCtx := job.Context.Value(sharedctx.SandboxContextKey); sandboxCtx != nil {
 			ctx = context.WithValue(ctx, sharedctx.SandboxContextKey, sandboxCtx)
 		}
-		// Claude-style permission mode (plan/acceptEdits/default) set by the WS chat
-		// handler — must flow to executeTool or plan mode's read-only gate is a no-op.
-		if pm, ok := job.Context.Value(sharedctx.PermissionModeKey).(string); ok && pm != "" {
-			ctx = context.WithValue(ctx, sharedctx.PermissionModeKey, pm)
-		}
 		// The running agent's name (set by the message service). Without propagating
 		// it, sessions_spawn falls back to the runtime's static config id and records
 		// the wrong requester — so the announce-back returns to the wrong agent.

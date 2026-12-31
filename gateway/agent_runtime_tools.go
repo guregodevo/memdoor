@@ -221,15 +221,6 @@ func (ar *AgentRuntime) executeToolUnredacted(ctx context.Context, toolUse *llm.
 		}
 	}
 
-	// PLAN MODE is read-only: a tool that would change or run something is
-	// refused with the way out (exit_plan_mode); the person approves the plan
-	// and the next turn, in another mode, implements it.
-	if msg := planModeRefuses(ctx, toolUse.Name); msg != "" {
-		info.Error = msg
-		log.Info("Tool refused in plan mode", slog.String("tool", toolUse.Name))
-		return info, llm.NewToolResultBlock(toolUse.ID, info.Error, true)
-	}
-
 	// Safety net: block obviously catastrophic bash commands (wipe root, format a
 	// disk, fork bomb) in ANY mode — a misfiring model must not be able to
 	// brick the machine on one command. Defense in depth, not a sandbox.
@@ -392,36 +383,6 @@ func (ar *AgentRuntime) executeToolUnredacted(ctx context.Context, toolUse *llm.
 			info.Error = "no answer received within 5 minutes"
 			return info, llm.NewToolResultBlock(toolUse.ID, info.Error, true)
 		}
-	}
-
-	// exit_plan_mode: the model signals its plan is ready. The tool's own function
-	// returns a JSON blob (status/plan/note) — feeding that back as the tool result
-	// dumps raw JSON into the chat. Instead emit the plan as a "plan" event the TUI
-	// renders as a proposal, and hand the MODEL a short mode-aware ack (not the JSON,
-	// not the plan echoed back — it just wrote it). Mirrors the ask_user_question
-	// special-case above.
-	if toolUse.Name == "exit_plan_mode" {
-		var p struct {
-			Plan string `json:"plan"`
-		}
-		_ = json.Unmarshal(toolUse.Input, &p)
-		if strings.TrimSpace(p.Plan) == "" {
-			info.Error = "exit_plan_mode needs a plan (the detailed plan to present)"
-			return info, llm.NewToolResultBlock(toolUse.ID, info.Error, true)
-		}
-		ar.events.EmitEvent(runID, "plan", sessionID, map[string]interface{}{
-			"plan": p.Plan,
-		})
-		log.Info("Plan presented", slog.Int("plan_chars", len(p.Plan)))
-		ack := "Plan presented to the user for approval. Stop here and wait — do not implement until the user approves."
-		if permissionModeFromContext(ctx) != permissionModePlan {
-			// The model called exit_plan_mode while not actually in plan mode; steer
-			// it to just proceed rather than stall waiting for an approval that the
-			// current mode doesn't gate on.
-			ack = "Plan noted. You are not in plan mode — proceed to implement it now."
-		}
-		info.Output = ack
-		return info, llm.NewToolResultBlock(toolUse.ID, ack, false)
 	}
 
 	// todo_write / todo_read: the DURABLE, channel-shared task list — the
@@ -936,7 +897,7 @@ func emptyToolInput(in json.RawMessage) bool {
 // is a real call for them.
 func toolNeedsInput(name string) bool {
 	switch name {
-	case "todo_read", "ask_user_question", "exit_plan_mode":
+	case "todo_read", "ask_user_question":
 		return false
 	}
 	return name == "notes" || name == "todo_write" || name == "bash" ||

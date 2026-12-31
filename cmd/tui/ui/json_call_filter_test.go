@@ -91,7 +91,7 @@ func TestFilterSurvivesTheModelBeingCopiedMidObject(t *testing.T) {
 
 // The same crash, through the real path: a streaming delta carrying a brace.
 func TestStreamingADeltaWithABraceDoesNotPanic(t *testing.T) {
-	var m tea.Model = NewModel("ws://localhost:0/ws", "w", "c", "", func(string, string, string, string) error { return nil })
+	var m tea.Model = NewModel("ws://localhost:0/ws", "w", "c", "", func(string, string, string) error { return nil })
 	for _, delta := range []string{"here goes ", `{"name":`, `"bash","arg`, `uments":{}}`, " done"} {
 		m, _ = m.Update(assistantStreamingMsg{content: delta})
 	}
