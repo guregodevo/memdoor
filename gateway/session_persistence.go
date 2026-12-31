@@ -839,6 +839,50 @@ func cutText(text string, maxBytes int, tail string) string {
 	return text[:n] + tail
 }
 
+// turnStarts are the indexes of the records that start a turn: a user
+// message carrying real text (a prompt), not a tool_result echo. A carried
+// copy of a request is not a turn: the request itself is above the block,
+// and cutting there drops the block with it, so the turn before loads as it
+// was.
+func turnStarts(lines []string) []int {
+	type entryPeek struct {
+		Carried bool `json:"carried"`
+		Message struct {
+			Role    string `json:"role"`
+			Content []struct {
+				Type string `json:"type"`
+			} `json:"content"`
+		} `json:"message"`
+	}
+	var starts []int
+	for i, line := range lines {
+		var e entryPeek
+		if json.Unmarshal([]byte(line), &e) != nil {
+			continue
+		}
+		if !e.Carried && e.Message.Role == "user" && len(e.Message.Content) > 0 && e.Message.Content[0].Type == "text" {
+			starts = append(starts, i)
+		}
+	}
+	return starts
+}
+
+// TurnCount is how many turns the persisted transcript holds, counted as
+// RewindSession counts them; 0 when there is none yet.
+func (sp *SessionPersistence) TurnCount(sessionID string) int {
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+	storePath, err := sp.resolveSessionStorePath(sessionID)
+	if err != nil {
+		return 0
+	}
+	data, err := os.ReadFile(storePath)
+	if err != nil {
+		return 0
+	}
+	return len(turnStarts(strings.Split(strings.TrimRight(string(data), "\n"), "\n")))
+}
+
 // RewindSession truncates the persisted transcript to undo the last N turns —
 // a turn starts at a USER message carrying real text (a prompt), not a
 // tool_result echo, and runs to the end of its assistant/tool activity.
@@ -863,33 +907,9 @@ func (sp *SessionPersistence) RewindSession(sessionID string, turns int) (int, e
 	}
 	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
 
-	type entryPeek struct {
-		Carried bool `json:"carried"`
-		Message struct {
-			Role    string `json:"role"`
-			Content []struct {
-				Type string `json:"type"`
-			} `json:"content"`
-		} `json:"message"`
-	}
-	// Walk backwards counting real user-prompt boundaries.
 	cut := -1
-	remaining := turns
-	for i := len(lines) - 1; i >= 0; i-- {
-		var e entryPeek
-		if json.Unmarshal([]byte(lines[i]), &e) != nil {
-			continue
-		}
-		// A carried copy of a request is not a turn: the request itself is
-		// above the block, and cutting there drops the block with it, so
-		// the turn before loads as it was.
-		if !e.Carried && e.Message.Role == "user" && len(e.Message.Content) > 0 && e.Message.Content[0].Type == "text" {
-			remaining--
-			if remaining == 0 {
-				cut = i
-				break
-			}
-		}
+	if starts := turnStarts(lines); len(starts) >= turns {
+		cut = starts[len(starts)-turns]
 	}
 	if cut < 0 {
 		return 0, fmt.Errorf("session has fewer than %d turns — use clear to wipe it entirely", turns)

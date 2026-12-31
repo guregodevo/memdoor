@@ -32,32 +32,32 @@ func NewModel(gatewayAddr, workspace, channelID, token string, poster func(agent
 // from the moment it exists (the maintainer, 2026-09-26: "fail fast constructor",
 // "at build time its state is consistent").
 type Ops struct {
-	Usage          func() (string, error)                           // /usage
-	Agents         func() (string, error)                           // /agents: GET /api/agents as the signed-in person, the JSON
-	Remote         func(arg string) (string, error)                 // /remote, /remote off
-	Share          func(arg string) (string, error)                 // /share, /unshare
-	Fresh          func(agent string) error                         // /fresh, /clear: wipe the agent's memory of this conversation
-	Rewind         func(agent string, turns int) error              // /rewind [N]: drop the agent's last N turns of this conversation
-	Conversations  func() ([]Conversation, error)                   // /resume: this project's other conversations, newest first
-	Conversation   func(arg string) (Conversation, error)           // /resume <n or id>: that one, as `memdoor resume <n or id>` finds it
-	Compact        func(agent, focus string) (string, error)        // /compact [focus]: summarize the conversation now
-	Handoff        func(agent string) (string, error)               // /handoff [request]: summarize, then start over from it
-	SideAnswer     func(agent, question string) (string, error)     // /btw <question>: answered beside the turn, nothing saved
-	Search         func(query string) (string, error)               // /search <query>: what was said and done in past sessions (session archive)
-	Route          func(arg string) (string, error)                 // /model (typed forms)
-	ModelCatalog   func(q, provider string) ([]CatalogModel, error) // /model-search: the catalogue (by model name; provider narrows to one host)
-	ModelHosts     func(id string) ([]ModelHost, error)             // a model's hosts
-	ModelProviders func() ([]ProviderSummary, error)                // a bare /model-search: the providers and their counts
-	ModelLadder    func() ([]LadderChoice, error)                   // a bare /model: the ladder and the pin, as picker rows
-	PinModel       func(id, sortBy, order string) (string, error)   // pin from the picker
-	Effort         func(level string) (string, error)               // ctrl+t: the reasoning effort, auto | low | medium | high
-	Mode           func(mode string) (string, error)                // Shift+Tab: the mode, auto | team
-	Status         func() Status                                    // the footer
-	Update         func() (string, error)                           // /update — install the published build
-	TurnEnded      func()                                           // a turn ended: the published version is asked again, at most once an hour (#290)
-	MCP            MCPOps                                           // /mcp — the person's MCP servers (mcp_panel.go)
-	Workflow       WorkflowOps                                      // /workflow — DAG runs on mario (workflow_panel.go)
-	Connect        ConnectOps                                       // /connect — add a provider (connect_flow.go)
+	Usage          func() (string, error)                              // /usage
+	Agents         func() (string, error)                              // /agents: GET /api/agents as the signed-in person, the JSON
+	Remote         func(arg string) (string, error)                    // /remote, /remote off
+	Share          func(arg string) (string, error)                    // /share, /unshare
+	Fresh          func(agent string) error                            // /fresh, /clear: wipe the agent's memory of this conversation
+	Rewind         func(agent string, turns int) (RewoundFiles, error) // /rewind [N]: drop the agent's last N turns of this conversation, put their files back
+	Conversations  func() ([]Conversation, error)                      // /resume: this project's other conversations, newest first
+	Conversation   func(arg string) (Conversation, error)              // /resume <n or id>: that one, as `memdoor resume <n or id>` finds it
+	Compact        func(agent, focus string) (string, error)           // /compact [focus]: summarize the conversation now
+	Handoff        func(agent string) (string, error)                  // /handoff [request]: summarize, then start over from it
+	SideAnswer     func(agent, question string) (string, error)        // /btw <question>: answered beside the turn, nothing saved
+	Search         func(query string) (string, error)                  // /search <query>: what was said and done in past sessions (session archive)
+	Route          func(arg string) (string, error)                    // /model (typed forms)
+	ModelCatalog   func(q, provider string) ([]CatalogModel, error)    // /model-search: the catalogue (by model name; provider narrows to one host)
+	ModelHosts     func(id string) ([]ModelHost, error)                // a model's hosts
+	ModelProviders func() ([]ProviderSummary, error)                   // a bare /model-search: the providers and their counts
+	ModelLadder    func() ([]LadderChoice, error)                      // a bare /model: the ladder and the pin, as picker rows
+	PinModel       func(id, sortBy, order string) (string, error)      // pin from the picker
+	Effort         func(level string) (string, error)                  // ctrl+t: the reasoning effort, auto | low | medium | high
+	Mode           func(mode string) (string, error)                   // Shift+Tab: the mode, auto | team
+	Status         func() Status                                       // the footer
+	Update         func() (string, error)                              // /update — install the published build
+	TurnEnded      func()                                              // a turn ended: the published version is asked again, at most once an hour (#290)
+	MCP            MCPOps                                              // /mcp — the person's MCP servers (mcp_panel.go)
+	Workflow       WorkflowOps                                         // /workflow — DAG runs on mario (workflow_panel.go)
+	Connect        ConnectOps                                          // /connect — add a provider (connect_flow.go)
 }
 
 // Resume is a conversation being rejoined: its title and the transcript so
@@ -591,7 +591,16 @@ type freshMsg struct {
 type rewoundMsg struct {
 	turns  int
 	prompt string
+	files  RewoundFiles
 	err    error
+}
+
+// RewoundFiles is what a rewind did to the project's files (the gateway's
+// files_restored, files_skipped and files_error).
+type RewoundFiles struct {
+	Restored []string `json:"files_restored"` // put back as they were before the dropped turns
+	Skipped  []string `json:"files_skipped"`  // changed since those turns: left alone
+	Error    string   `json:"files_error"`
 }
 
 // stopLocally is the screen's half of an interrupt: the turn stops drawing

@@ -128,10 +128,12 @@ func (w *tuiWiring) baseConfig(agent, chID, chName string, page int) ui.PageConf
 			},
 			// /rewind: the gateway drops the agent's last turns of this
 			// conversation (gateway/session_rewind.go).
-			Rewind: func(agent string, turns int) error {
-				return c.PostExpectOK("/api/sessions/rewind", map[string]interface{}{
+			Rewind: func(agent string, turns int) (ui.RewoundFiles, error) {
+				var files ui.RewoundFiles
+				err := c.PostJSON("/api/sessions/rewind", map[string]interface{}{
 					"workspace": wsID, "channel_id": chID, "agent": agent, "turns": turns,
-				})
+				}, &files)
+				return files, err
 			},
 			// /resume: the conversations `memdoor resume` lists for this
 			// directory, read from the local index (resume.go).
