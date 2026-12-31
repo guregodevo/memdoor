@@ -197,7 +197,7 @@ The slash commands of `memdoor` (the window). `/` lists them with what each does
 | `/compact` | Summarize the conversation now; /compact <focus> says what to keep in mind |
 | `/handoff` | The model summarizes goals, decisions, progress and next steps; a clean session starts from it |
 | `/btw` | Ask a side question: answered from the conversation while a turn runs, and not kept in it |
-| `/search` | Search what was said and done in past sessions of this project; /search <query> prints the hits |
+| `/search` | Search what was said and done in past sessions of this project; /search <query> prints the hits (ctrl+r) |
 | `/agents` | List all configured agents |
 | `/copy` | Copy the last interaction (or /copy N, or /copy all) to the clipboard |
 | `/clear` | Wipe the agent's memory of this conversation: its next turn starts from nothing |
@@ -209,7 +209,7 @@ The slash commands of `memdoor` (the window). `/` lists them with what each does
 
 `/rewind` puts back the files the dropped turns changed, in a git repository: the gateway snapshots the project before and after each turn under `~/.memdoor/checkpoints` and never writes to the project's own repository. A file edited since the turn is left alone and named. `MEMDOOR_CHECKPOINTS=off` takes no snapshot.
 
-Keys: `Esc` interrupts a running turn; `Up` and `Down` recall the prompts sent from this directory, kept in `~/.memdoor/prompts.jsonl`; `Shift+Tab` switches the mode, auto (one turn) or team (the turn runs as team-solve); `ctrl+t` cycles the thinking effort, auto, low, medium, high; `ctrl+o` expands tool frames and a workflow's every step; `ctrl+f` is `/files`, `ctrl+g` is `/graph`; `End` jumps to the latest message; `a` alone approves the gate this window's run waits at.
+Keys: `Esc` interrupts a running turn; `Up` and `Down` recall the prompts sent from this directory, kept in `~/.memdoor/prompts.jsonl`; `Shift+Tab` switches the mode, auto (one turn) or team (the turn runs as team-solve); `ctrl+t` cycles the thinking effort, auto, low, medium, high; `ctrl+o` expands tool frames and a workflow's every step; `ctrl+f` is `/files`, `ctrl+g` is `/graph`, `ctrl+r` is `/search` with what is in the box as the query; `End` jumps to the latest message; `a` alone approves the gate this window's run waits at.
 
 Custom commands are `.agents/commands/<name>.md` (`.claude/commands/` still works); skills are `.agents/skills/` in the project and `~/.memdoor/skills/` for every project, run as `/skill:<name> [args]`; an MCP server's prompt runs as `/<server>:<prompt> [args]`.
 
