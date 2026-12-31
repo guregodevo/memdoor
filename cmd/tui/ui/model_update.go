@@ -191,6 +191,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					// Echo the chosen command, then route the special ones the
 					// same way the regular Enter path does.
 					m.messages = append(m.messages, Message{Role: "user", Content: selected, Timestamp: time.Now()})
+					m.rememberPrompt(selected)
 					m.input.Reset()
 					if _, prompt := m.mcpPromptFor(selected); isNetworkCmd(selected) || prompt {
 						cmd := m.runNetworkCmd(strings.Fields(selected))
@@ -382,6 +383,11 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 	}
+	// Up and Down recall the prompts sent from this directory
+	// (prompt_history.go).
+	if k, ok := msg.(tea.KeyMsg); ok && m.historyKey(k) {
+		return m, nil
+	}
 	// ctrl+v with an image on the clipboard: the image is saved under
 	// .memdoor and mentioned in the prompt (paste.go). Text on the clipboard
 	// goes on to the box's own paste.
@@ -416,6 +422,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	if k, ok := msg.(tea.KeyMsg); !ok || k.Type != tea.KeyEnter {
+		if ok && k.Type != tea.KeyUp && k.Type != tea.KeyDown {
+			// Typing ends a recall: the box is the person's own line again.
+			m.recallAt = notRecalling
+		}
 		m.input, tiCmd = m.input.Update(msg)
 		m.growInput()
 	}
@@ -431,8 +441,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// One exception: /w completes the workflow's name too, "/w te" → "/w
 	// team-solve" on Tab, until the space before the task (#130: "always
 	// completion … allow tab completion … make it frictionless").
+	// A recalled command opens no dropdown: the arrows are still the
+	// history's until something is typed (prompt_history.go).
 	inputValue := m.input.Value()
-	if (inputValue == "/" || looksLikeSlashCommand(inputValue)) && (!strings.Contains(strings.TrimSpace(inputValue), " ") || completesWorkflowName(inputValue)) {
+	if m.recallAt == notRecalling && (inputValue == "/" || looksLikeSlashCommand(inputValue)) && (!strings.Contains(strings.TrimSpace(inputValue), " ") || completesWorkflowName(inputValue)) {
 		// Refresh the command list when the dropdown OPENS (bare "/"): skills
 		// created mid-session — including by the coder itself — appear without
 		// a TUI restart. One readdir per dropdown open, not per keystroke.
@@ -528,6 +540,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Send message (autocomplete selection is handled above). Trim so a
 			// stray newline / whitespace-only input never submits.
 			if text := strings.TrimSpace(m.input.Value()); text != "" {
+				m.rememberPrompt(text)
 				// THE BRAIN GATE: nothing is sent to a brain that cannot answer.
 				// Slash commands still run — /usage, /model and the rest are
 				// the gateway's, not the brain's. The text is kept and comes
