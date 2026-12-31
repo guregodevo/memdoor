@@ -445,6 +445,7 @@ func (ar *AgentRuntime) runInference(ctx context.Context, conversation []llm.Mes
 	callStart := time.Now()
 	message, err := llmClient.Messages().New(ctx, params)
 	logModelCall(log, callStart, string(params.Model), message, err)
+	ar.reportOutputTokens(runID, sessionID, message)
 
 	// THE SERVER'S COUNT IS THE COUNT. Our estimate is chars/4 and the
 	// serving tokenizer is not: French prose and JSON tool output came to
@@ -476,6 +477,7 @@ func (ar *AgentRuntime) runInference(ctx context.Context, conversation []llm.Mes
 				callStart = time.Now()
 				message, err = llmClient.Messages().New(ctx, params)
 				logModelCall(log, callStart, string(params.Model), message, err)
+				ar.reportOutputTokens(runID, sessionID, message)
 			}
 		}
 	}

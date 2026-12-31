@@ -284,9 +284,14 @@ func (m Model) renderThinkingBar() string {
 	}
 
 	// Animated spinner glyph + label + dim metadata.
+	// What the turn has written so far, then how full the context is: two
+	// token figures, each named.
 	meta := formatElapsed(elapsed)
+	if m.turnOutputTokens > 0 {
+		meta += " · ↓ " + formatTokens(m.turnOutputTokens)
+	}
 	if m.contextTokens > 0 {
-		meta += " · " + formatTokens(m.contextTokens)
+		meta += " · " + formatTokensShort(m.contextTokens) + " context"
 	}
 	meta += " · esc to interrupt"
 

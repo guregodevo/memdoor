@@ -44,6 +44,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// ask a question (that has its own "?" in the title).
 	if !wasBusy && nm.working() {
 		nm.lastOutcome = windowStatus{} // the last run's failure is over
+		nm.turnOutputTokens = 0         // the count is the turn's
 		if c := cmuxTurnStarted(); c != nil {
 			cmd = tea.Batch(cmd, c)
 		}
@@ -1067,6 +1068,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if !m.busy() && len(m.queued) > 0 {
 			return m, m.flushQueue()
 		}
+		return m, nil
+
+	case outputTokensMsg:
+		m.turnOutputTokens += msg.tokens
 		return m, nil
 
 	case contextUpdateMsg:

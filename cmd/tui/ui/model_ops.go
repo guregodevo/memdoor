@@ -586,6 +586,9 @@ type freshMsg struct {
 	handoff string
 }
 
+// outputTokensMsg is what one finished model call of the turn wrote.
+type outputTokensMsg struct{ tokens int }
+
 // rewoundMsg carries the gateway's answer to /rewind: the turns asked for and
 // the prompt of the oldest one dropped, "" when this window did not send it.
 type rewoundMsg struct {
