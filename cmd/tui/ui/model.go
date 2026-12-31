@@ -188,6 +188,8 @@ type Model struct {
 	decisionsOff    bool              // no decision model: the hint says how to connect one
 	background      bool              // a page not showing (pages.go): nothing printed to scrollback
 	page            int               // this page's index in the App (pages.go)
+	screen          *screenRows       // which call a screen row belongs to (screen_rows.go); nil outside an App
+	mouseOff        bool              // /mouse or MEMDOOR_MOUSE=off: no click, the wheel is the terminal's
 	paged           bool              // the page runs inside an App: websocket messages are tagged
 	pendingQuestion *pendingQuestion  // interactive ask_user_question awaiting the user's choice
 	questionQueue   []pendingQuestion // workflow questions queued while a picker is open (workflow_question.go)
@@ -265,7 +267,10 @@ type Message struct {
 	// they show for streaming tools and not for instant ones. LiveOutput
 	// accumulates the live tail WHILE it runs (cleared on completion, when the
 	// final ToolOutput takes over); ToolTook is the wall time, set on completion.
-	Streamed   bool
+	Streamed bool
+	// Expanded is a frame a click opened: drawn whole, as ctrl+o draws every
+	// frame, and out of the run that counted it (call_click.go).
+	Expanded   bool
 	LiveOutput string
 	ToolTook   time.Duration
 	// ToolDone is set when the result lands. The spinner used to mean "no
@@ -306,6 +311,7 @@ func loadSlashCommands(agent string) []string {
 		"/usage",         // what this workspace has used this month
 		"/files",         // the project's files, what this conversation touched first (ctrl+f)
 		"/graph",         // this turn as a graph: reads, edits, runs and what each depended on (ctrl+g)
+		"/mouse",         // the mouse off or on: a click on a tool call expands it
 		"/mcp",           // the MCP servers the coder can use: add, sign in, state
 		"/update",        // install the published build
 		"/dir",           // re-root the session on another directory

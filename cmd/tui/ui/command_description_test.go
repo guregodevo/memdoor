@@ -36,11 +36,11 @@ func TestACommandWithNoDescriptionIsUnchanged(t *testing.T) {
 
 func TestALongCommandUnderADescriptionIsCutToOneRow(t *testing.T) {
 	long := strings.Repeat("x", 400)
-	collapsed := stripANSI(commandLine(`{"command":"`+long+`","description":"d"}`, 100, false))
+	collapsed := stripANSI(commandLine(`{"command":"`+long+`","description":"d"}`, 100, false, ""))
 	if n := len([]rune(collapsed)); n > 100 {
 		t.Fatalf("the command row is %d wide in a 100-column window", n)
 	}
-	expanded := stripANSI(commandLine(`{"command":"`+long+`","description":"d"}`, 100, true))
+	expanded := stripANSI(commandLine(`{"command":"`+long+`","description":"d"}`, 100, true, ""))
 	if !strings.Contains(expanded, long) {
 		t.Fatal("ctrl+o shows the whole command")
 	}

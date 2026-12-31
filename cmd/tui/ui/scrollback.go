@@ -3,6 +3,7 @@ package ui
 import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"strings"
 )
 
 // scrollback: settled messages are printed ONCE to the terminal and never
@@ -144,13 +145,19 @@ func settled(msg Message) bool {
 // its payload in an unexported message, so this is also the only seam a test
 // can assert the printed bytes through.
 func (m Model) nextFlush() (chunk string, through int) {
+	chunk, _, through = m.nextFlushOwned()
+	return chunk, through
+}
+
+// nextFlushOwned is nextFlush with the message each printed line belongs to.
+func (m Model) nextFlushOwned() (chunk string, owners []int, through int) {
 	n := m.settledCount()
 	if n <= m.printedThrough {
-		return "", m.printedThrough
+		return "", nil, m.printedThrough
 	}
-	chunk = m.renderRange(m.printedThrough, n)
+	chunk, owners = m.renderOwned(m.printedThrough, n)
 	if chunk == "" {
-		return "", n
+		return "", nil, n
 	}
 	// The seam: renderMessages joins blocks with a blank line, and that join
 	// disappears at the boundary between what was printed and what is still
@@ -159,14 +166,14 @@ func (m Model) nextFlush() (chunk string, through int) {
 	if n < len(m.messages) && !(m.messages[n].Role == "tool_call" && m.messages[n-1].Role == "tool_call") {
 		chunk += "\n"
 	}
-	return chunk, n
+	return chunk, owners, n
 }
 
 // flushSettled prints the newly-settled prefix to the terminal and advances the
 // watermark. It returns the updated model and the print command, which the
 // caller batches with whatever else the update produced.
 func (m Model) flushSettled() (Model, tea.Cmd) {
-	chunk, through := m.nextFlush()
+	chunk, owners, through := m.nextFlushOwned()
 	if through <= m.printedThrough {
 		return m, nil
 	}
@@ -190,6 +197,7 @@ func (m Model) flushSettled() (Model, tea.Cmd) {
 	if chunk == "" {
 		return m, nil
 	}
+	m.screen.print(m.page, chunk, owners)
 	return m, tea.Println(chunk)
 }
 
@@ -197,17 +205,32 @@ func (m Model) flushSettled() (Model, tea.Cmd) {
 // renderMessages uses, so a block reads identically whether it was printed to
 // scrollback or drawn in the viewport.
 func (m Model) renderRange(lo, hi int) string {
+	text, _ := m.renderOwned(lo, hi)
+	return text
+}
+
+// renderOwned is renderRange with, for each line drawn, the message it
+// belongs to: noOwner for a line between two blocks. A run of quiet calls is
+// its first call's line.
+func (m Model) renderOwned(lo, hi int) (string, []int) {
 	var blocks []string
 	var roles []string
+	var owners []int
 	for i := lo; i < hi && i < len(m.messages); i++ {
 		block := m.renderBlock(i, m.messages[i])
 		if block == "" {
 			continue
 		}
+		if n := len(blocks); n > 0 && !(m.messages[i].Role == "tool_call" && roles[n-1] == "tool_call") {
+			owners = append(owners, noOwner)
+		}
+		for range strings.Count(block, "\n") + 1 {
+			owners = append(owners, i)
+		}
 		blocks = append(blocks, block)
 		roles = append(roles, m.messages[i].Role)
 	}
-	return joinBlocks(blocks, roles)
+	return joinBlocks(blocks, roles), owners
 }
 
 // joinBlocks is the transcript's separator rule, in one place: a blank line

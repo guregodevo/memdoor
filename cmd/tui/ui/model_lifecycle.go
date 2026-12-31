@@ -58,7 +58,7 @@ func isNetworkCmd(cmd string) bool {
 	switch cmd {
 	case "/model-search",
 		"/usage", "/meter", "/model", "/update", "/remote", "/share", "/unshare",
-		"/clear", "/fresh", "/rewind", "/resume", "/compact", "/handoff", "/btw", "/search", "/mcp", "/w", "/workflow", "/connect", "/files", "/graph":
+		"/clear", "/fresh", "/rewind", "/resume", "/compact", "/handoff", "/btw", "/search", "/mcp", "/w", "/workflow", "/connect", "/files", "/graph", "/mouse":
 		return true
 	}
 	return strings.HasPrefix(cmd, "/workflow:")
@@ -161,6 +161,8 @@ func (m *Model) runNetworkCmd(fields []string) tea.Cmd {
 		return m.filesCommand(fields[1:])
 	case "/graph":
 		return m.turnGraphCommand()
+	case "/mouse":
+		return m.mouseCommand()
 	case "/clear", "/fresh":
 		// FRESH SESSION, KEEP THE TASK (session_fresh.go on the gateway): a
 		// long conversation full of old reads degrades every later turn. Both

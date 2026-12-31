@@ -22,6 +22,7 @@ var slashHelp = []struct{ usage, help string }{
 	{"/usage", "What this workspace has used this month: model requests, tokens, cost on your key"},
 	{"/files", "The project's files, what this conversation touched first (ctrl+f)"},
 	{"/graph", "This turn as a graph: reads, edits, runs and what each depended on (ctrl+g)"},
+	{"/mouse", "Turn the mouse off or on: on, a click on a tool call expands it to its whole command and output; off, the wheel scrolls the terminal's history"},
 	{"/mcp", "The MCP servers the coder can use: add one, sign in, see their state (/mcp add, login, test, on, off, remove, trust)"},
 	{"/update", "Install the newest memdoor build; the window restarts into this conversation"},
 	{"/dir", "Re-root the session on another directory (bare /dir shows the current one)"},

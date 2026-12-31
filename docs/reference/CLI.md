@@ -190,6 +190,7 @@ The slash commands of `memdoor` (the window). `/` lists them with what each does
 | `/usage` | What this workspace has used this month: model requests, tokens, cost on your key |
 | `/files` | The project's files, what this conversation touched first (ctrl+f) |
 | `/graph` | This turn as a graph: reads, edits, runs and what each depended on (ctrl+g) |
+| `/mouse` | Turn the mouse off or on: on, a click on a tool call expands it to its whole command and output; off, the wheel scrolls the terminal's history |
 | `/mcp` | The MCP servers the coder can use: add one, sign in, see their state (/mcp add, login, test, on, off, remove, trust) |
 | `/update` | Install the newest memdoor build; the window restarts into this conversation |
 | `/dir` | Re-root the session on another directory (bare /dir shows the current one) |
@@ -209,7 +210,7 @@ The slash commands of `memdoor` (the window). `/` lists them with what each does
 
 `/rewind` puts back the files the dropped turns changed, in a git repository: the gateway snapshots the project before and after each turn under `~/.memdoor/checkpoints` and never writes to the project's own repository. A file edited since the turn is left alone and named. `MEMDOOR_CHECKPOINTS=off` takes no snapshot.
 
-Keys: `Esc` interrupts a running turn; `Up` and `Down` recall the prompts sent from this directory, kept in `~/.memdoor/prompts.jsonl`; `Shift+Tab` switches the mode, auto (one turn) or team (the turn runs as team-solve); `ctrl+t` cycles the thinking effort, auto, low, medium, high; `ctrl+o` expands tool frames and a workflow's every step; `ctrl+f` is `/files`, `ctrl+g` is `/graph`, `ctrl+r` is `/search` with what is in the box as the query; `End` jumps to the latest message; `a` alone approves the gate this window's run waits at. The end of a turn and a question ring the terminal (a bell and a notification) when the window is out of focus, or when the terminal has never reported focus, as tmux does without `set -g focus-events on`.
+Keys: `Esc` interrupts a running turn; `Up` and `Down` recall the prompts sent from this directory, kept in `~/.memdoor/prompts.jsonl`; `Shift+Tab` switches the mode, auto (one turn) or team (the turn runs as team-solve); `ctrl+t` cycles the thinking effort, auto, low, medium, high; `ctrl+o` expands tool frames and a workflow's every step; a click on a tool call expands that call, a second click folds it; `ctrl+f` is `/files`, `ctrl+g` is `/graph`, `ctrl+r` is `/search` with what is in the box as the query; `End` jumps to the latest message; `a` alone approves the gate this window's run waits at. The end of a turn and a question ring the terminal (a bell and a notification) when the window is out of focus, or when the terminal has never reported focus, as tmux does without `set -g focus-events on`. The window captures the mouse for the click: the wheel does not scroll the terminal's history and a selection needs `Shift` (`Option` in iTerm2 and Terminal). `MEMDOOR_MOUSE=off` or `/mouse` turns the capture off.
 
 Custom commands are `.agents/commands/<name>.md` (`.claude/commands/` still works); skills are `.agents/skills/` in the project and `~/.memdoor/skills/` for every project, run as `/skill:<name> [args]`; an MCP server's prompt runs as `/<server>:<prompt> [args]`.
 

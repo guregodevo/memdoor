@@ -431,7 +431,7 @@ func formatTranscriptForCopy(msgs []Message) string {
 			view := viewFor(msg.ToolName)
 			b.WriteString("⏺ " + callLabel(view, msg.ToolInput, msg.ToolOutput, 120) + "\n")
 			// A described command: the command under its description, whole.
-			if line := commandLine(msg.ToolInput, 120, true); line != "" {
+			if line := commandLine(msg.ToolInput, 120, true, ""); line != "" {
 				b.WriteString(plainText(line) + "\n")
 			}
 			// The same rules the SCREEN uses, minus colour. /copy is how

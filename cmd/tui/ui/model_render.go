@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"memdoor/tools"
 	"regexp"
 	"sort"
@@ -112,6 +111,8 @@ func (m Model) renderMessage(msg Message) string {
 	// Tool call message (Claude Code style - no timestamp). The tool/bash line is
 	// grey (like claude-source renders the command), not blue.
 	if msg.Role == "tool_call" {
+		// A frame a click opened is drawn as ctrl+o draws them all.
+		m.expandTools = m.expandTools || msg.Expanded
 		toolStyle := lipgloss.NewStyle().
 			Foreground(lipgloss.Color(colDim))
 
@@ -149,37 +150,56 @@ func (m Model) renderMessage(msg Message) string {
 			styledCall = nameStyle.Render(toolCall[:i]) + toolStyle.Render(toolCall[i:])
 		}
 
+		// How long the call has run, or took: on its own line, after the
+		// words that say what it does. A command shows its clock from the
+		// start; any other tool once it streams output.
+		dim := lipgloss.NewStyle().Foreground(lipgloss.Color(colDim))
+		running := !msg.toolSettled()
+		var ran time.Duration
+		switch {
+		case running && (isCommand || msg.Streamed) && !msg.Timestamp.IsZero():
+			ran = time.Since(msg.Timestamp)
+		case !running && msg.Streamed:
+			ran = msg.ToolTook
+		}
 		var output strings.Builder
 		output.WriteString(marker + " " + styledCall)
+		if ran >= time.Second {
+			output.WriteString(dim.Render(" · " + formatElapsed(ran)))
+		}
+
+		// The command under its description. While it runs the line ends with
+		// what the call has to show so far: its time and the lines it printed.
+		tally := ""
+		if running && (msg.Streamed || ran >= time.Second) {
+			tally = runTally(ran, msg.LiveOutput)
+		}
+		line := ""
 		if isCommand {
-			if line := commandLine(msg.ToolInput, m.width, m.expandTools); line != "" {
-				output.WriteString("\n" + line)
-			}
+			line = commandLine(msg.ToolInput, m.width, m.expandTools, tally)
+		}
+		switch {
+		case line != "":
+			output.WriteString("\n" + line)
+		case running && msg.LiveOutput != "":
+			output.WriteString("\n" + dim.Render("  "+frameConnector+" ("+tally+")"))
 		}
 
 		// STREAMING TOOL (bash): while it runs, show a fixed-height, auto-following
 		// tail of its live output (newest lines pinned to the bottom, older ones
-		// scroll off the top) plus an Elapsed counter — so you watch a long or
-		// tail-like command happen instead of staring at a spinner. On completion
-		// LiveOutput is cleared and the compact result below takes over.
-		if !msg.toolSettled() {
-			dim := lipgloss.NewStyle().Foreground(lipgloss.Color(colDim))
-			if msg.LiveOutput != "" {
-				lines := strings.Split(strings.TrimRight(msg.LiveOutput, "\n"), "\n")
-				total := len(lines)
-				if len(lines) > liveTailLines {
-					lines = lines[len(lines)-liveTailLines:]
-				}
-				output.WriteString("\n" + dim.Render(fmt.Sprintf("  ⎿ live · %d lines", total)))
-				for _, ln := range lines {
-					if m.width > 10 && len([]rune(ln)) > m.width-6 {
-						ln = string([]rune(ln)[:m.width-9]) + "..."
-					}
-					output.WriteString("\n" + dim.Render("     "+ln))
-				}
+		// scroll off the top), so you watch a long or tail-like command happen
+		// instead of staring at a spinner. On completion LiveOutput is cleared
+		// and the compact result below takes over.
+		if running && msg.LiveOutput != "" {
+			lines := strings.Split(strings.TrimRight(msg.LiveOutput, "\n"), "\n")
+			if len(lines) > liveTailLines && !m.expandTools {
+				lines = lines[len(lines)-liveTailLines:]
 			}
-			if msg.Streamed {
-				output.WriteString("\n" + dim.Render("  Elapsed: "+formatElapsed(time.Since(msg.Timestamp))))
+			for _, ln := range lines {
+				if m.width > 10 && len([]rune(ln)) > m.width-6 {
+					ln = string([]rune(ln)[:m.width-9]) + "..."
+				}
+				output.WriteString("\n" + dim.Render("     "+ln))
 			}
 		}
 
@@ -237,12 +257,6 @@ func (m Model) renderMessage(msg Message) string {
 				}
 				output.WriteString(resultBlock(body, 8, m.expandTools))
 			}
-		}
-
-		// Took: wall time of a finished streaming tool call.
-		if msg.Streamed && msg.ToolTook > 0 {
-			took := lipgloss.NewStyle().Foreground(lipgloss.Color(colDim))
-			output.WriteString("\n" + took.Render("  Took: "+formatElapsed(msg.ToolTook)))
 		}
 
 		return output.String()

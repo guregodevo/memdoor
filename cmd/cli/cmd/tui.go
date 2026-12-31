@@ -221,18 +221,24 @@ func runTUI(opts tuiOptions) error {
 		}
 		model := ui.NewPage(first)
 		app := ui.NewApp(model, newPage)
-		// Neither the altscreen nor mouse capture, and the two go together.
-		// Settled messages are printed to real terminal scrollback
-		// (ui/scrollback.go), which tea.Println can only do outside the
-		// altscreen; and capturing the mouse would swallow the wheel, so the
-		// scrollback we just gained could not be scrolled. Everything that used
-		// to need a click has a key or a slash command: the /model picker takes
-		// arrows and Enter.
+		// No altscreen: settled messages are printed to real terminal
+		// scrollback (ui/scrollback.go), which tea.Println can only do
+		// outside it. The mouse is captured, so that a click on a tool call
+		// expands it (ui/call_click.go); the cost is that the wheel no longer
+		// scrolls that scrollback and a selection needs Shift or Option.
+		// MEMDOOR_MOUSE=off or /mouse gives both back.
 		// Frames are written through the synchronized-output bracket so the
 		// terminal applies each repaint atomically — see ui/sync_writer.go.
 		// WithReportFocus: the window learns when it loses focus, so the end of a
 		// turn rings only when nobody is looking (ui/window_title.go).
-		p := tea.NewProgram(app, tea.WithOutput(ui.NewSyncWriter(os.Stdout)), tea.WithReportFocus())
+		if row, ok := ui.CursorRow(); ok && ui.MouseWanted() {
+			app = app.StartingAt(row)
+		}
+		options := []tea.ProgramOption{tea.WithOutput(ui.NewSyncWriter(os.Stdout)), tea.WithReportFocus()}
+		if ui.MouseWanted() {
+			options = append(options, tea.WithMouseCellMotion())
+		}
+		p := tea.NewProgram(app, options...)
 		// Goroutine: bubbletea's msgs channel is unbuffered with no reader until
 		// Run() starts, so a direct p.Send here deadlocks before the first render.
 		go p.Send(ui.SetProgramMsg{Program: p})
