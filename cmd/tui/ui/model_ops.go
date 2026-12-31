@@ -83,7 +83,10 @@ type PageConfig struct {
 	Agent            string
 	Poster           func(agent, workspace, text string) error
 	Ops              Ops
-	Resume           Resume
+	// History keeps the prompts sent, for Up and Down in the box
+	// (prompt_history.go); nil keeps them for this window only.
+	History PromptHistory
+	Resume  Resume
 	// Page is this page's index in the App (pages.go); Paged says the page
 	// runs inside one, so the websocket's messages are tagged with it.
 	Page  int
@@ -162,6 +165,8 @@ func NewPage(cfg PageConfig) Model {
 		agents:         cfg.Ops.Agents,
 		remote:         cfg.Ops.Remote,
 		share:          cfg.Ops.Share,
+		history:        historyOf(cfg.History),
+		recallAt:       notRecalling,
 		fresh:          cfg.Ops.Fresh,
 		rewind:         cfg.Ops.Rewind,
 		conversations:  cfg.Ops.Conversations,

@@ -44,6 +44,10 @@ type Model struct {
 	agents             func() (string, error)                           // /agents — the gateway's agents, fetched with the person's token
 	remote             func(arg string) (string, error)                 // /remote — this conversation on another device
 	share              func(arg string) (string, error)                 // /share, /unshare — a read-only link to this conversation
+	history            PromptHistory                                    // the prompts sent from each directory (prompt_history.go)
+	recalled           []string                                         // this directory's prompts, read when Up starts recalling
+	recallAt           int                                              // the recalled prompt in the box; notRecalling while typing
+	recallDraft        string                                           // what was being typed when recalling started: Down returns to it
 	fresh              func(agent string) error                         // /fresh, /clear — wipe the agent's memory of this conversation
 	rewind             func(agent string, turns int) error              // /rewind — drop the agent's last turns of this conversation
 	conversations      func() ([]Conversation, error)                   // /resume — this project's other conversations
