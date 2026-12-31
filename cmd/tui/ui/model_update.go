@@ -478,6 +478,11 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.openFilesPanel("")
 			return m, nil
 
+		case tea.KeyCtrlR:
+			// /search from the keyboard: what is in the box is the query,
+			// and an empty box gets the command to type one after.
+			return m, m.searchKey()
+
 		case tea.KeyCtrlG:
 			// This turn as a graph: what depended on what, what failed.
 			m.openTurnGraph()
