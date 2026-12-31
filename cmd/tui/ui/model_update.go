@@ -49,7 +49,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 	// A question blocks the turn on the person: tell them if they are away.
-	if m.pendingQuestion == nil && nm.pendingQuestion != nil && nm.blurred {
+	if m.pendingQuestion == nil && nm.pendingQuestion != nil && nm.away() {
 		cmd = tea.Batch(cmd, ring(nm.windowStatus().endNote(nm.sessionTitle())))
 	}
 	if wasBusy && !nm.working() && nm.pendingQuestion == nil {
@@ -94,11 +94,11 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// (window_title.go): a key or the window regaining focus clears the ✓.
 	switch msg.(type) {
 	case tea.FocusMsg:
-		m.blurred = false
+		m.blurred, m.focusReported = false, true
 		m.seen()
 		return m, nil
 	case tea.BlurMsg:
-		m.blurred = true
+		m.blurred, m.focusReported = true, true
 		return m, nil
 	case tea.KeyMsg:
 		m.seen()

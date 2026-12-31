@@ -103,7 +103,7 @@ func TestTheEndOfATurnIsSignalledUntilSeen(t *testing.T) {
 	}
 	page := func(blurred bool) Model {
 		m := NewPage(PageConfig{GatewayAddr: "http://x", Workspace: "w", ChannelID: "c", Agent: "coder"})
-		m.turnRunning, m.blurred = true, blurred
+		m.turnRunning, m.blurred, m.focusReported = true, blurred, true
 		return m
 	}
 	finish := func(m Model) (Model, bool) {
@@ -125,6 +125,19 @@ func TestTheEndOfATurnIsSignalledUntilSeen(t *testing.T) {
 	away := page(true)
 	if (&away).turnEnded() == nil {
 		t.Error("a turn that ends while the window is out of focus must ring")
+	}
+
+	// A terminal that has never reported focus (tmux with focus-events off):
+	// nothing says the person is looking, so the end rings. Its first report
+	// settles it.
+	unknown := page(false)
+	unknown.focusReported = false
+	if (&unknown).turnEnded() == nil {
+		t.Error("a turn that ends with focus never reported must ring")
+	}
+	reported, _ := unknown.Update(tea.FocusMsg{})
+	if focused := reported.(Model); (&focused).turnEnded() != nil {
+		t.Error("after a focus report the window in focus must not ring")
 	}
 
 	// The ✓ clears when the person is back: a key...
