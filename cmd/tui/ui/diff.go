@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"memdoor/pkg/shell"
 )
@@ -227,10 +228,48 @@ func numberHunk(hunk []string, header string, echo map[int]string, nums []int) {
 	}
 }
 
+const (
+	// diffLead is the columns before a diff row's text: the indent, the
+	// gutter bar and a space. diffNumberedLead has the line number as well.
+	diffLead         = 4
+	diffNumberedLead = diffLead + 4
+	// diffMinRoom keeps a row readable in a window narrower than its lead.
+	diffMinRoom = 20
+	// diffTab is a tab in a diff row. A terminal draws a tab to its next
+	// stop, which no width can be measured from.
+	diffTab = "    "
+)
+
+// diffRows is one line of a diff as the rows it takes in the window: wrapped
+// at room columns, between words where it can. A line written whole and wider than the
+// window is wrapped by the terminal, and what comes under it is drawn over
+// the part that wrapped (live 2026-12-31: a table row of 230 columns in a
+// refused patch, its end under the error's first line). room <= 0 is a width
+// not known: the line is left whole.
+func diffRows(line string, room int) []string {
+	if room <= 0 {
+		return []string{line}
+	}
+	line = strings.ReplaceAll(line, "\t", diffTab)
+	room = max(room, diffMinRoom)
+	if ansi.StringWidth(line) <= room {
+		return []string{line}
+	}
+	return strings.Split(ansi.Wrap(line, room, ""), "\n")
+}
+
+// diffHead is a diff's header cut to one row of room columns.
+func diffHead(text string, room int) string {
+	if room <= 0 {
+		return text
+	}
+	return ansi.Truncate(text, max(room, diffMinRoom), "…")
+}
+
 // renderDiff draws an apply_patch body with the line numbers the tool's result
 // gives. Capped unless the frame is expanded (ctrl+o), and the cap is
 // announced rather than silent.
-func renderDiff(patch, output string, expand, failed bool) string {
+func renderDiff(patch, output string, expand, failed bool, width int) string {
 	lines := strings.Split(strings.TrimRight(patch, "\n"), "\n")
 
 	added, removed := 0, 0
@@ -268,12 +307,17 @@ func renderDiff(patch, output string, expand, failed bool) string {
 		// Say so in the header, where the eye lands, not only in the error line
 		// below the hunk.
 		b.WriteString("  " + frameConnector + " " +
-			lipgloss.NewStyle().Foreground(lipgloss.Color(colErr)).Bold(true).Render(op+" "+path+" — not applied"))
+			lipgloss.NewStyle().Foreground(lipgloss.Color(colErr)).Bold(true).Render(diffHead(op+" "+path+" — not applied", width-diffLead)))
 	} else {
-		b.WriteString("  " + frameConnector + " " + head.Render(op+" "+path))
+		counts := ""
 		if added > 0 || removed > 0 {
-			b.WriteString("  " + plus.Render(fmt.Sprintf("+%d", added)) + " " + minus.Render(fmt.Sprintf("−%d", removed)))
+			counts = "  " + plus.Render(fmt.Sprintf("+%d", added)) + " " + minus.Render(fmt.Sprintf("−%d", removed))
 		}
+		room := width
+		if width > 0 {
+			room = max(width-diffLead-ansi.StringWidth(counts), 1)
+		}
+		b.WriteString("  " + frameConnector + " " + head.Render(diffHead(op+" "+path, room)) + counts)
 	}
 
 	// The body is everything but the `*** …` control lines, which the header
@@ -308,14 +352,18 @@ func renderDiff(patch, output string, expand, failed bool) string {
 		if nums[i] > 0 {
 			num = fmt.Sprintf("%4d", nums[i])
 		}
-		b.WriteString("\n  " + gutter.Render("▏") + lineNo.Render(num) + " ")
+		style := ctxLine
 		switch {
 		case strings.HasPrefix(line, "+"):
-			b.WriteString(addLine.Render(line))
+			style = addLine
 		case strings.HasPrefix(line, "-"):
-			b.WriteString(delLine.Render(line))
-		default:
-			b.WriteString(ctxLine.Render(line))
+			style = delLine
+		}
+		for j, row := range diffRows(line, width-diffNumberedLead) {
+			if j > 0 {
+				num = "    "
+			}
+			b.WriteString("\n  " + gutter.Render("▏") + lineNo.Render(num) + " " + style.Render(row))
 		}
 	}
 
@@ -371,7 +419,7 @@ func unwrapPatch(raw string) string {
 
 // renderEditResult draws an edit_file RESULT — the tool's own line-numbered
 // hunk, whose first line is a "Updated <path>" summary.
-func renderEditResult(out string) string {
+func renderEditResult(out string, width int) string {
 	var (
 		head    = lipgloss.NewStyle().Foreground(lipgloss.Color(colWrite)).Bold(true)
 		addLine = lipgloss.NewStyle().Foreground(lipgloss.Color(diffAddFG)).Background(lipgloss.Color(diffAddBG))
@@ -383,17 +431,18 @@ func renderEditResult(out string) string {
 	var b strings.Builder
 	for i, line := range strings.Split(out, "\n") {
 		if i == 0 {
-			b.WriteString("  " + head.Render(line))
+			b.WriteString("  " + head.Render(diffHead(line, width-len("  "))))
 			continue
 		}
-		b.WriteString("\n  " + gutter.Render("▏"))
+		style := ctxLine
 		switch {
 		case strings.HasPrefix(line, "+"):
-			b.WriteString(addLine.Render(" " + line))
+			style = addLine
 		case strings.HasPrefix(line, "-"):
-			b.WriteString(delLine.Render(" " + line))
-		default:
-			b.WriteString(ctxLine.Render(" " + line))
+			style = delLine
+		}
+		for _, row := range diffRows(line, width-diffLead) {
+			b.WriteString("\n  " + gutter.Render("▏") + style.Render(" "+row))
 		}
 	}
 	return b.String()
