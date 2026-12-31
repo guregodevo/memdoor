@@ -258,6 +258,16 @@ func runTUI(opts tuiOptions) error {
 			}
 			return nil
 		}
+		if a, ok := final.(ui.App); ok && a.ResumeInto() != "" {
+			// /resume chose another conversation (ui/resume.go): the one
+			// left behind keeps its line, and the window opens on the other.
+			fmt.Println(resumeLine(channelID))
+			r, ferr := findSessionByID(loadSessionIndex(), a.ResumeInto())
+			if ferr != nil {
+				return ferr
+			}
+			return runTUI(resumeOptions(r))
+		}
 		// The way back in, printed where the eye lands after the window
 		// closes (the maintainer, 2026-10-03: "when the user exits we should see the
 		// resume command").

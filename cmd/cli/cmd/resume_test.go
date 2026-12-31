@@ -173,3 +173,39 @@ func TestSessionKeyListedAs(t *testing.T) {
 		}
 	}
 }
+
+// The window's /resume lists this directory's conversations without the one
+// it is on, and names one by row or by id as `memdoor resume` does.
+func TestTheWindowsConversations(t *testing.T) {
+	testenv.Home(t)
+	recordSession(sessionRecord{ChannelID: "aaaa1111-old", Title: "fix the login bug", Dir: "/proj"})
+	recordSession(sessionRecord{ChannelID: "bbbb2222-now", Title: "the one on screen", Dir: "/proj"})
+	recordSession(sessionRecord{ChannelID: "cccc3333-elsewhere", Title: "another project", Dir: "/other"})
+
+	rows := otherConversations("/proj", "bbbb2222-now")
+	if len(rows) != 1 || rows[0].ID != "aaaa1111-old" || !strings.Contains(rows[0].Label, "fix the login bug") || !strings.Contains(rows[0].Label, shortID("aaaa1111-old")) {
+		t.Fatalf("this directory's other conversations: %+v", rows)
+	}
+
+	if c, err := namedConversation("/proj", "bbbb2222-now", "cccc3333"); err != nil || c.ID != "cccc3333-elsewhere" {
+		t.Fatalf("by id, from another directory: %+v %v", c, err)
+	}
+	// Rows count as `memdoor resume` prints them, the current one included.
+	var onScreen, other string
+	for i, r := range sessionsFor("/proj") {
+		if r.ChannelID == "bbbb2222-now" {
+			onScreen = string(rune('1' + i))
+		} else {
+			other = string(rune('1' + i))
+		}
+	}
+	if c, err := namedConversation("/proj", "bbbb2222-now", other); err != nil || c.ID != "aaaa1111-old" {
+		t.Fatalf("by row: %+v %v", c, err)
+	}
+	if _, err := namedConversation("/proj", "bbbb2222-now", onScreen); err == nil || !strings.Contains(err.Error(), "already on that conversation") {
+		t.Fatalf("the conversation on screen: %v", err)
+	}
+	if _, err := namedConversation("/proj", "bbbb2222-now", "zzzz9999"); err == nil {
+		t.Fatal("an id nobody has was found")
+	}
+}

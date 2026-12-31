@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -37,6 +38,8 @@ type Ops struct {
 	Share          func(arg string) (string, error)                 // /share, /unshare
 	Fresh          func(agent string) error                         // /fresh, /clear: wipe the agent's memory of this conversation
 	Rewind         func(agent string, turns int) error              // /rewind [N]: drop the agent's last N turns of this conversation
+	Conversations  func() ([]Conversation, error)                   // /resume: this project's other conversations, newest first
+	Conversation   func(arg string) (Conversation, error)           // /resume <n or id>: that one, as `memdoor resume <n or id>` finds it
 	Compact        func(agent, focus string) (string, error)        // /compact [focus]: summarize the conversation now
 	Handoff        func(agent string) (string, error)               // /handoff [request]: summarize, then start over from it
 	SideAnswer     func(agent, question string) (string, error)     // /btw <question>: answered beside the turn, nothing saved
@@ -161,6 +164,8 @@ func NewPage(cfg PageConfig) Model {
 		share:          cfg.Ops.Share,
 		fresh:          cfg.Ops.Fresh,
 		rewind:         cfg.Ops.Rewind,
+		conversations:  cfg.Ops.Conversations,
+		conversation:   cfg.Ops.Conversation,
 		compact:        cfg.Ops.Compact,
 		handoff:        cfg.Ops.Handoff,
 		sideAnswer:     cfg.Ops.SideAnswer,
@@ -487,6 +492,13 @@ func (m *Model) answerQuestion(selected string) tea.Cmd {
 	m.pendingQuestion = nil
 	if q == nil {
 		return nil
+	}
+	if q.local != nil {
+		cmd := q.local(m, slices.Index(q.options, selected))
+		m.nextQuestion()
+		m.viewport.SetContent(m.renderMessages())
+		m.gotoBottom()
+		return cmd
 	}
 	if m.ws != nil {
 		_ = m.ws.SendAnswer(q.id, selected)

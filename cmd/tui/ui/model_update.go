@@ -339,6 +339,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case k.Type == tea.KeyEnter:
 			return m, m.answerQuestion(q.options[q.index])
+		case k.Type == tea.KeyEsc && q.local != nil:
+			m.pendingQuestion = nil
+			cmd := q.local(&m, -1)
+			m.nextQuestion()
+			m.viewport.SetContent(m.renderMessages())
+			m.gotoBottom()
+			return m, cmd
 		case k.Type == tea.KeyEsc:
 			return m, m.answerQuestion(q.options[q.index])
 		case k.Type == tea.KeyRunes && len(k.Runes) == 1 && k.Runes[0] >= '1' && k.Runes[0] <= '9':
@@ -795,6 +802,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.viewport.SetContent(m.renderMessages())
 		m.gotoBottom()
 		return m, nil
+	case conversationsMsg:
+		return m, m.resumeAnswered(msg)
 
 	case clearedMsg:
 		if msg.err != nil {

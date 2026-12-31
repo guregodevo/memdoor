@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"memdoor/cmd/tui/ui"
 	"memdoor/pkg/shared"
 	"net/url"
 	"os"
@@ -202,20 +203,70 @@ every one.`,
 			return resumeHeadless(r, limit, follow)
 		}
 		fmt.Printf("Resuming %q (%s, %d turns)\n", r.Title, humanSince(r.UpdatedAt), r.Turns)
-		// The directory the conversation was recorded in: on a gateway
-		// elsewhere it is that machine's, and the window resumes there.
-		resumeDir := ""
-		if _, local := localGatewayPort(); !local {
-			resumeDir = r.Dir
-		}
-		return runTUI(tuiOptions{
-			resumeChannel:   r.ChannelName,
-			resumeChannelID: r.ChannelID,
-			resumeTitle:     r.Title,
-			workspace:       r.Workspace,
-			dir:             resumeDir,
-		})
+		return runTUI(resumeOptions(r))
 	},
+}
+
+// resumeOptions opens the window on a recorded conversation.
+func resumeOptions(r sessionRecord) tuiOptions {
+	// The directory the conversation was recorded in: on a gateway
+	// elsewhere it is that machine's, and the window resumes there.
+	resumeDir := ""
+	if _, local := localGatewayPort(); !local {
+		resumeDir = r.Dir
+	}
+	return tuiOptions{
+		resumeChannel:   r.ChannelName,
+		resumeChannelID: r.ChannelID,
+		resumeTitle:     r.Title,
+		workspace:       r.Workspace,
+		dir:             resumeDir,
+	}
+}
+
+// conversationRow is a recorded conversation as the window's /resume shows
+// it: when it was last used, its first prompt, its short id.
+func conversationRow(r sessionRecord) ui.Conversation {
+	title := r.Title
+	if title == "" {
+		title = "(no prompt yet)"
+	}
+	if len([]rune(title)) > 56 {
+		title = string([]rune(title)[:55]) + "…"
+	}
+	return ui.Conversation{ID: r.ChannelID, Label: fmt.Sprintf("%s · %s · %s", humanSince(r.UpdatedAt), title, shortID(r.ChannelID))}
+}
+
+// otherConversations are the conversations recorded in dir, newest first,
+// without the one the window is on.
+func otherConversations(dir, current string) []ui.Conversation {
+	var rows []ui.Conversation
+	for _, r := range sessionsFor(dir) {
+		if r.ChannelID != current {
+			rows = append(rows, conversationRow(r))
+		}
+	}
+	return rows
+}
+
+// namedConversation is what /resume <n or id> names, found as `memdoor
+// resume <n or id>` finds it: a row of dir's list, else an id from the whole
+// index. The conversation the window is on is refused.
+func namedConversation(dir, current, arg string) (ui.Conversation, error) {
+	recs := sessionsFor(dir)
+	var r sessionRecord
+	if n, err := strconv.Atoi(arg); err == nil && n >= 1 && n <= len(recs) {
+		r = recs[n-1]
+	} else {
+		var ferr error
+		if r, ferr = findSessionByID(loadSessionIndex(), arg); ferr != nil {
+			return ui.Conversation{}, ferr
+		}
+	}
+	if r.ChannelID == current {
+		return ui.Conversation{}, fmt.Errorf("this window is already on that conversation")
+	}
+	return conversationRow(r), nil
 }
 
 // resumeWorkspace is the workspace a recorded conversation opens in. The

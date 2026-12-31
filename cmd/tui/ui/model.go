@@ -46,6 +46,8 @@ type Model struct {
 	share              func(arg string) (string, error)                 // /share, /unshare — a read-only link to this conversation
 	fresh              func(agent string) error                         // /fresh, /clear — wipe the agent's memory of this conversation
 	rewind             func(agent string, turns int) error              // /rewind — drop the agent's last turns of this conversation
+	conversations      func() ([]Conversation, error)                   // /resume — this project's other conversations
+	conversation       func(arg string) (Conversation, error)           // /resume <n or id>
 	compact            func(agent, focus string) (string, error)        // /compact [focus] — summarize the conversation now
 	handoff            func(agent string) (string, error)               // /handoff [request] — summarize, then start over from it
 	sideAnswer         func(agent, question string) (string, error)     // /btw <question> — answered beside the turn, nothing saved
@@ -70,6 +72,7 @@ type Model struct {
 	mcpPrompts         map[string]MCPPrompt                             // the servers' prompts, by /server:prompt
 	mcpSeen            map[string]bool                                  // every MCP server name the panel has reported
 	updateOp           func() (string, error)                           // /update — install the published build (update.go)
+	resumeInto         string                                           // /resume chose this conversation: the window closes and reopens on it (resume.go)
 	restartAfterUpdate bool                                             // the new binary is in place: re-exec into this conversation
 	updating           bool                                             // /update is installing: the gateway it stops is restarting, not lost
 	status             Status                                           // last status, rendered in the footer
@@ -199,6 +202,11 @@ type pendingQuestion struct {
 	question string
 	options  []string
 	index    int // highlighted option
+	// local: the window's own question (/resume). The choice goes here and
+	// not to the gateway; -1 is Esc, which closes it and chooses nothing. It
+	// is handed the model of the keypress: Update works on a copy, so one
+	// captured when the question was asked is no longer the window's.
+	local func(m *Model, choice int) tea.Cmd
 }
 
 // questionMsg is delivered when the agent asks an interactive question.
@@ -297,6 +305,7 @@ func loadSlashCommands(agent string) []string {
 		"/clear",         // wipe the agent's memory of this conversation
 		"/fresh",         // a clean session: the agent forgets this conversation; with a request, sends it
 		"/rewind",        // drop the last turn (or /rewind N) from what the agent remembers
+		"/resume",        // another conversation of this project: a picker, or /resume <n or id>
 		"/exit", "/quit", // the same door, both names people type
 		"/help",
 	}
