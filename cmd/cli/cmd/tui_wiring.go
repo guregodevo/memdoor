@@ -125,6 +125,13 @@ func (w *tuiWiring) baseConfig(agent, chID, chName string, page int) ui.PageConf
 					"workspace": wsID, "channel_id": chID, "agent": agent,
 				})
 			},
+			// /rewind: the gateway drops the agent's last turns of this
+			// conversation (gateway/session_rewind.go).
+			Rewind: func(agent string, turns int) error {
+				return c.PostExpectOK("/api/sessions/rewind", map[string]interface{}{
+					"workspace": wsID, "channel_id": chID, "agent": agent, "turns": turns,
+				})
+			},
 			Handoff: func(agent string) (string, error) {
 				var r struct {
 					Handoff string `json:"handoff"`

@@ -512,6 +512,7 @@ func Start(ctx context.Context, host string, port int, apiKey string, verbose bo
 	http.Handle("/api/models/check", addCORS(authMiddleware.Handler(http.HandlerFunc(server.handleModelCheck))))
 	http.Handle("/api/route", addCORS(authMiddleware.Handler(http.HandlerFunc(server.handleRoute))))                          // which rung answers a conversation, and a pin (route_handler.go)
 	http.Handle("/api/sessions/fresh", addCORS(authMiddleware.Handler(http.HandlerFunc(server.handleSessionFresh))))          // /fresh and /clear: wipe an agent's memory of a conversation (session_fresh.go)
+	http.Handle("/api/sessions/rewind", addCORS(authMiddleware.Handler(http.HandlerFunc(server.handleSessionRewindTurns))))   // /rewind: drop the last turns of an agent's memory of a conversation (session_rewind.go)
 	http.Handle("/api/sessions/compact", addCORS(authMiddleware.Handler(http.HandlerFunc(server.handleSessionCompact))))      // /compact: summarize the conversation now (session_compact.go)
 	http.Handle("/api/sessions/handoff", addCORS(authMiddleware.Handler(http.HandlerFunc(server.handleSessionHandoff))))      // /handoff: summarize, then start over from it (session_compact.go)
 	http.Handle("/api/sessions/btw", addCORS(authMiddleware.Handler(http.HandlerFunc(server.handleSessionSideAnswer))))       // /btw: a side question about the conversation, nothing saved (session_compact.go)

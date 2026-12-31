@@ -36,6 +36,7 @@ type Ops struct {
 	Remote         func(arg string) (string, error)                 // /remote, /remote off
 	Share          func(arg string) (string, error)                 // /share, /unshare
 	Fresh          func(agent string) error                         // /fresh, /clear: wipe the agent's memory of this conversation
+	Rewind         func(agent string, turns int) error              // /rewind [N]: drop the agent's last N turns of this conversation
 	Compact        func(agent, focus string) (string, error)        // /compact [focus]: summarize the conversation now
 	Handoff        func(agent string) (string, error)               // /handoff [request]: summarize, then start over from it
 	SideAnswer     func(agent, question string) (string, error)     // /btw <question>: answered beside the turn, nothing saved
@@ -159,6 +160,7 @@ func NewPage(cfg PageConfig) Model {
 		remote:         cfg.Ops.Remote,
 		share:          cfg.Ops.Share,
 		fresh:          cfg.Ops.Fresh,
+		rewind:         cfg.Ops.Rewind,
 		compact:        cfg.Ops.Compact,
 		handoff:        cfg.Ops.Handoff,
 		sideAnswer:     cfg.Ops.SideAnswer,
@@ -565,6 +567,14 @@ type freshMsg struct {
 	err  error
 	// handoff: the summary a /handoff started the conversation from.
 	handoff string
+}
+
+// rewoundMsg carries the gateway's answer to /rewind: the turns asked for and
+// the prompt of the oldest one dropped, "" when this window did not send it.
+type rewoundMsg struct {
+	turns  int
+	prompt string
+	err    error
 }
 
 // stopLocally is the screen's half of an interrupt: the turn stops drawing

@@ -618,6 +618,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.setTitle(text)
 				}
 
+				m.markTurn()
 				m.input.Reset()
 				m.viewport.SetContent(m.renderMessages())
 				m.gotoBottom()
@@ -788,6 +789,12 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.thinkingStartTime = time.Now()
 		// Start ticker to refresh thinking indicator
 		return m, m.tickThinking()
+
+	case rewoundMsg:
+		m.rewound(msg)
+		m.viewport.SetContent(m.renderMessages())
+		m.gotoBottom()
+		return m, nil
 
 	case clearedMsg:
 		if msg.err != nil {
