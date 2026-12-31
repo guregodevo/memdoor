@@ -1,0 +1,91 @@
+package ui
+
+import (
+	"fmt"
+	"strconv"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+// /rewind (#557): a turn that went wrong is dropped from what the agent
+// remembers, and its prompt comes back into the box to be changed and sent
+// again. The gateway drops the turns (POST /api/sessions/rewind); the screen
+// keeps what happened and says where the agent's memory now ends. Files the
+// dropped turns changed are not restored.
+
+// markTurn marks the newest user message as one sent to the agent.
+func (m *Model) markTurn() {
+	for i := len(m.messages) - 1; i >= 0; i-- {
+		if m.messages[i].Role == "user" {
+			m.messages[i].Turn = true
+			return
+		}
+	}
+}
+
+// turnPrompt is the prompt of the nth turn back that this window sent, ""
+// when it sent fewer (a resumed conversation's earlier turns are not marked).
+func (m *Model) turnPrompt(n int) string {
+	for i := len(m.messages) - 1; i >= 0; i-- {
+		if m.messages[i].Turn {
+			if n--; n == 0 {
+				return m.messages[i].Content
+			}
+		}
+	}
+	return ""
+}
+
+func (m *Model) rewindCommand(args []string) tea.Cmd {
+	if m.rewind == nil {
+		m.note("Rewind isn't available in this build.")
+		return nil
+	}
+	turns := 1
+	if len(args) > 0 {
+		n, err := strconv.Atoi(args[0])
+		if err != nil || n < 1 || len(args) > 1 {
+			m.note("/rewind drops the last turn from what the agent remembers; /rewind N drops the last N.")
+			return nil
+		}
+		turns = n
+	}
+	if m.busy() || len(m.queued) > 0 {
+		m.note("A turn is running: press Esc, then /rewind.")
+		return nil
+	}
+	op, agent, prompt := m.rewind, m.codeAgent, m.turnPrompt(turns)
+	return func() tea.Msg { return rewoundMsg{turns: turns, prompt: prompt, err: op(agent, turns)} }
+}
+
+// rewound shows the gateway's answer and puts the dropped prompt back.
+func (m *Model) rewound(msg rewoundMsg) {
+	if msg.err != nil {
+		m.note("Not rewound: " + msg.err.Error())
+		return
+	}
+	what := "the last turn"
+	if msg.turns > 1 {
+		what = fmt.Sprintf("the last %d turns", msg.turns)
+	}
+	m.note("Rewound: the agent no longer remembers " + what + ". Files those turns changed are as they left them.")
+	for n := msg.turns; n > 0; n-- {
+		m.unmarkLastTurn()
+	}
+	if msg.prompt != "" && m.input.Value() == "" {
+		m.input.SetValue(msg.prompt)
+		m.input.CursorEnd()
+		m.growInput()
+	}
+}
+
+// unmarkLastTurn takes the newest sent turn out of the count: it is dropped,
+// so a second /rewind counts back from the turn before it.
+func (m *Model) unmarkLastTurn() {
+	for i := len(m.messages) - 1; i >= 0; i-- {
+		if m.messages[i].Turn {
+			m.messages[i].Turn = false
+			return
+		}
+	}
+}

@@ -45,6 +45,7 @@ type Model struct {
 	remote             func(arg string) (string, error)                 // /remote — this conversation on another device
 	share              func(arg string) (string, error)                 // /share, /unshare — a read-only link to this conversation
 	fresh              func(agent string) error                         // /fresh, /clear — wipe the agent's memory of this conversation
+	rewind             func(agent string, turns int) error              // /rewind — drop the agent's last turns of this conversation
 	compact            func(agent, focus string) (string, error)        // /compact [focus] — summarize the conversation now
 	handoff            func(agent string) (string, error)               // /handoff [request] — summarize, then start over from it
 	sideAnswer         func(agent, question string) (string, error)     // /btw <question> — answered beside the turn, nothing saved
@@ -225,6 +226,7 @@ func (m Model) modeLabel() string {
 type Message struct {
 	Role       string // "user", "assistant", "tool_call", "tool_result"
 	Content    string
+	Turn       bool // a user message this window sent to the agent as a turn: what /rewind counts back over
 	Timestamp  time.Time
 	ToolID     string // tool_use id — identifies WHICH call this frame is
 	ToolName   string // For tool execution messages
@@ -294,6 +296,7 @@ func loadSlashCommands(agent string) []string {
 		"/copy",          // copy the last interaction to the clipboard
 		"/clear",         // wipe the agent's memory of this conversation
 		"/fresh",         // a clean session: the agent forgets this conversation; with a request, sends it
+		"/rewind",        // drop the last turn (or /rewind N) from what the agent remembers
 		"/exit", "/quit", // the same door, both names people type
 		"/help",
 	}
