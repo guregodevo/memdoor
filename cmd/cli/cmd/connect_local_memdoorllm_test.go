@@ -64,7 +64,7 @@ func TestInstallMemdoorllmUpdatesAnOldMemdoorllmOnlyWhereTheInstallerPutsIt(t *t
 	if err := installMemdoorllm(run, ours, fakeRelease(ours, sumOld, sumNew, &said, &recorded)); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{memdoorllmInstall, ours + " pull", ours + " serve --detach"}; fmt.Sprint(ran) != fmt.Sprint(want) {
+	if want := []string{memdoorllmInstall, shellWord(ours) + " pull", shellWord(ours) + " serve --detach"}; fmt.Sprint(ran) != fmt.Sprint(want) {
 		t.Fatalf("an old memdoorllm of the installer's is updated, then pulls and serves:\n got %q\nwant %q", ran, want)
 	}
 	if recorded != sumNew {
@@ -82,7 +82,7 @@ func TestInstallMemdoorllmUpdatesAnOldMemdoorllmOnlyWhereTheInstallerPutsIt(t *t
 		if err := installMemdoorllm(run, c.path, fakeRelease(ours, c.have, c.latest, &said, &recorded)); err != nil {
 			t.Fatal(err)
 		}
-		if len(ran) != 2 || ran[0] != c.path+" pull" || recorded != "" {
+		if len(ran) != 2 || ran[0] != shellWord(c.path)+" pull" || recorded != "" {
 			t.Fatalf("%+v: no installer, the memdoorllm there pulls and serves: %q (recorded %q)", c, ran, recorded)
 		}
 	}
@@ -103,7 +103,7 @@ func TestAFailedMemdoorllmUpdateKeepsTheMemdoorllmThere(t *testing.T) {
 	if err := installMemdoorllm(run, ours, fakeRelease(ours, sumOld, sumNew, &said, &recorded)); err != nil {
 		t.Fatalf("a failed update never fails the connect: %v", err)
 	}
-	if len(ran) != 3 || ran[1] != ours+" pull" || recorded != "" {
+	if len(ran) != 3 || ran[1] != shellWord(ours)+" pull" || recorded != "" {
 		t.Fatalf("after a failed update the old memdoorllm pulls and serves, nothing recorded: %q %q", ran, recorded)
 	}
 	if !strings.Contains(said.String(), "keeping "+ours) {

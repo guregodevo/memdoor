@@ -162,8 +162,14 @@ func listLocalRuntimes() (localRuntimeList, error) {
 	return list, err
 }
 
-// memdoorllmHome is where memdoorllm's installer puts the binary; the shell expands it.
-const memdoorllmHome = "$HOME/.local/bin/memdoorllm"
+// memdoorllmHome is where memdoorllm's installer puts the binary; the shell
+// expands it, inside double quotes so a home with a space stays one word.
+const memdoorllmHome = `"$HOME/.local/bin/memdoorllm"`
+
+// shellWord is s as one word of a sh command line, whatever it holds.
+func shellWord(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
 
 // memdoorllmPulled reads the model name from `memdoorllm pull`'s last line, "✓ NAME
 // installed" (or "is installed" when it was there already). Only name
@@ -190,20 +196,21 @@ func shellRunner(script string, tee io.Writer) error {
 // fits this machine, then the server in the background. It returns once the
 // server answered, so the connect that follows finds it.
 func installMemdoorllm(run runShell, memdoorllm string, rel memdoorllmRelease) error {
+	bin := memdoorllmHome
 	if memdoorllm == "" {
 		if err := run(memdoorllmInstall, nil); err != nil {
 			return fmt.Errorf("the memdoorllm installer did not finish: %w", err)
 		}
 		rel.keep("")
-		memdoorllm = memdoorllmHome
 	} else {
 		rel.renew(run, memdoorllm)
+		bin = shellWord(memdoorllm)
 	}
 	var pulled bytes.Buffer
-	if err := run(memdoorllm+" pull", &pulled); err != nil {
+	if err := run(bin+" pull", &pulled); err != nil {
 		return fmt.Errorf("memdoorllm could not fetch a model: %w", err)
 	}
-	serve := memdoorllm + " serve --detach"
+	serve := bin + " serve --detach"
 	if m := memdoorllmPulled.FindAllStringSubmatch(pulled.String(), -1); len(m) > 0 {
 		serve += " --model " + m[len(m)-1][1]
 	}
