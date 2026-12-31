@@ -56,6 +56,9 @@ const (
 	// evidenceMaxReads is how many read-only commands the evidence lists:
 	// the last ones, as for the checks the receipt shows.
 	evidenceMaxReads = 8
+	// evidenceMaxChecks is how many checks the evidence lists: the last ones.
+	// The earlier ones are counted, passed and failed.
+	evidenceMaxChecks = 8
 	// checkOutputHead is how much of a check's output the evidence carries.
 	checkOutputHead = 120
 
@@ -602,7 +605,24 @@ func (r turnReceipts) evidence() string {
 		}
 		fmt.Fprintf(&b, "Called: %s\n", c.label)
 	}
-	for _, c := range r.checks {
+	// The last checks, as for the reads: the ones that decide come last. Live
+	// 2026-12-31 a turn of 95 commands listed them all, the 3,000 characters
+	// ended at the 16th, and the edit, its build and its tests were cut off:
+	// judged unfinished at 0.83, sent back, then 0.77 and a warning.
+	from = len(r.checks) - evidenceMaxChecks
+	if from < 0 {
+		from = 0
+	}
+	if from > 0 {
+		failed := 0
+		for _, c := range r.checks[:from] {
+			if !c.pass {
+				failed++
+			}
+		}
+		fmt.Fprintf(&b, "%d earlier checks, not listed: %d passed, %d failed.\n", from, from-failed, failed)
+	}
+	for _, c := range r.checks[from:] {
 		verdict := "PASS"
 		if !c.pass {
 			verdict = "FAIL"

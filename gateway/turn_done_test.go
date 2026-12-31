@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"memdoor/pkg/decision"
+	"memdoor/tools"
 )
 
 type fakeDoneSvc struct {
@@ -494,5 +496,39 @@ func TestReadFileOfTheChangedFileIsAReadBack(t *testing.T) {
 	})
 	if len(r.checks) != 0 || r.checkedAfterChange {
 		t.Fatalf("another file, or a failed read, is no read-back: %+v", r)
+	}
+}
+
+// Live 2026-12-31: 95 commands in one turn, every one listed, and the 3,000
+// characters of evidence ended at the 16th. The edit, its build and its tests
+// came last and were cut off: unfinished at 0.83, a round, 0.77, a warning.
+func TestEvidenceKeepsTheLastChecksOfALongTurn(t *testing.T) {
+	var executed []ToolExecutionInfo
+	for i := 0; i < 90; i++ {
+		executed = append(executed, ToolExecutionInfo{Name: "bash",
+			Input:  fmt.Sprintf(`{"command":"GPUDOOR_CACHE=/tmp/c%d go run ./cmd/gpudoor price --card 'RTX 4090' --count 2"}`, i),
+			Output: "2× RTX 4090  $25 a session  GPUDOOR W never\n"})
+	}
+	executed[3].Output = tools.CommandFailedPrefix + "exit status 1): `go run`\nOutput: no such card"
+	executed = append(executed,
+		ToolExecutionInfo{Name: "apply_patch", Input: `{"input":"*** Begin Patch\n*** Update File: ../other/a.md\n@@\n-a\n+b\n*** End Patch"}`, Error: "apply_patch ../other/a.md: outside the project folder"},
+		ToolExecutionInfo{Name: "bash", Input: `{"command":"go build ./... && go test ./... && go vet ./..."}`, Output: "ok  \tgpudoor/pkg/price\t0.22s\n"})
+	ev := receiptsOf(executed).evidence()
+	for _, want := range []string{
+		"83 earlier checks, not listed: 82 passed, 1 failed.",
+		"Check: go build ./... && go test ./... && go vet ./... → PASS · printed: ok",
+		"Last tool error: apply_patch",
+	} {
+		if !strings.Contains(ev, want) {
+			t.Errorf("the evidence of a long turn lacks %q:\n%s", want, ev)
+		}
+	}
+	if n := strings.Count(ev, "Check: "); n != evidenceMaxChecks {
+		t.Errorf("%d checks listed, want the last %d", n, evidenceMaxChecks)
+	}
+
+	// A short turn lists every check and counts none.
+	if short := receiptsOf(executed[88:]).evidence(); strings.Contains(short, "earlier checks") {
+		t.Errorf("a turn of 3 checks counts earlier ones:\n%s", short)
 	}
 }
