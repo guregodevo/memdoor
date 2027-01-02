@@ -258,6 +258,10 @@ func (m *responsesMessages) New(ctx context.Context, params llm.MessageNewParams
 			}
 			return nil, fmt.Errorf("gateway request failed: %w", err)
 		}
+		if u, ok := unavailableFor(ctx, m.client.url, resp, nil); ok {
+			resp.Body.Close()
+			return nil, u // not slept on: fallback.go
+		}
 		if (resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500) && attempt < len(oaiRetryAfter) && ctx.Err() == nil {
 			resp.Body.Close()
 			logs.New("Remote").Warn("the gateway refused the request; retrying", slog.Int("status", resp.StatusCode), slog.Int("attempt", attempt+1), slog.String("model", model))

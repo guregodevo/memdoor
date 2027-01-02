@@ -44,6 +44,9 @@ grep -r "duplicate_code" .    # Search before coding
 # built-ins from the env (gateway, anthropic, openai, gemini, openrouter) + ~/.memdoor/providers.json
 # (memdoor connect: probe first, key as value|ENV_NAME|!cmd). /model and /model search UNCHANGED,
 # they answer across providers; a pin by id takes that provider's client (factory.go GetClientFor).
+# A SECOND PROVIDER WHILE THE FIRST IS UNAVAILABLE (2027-01-02, #580, providers/fallback.go): "fallback": "provider:model"
+# on an entry of providers.json, or MEMDOOR_FALLBACK. A 503 with Retry-After (gpudoor's answer for a paused box) sends
+# the call to the second at once and back when that time has passed. Off unless named: the prompt leaves the first.
 ./memdoor providers              # each provider, connected or not, ● the one answering
 ./memdoor connect anthropic      # pick, paste, probed, kept
 # A COMPANY'S OWN AI GATEWAY FIRST (2026-10-02) — AI_GATEWAY_BASE_URL + *_AI_GATEWAY_TOKEN +
