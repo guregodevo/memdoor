@@ -3,7 +3,6 @@ package gateway
 import (
 	"context"
 	"log/slog"
-	"strings"
 	"time"
 
 	"memdoor/gateway/logs"
@@ -19,12 +18,13 @@ import (
 // turn a person asked for has ended, the decision model is asked whether the
 // turn worked out such knowledge. It runs after the turn: nothing waits for it.
 //
-// Shadow only: the answer is logged and nothing is written. The setting is
-// off unless it reads shadow.
+// On unless the setting reads off, when a decision model is connected (the
+// maintainer, 2027-01-02: "it should be default"). The answer is logged and
+// nothing is written yet: on and shadow do the same until the write step
+// lands (issue #577).
 const (
 	settingConsolidate          = "decision_consolidate"
 	settingConsolidateThreshold = "decision_consolidate_threshold"
-	consolidateShadow           = "shadow"
 	// 6 turns that worked something out and 8 routine ones, written for the
 	// measurement (2027-01-02): Jev gave 0.49 to 0.87 and 0.02 to 0.16.
 	consolidateDefaultThreshold = 0.4
@@ -53,13 +53,13 @@ func (ar *AgentRuntime) consolidate(ctx context.Context, agent, request string, 
 	go c.worth(context.WithoutCancel(ctx), agent, turn)
 }
 
-// asks is false when there is nothing to judge: the setting is not shadow, no
+// asks is false when there is nothing to judge: the setting is off, no
 // decision model, a turn no person asked for, or a turn that ran no tool.
 func (c *consolidation) asks(ctx context.Context, agent string, codebase bool, toolCalls int) bool {
 	if c == nil || c.svc == nil || !codebase || toolCalls == 0 {
 		return false
 	}
-	if strings.ToLower(strings.TrimSpace(c.read(settingConsolidate))) != consolidateShadow {
+	if !switchOn(c.read(settingConsolidate)) {
 		return false
 	}
 	fromPerson, _ := ctx.Value(sharedctx.FromPersonKey).(bool)

@@ -169,7 +169,7 @@ the hint names that provider and its reason instead.
 | `decision_keep_rules` | `on` (default) / `shadow` / `off` | ask whether the person's message to a coding agent states a rule for later work, and write it to the project's instructions file when the agent did not; `shadow` asks and logs `p_rule`, writes nothing |
 | `decision_suggestion` | `on` (default) / `shadow` / `off` | after a turn a window asked for, suggest the person's next message in the empty input; `shadow` asks and logs the text and `p_send`, shows nothing |
 | `decision_suggestion_threshold` | `0.7` | P(the person sends it) a suggestion needs to be shown |
-| `decision_consolidate` | `off` (default) / `shadow` | after a turn a person asked a coding agent for, ask whether the turn worked out knowledge a later task would need; `shadow` asks and logs `p_keep`, writes nothing |
+| `decision_consolidate` | `on` (default) / `shadow` / `off` | after a turn a person asked a coding agent for, ask whether the turn worked out knowledge a later task would need, and log `p_keep`; nothing is written yet, so `on` and `shadow` do the same |
 | `decision_consolidate_threshold` | `0.4` | P(worth keeping) logged as `would_keep` |
 | `decision_task` | `on` (default) / `off` | judge a workflow's `type: decision` tasks on the decision model; off, each answers by the task its `else` names (docs/features/WORKFLOWS.md) |
 | `decision_task_threshold` | `0.7` | the probability a decision task passes at when its file names none |
@@ -219,15 +219,15 @@ written. No decision model: nothing is asked or written.
 Measured 2026-12-26 on 27 project rules and 28 one-off instructions: Jev's
 hosts scored rules 0.58 to 1 and one-offs 0 to 0.40.
 
-**Knowledge worth keeping** (`gateway/consolidate.go`, issue #577) — off by default,
-shadow only. Kept rules read the person's message. This reads the turn: the
+**Knowledge worth keeping** (`gateway/consolidate.go`, issue #577) — on by default.
+It logs and writes nothing yet. Kept rules read the person's message. This reads the turn: the
 request, the receipts and the final message. The question is whether the agent
-worked out knowledge about the project that a later task would need. `shadow`
-logs `Consolidation check` with `p_keep` and `would_keep`. Nothing is written
-to the project.
+worked out knowledge about the project that a later task would need. Each
+answer is logged as `Consolidation check` with `p_keep` and `would_keep`.
+Nothing is written to the project. `off` stops the question.
 
 Not asked: a turn no person asked for, an agent with no coding tools, a turn
-that ran no tool.
+that ran no tool. No decision model: nothing is asked.
 
 Measured 2027-01-02 on 14 turns written for the measurement:
 

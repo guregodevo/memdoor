@@ -32,7 +32,7 @@ func TestATurnIsWorthKeepingAtTheThreshold(t *testing.T) {
 	}
 }
 
-// Only shadow asks, and only about a coding turn a person asked for that ran a tool.
+// Asked unless the setting is off, and only about a coding turn a person asked for that ran a tool.
 func TestWhenATurnIsJudgedForKeeping(t *testing.T) {
 	person := context.WithValue(context.Background(), sharedctx.FromPersonKey, true)
 	shadow := map[string]string{settingConsolidate: "shadow"}
@@ -46,15 +46,15 @@ func TestWhenATurnIsJudgedForKeeping(t *testing.T) {
 		want     bool
 	}{
 		{name: "shadow", ctx: person, set: shadow, codebase: true, calls: 3, want: true},
-		{name: "unset", ctx: person, codebase: true, calls: 3},
-		{name: "on is not shadow", ctx: person, set: map[string]string{settingConsolidate: "on"}, codebase: true, calls: 3},
+		{name: "unset", ctx: person, codebase: true, calls: 3, want: true},
+		{name: "on", ctx: person, set: map[string]string{settingConsolidate: "on"}, codebase: true, calls: 3, want: true},
 		{name: "off", ctx: person, set: map[string]string{settingConsolidate: "off"}, codebase: true, calls: 3},
 		{name: "no person asked", ctx: context.Background(), set: shadow, codebase: true, calls: 3},
 		{name: "not a coding agent", ctx: person, set: shadow, calls: 3},
 		{name: "no tool ran", ctx: person, set: shadow, codebase: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			j := &consolidation{svc: sendJudge{p: 0.9}, read: settings(c.set)}
+			j := &consolidation{svc: sendJudge{p: 0.9, down: c.down}, read: settings(c.set)}
 			if got := j.asks(c.ctx, "coder", c.codebase, c.calls); got != c.want {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
