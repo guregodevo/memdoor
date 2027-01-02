@@ -106,6 +106,13 @@ rule. The window shows the rule and the file. A kept rule that the new one
 contradicts is replaced. The workspace setting `decision_keep_rules` set to
 `off` turns this off.
 
+What the agent works out by itself is kept the same way: the command that
+runs the tests after a first one failed, a setup step it found in the code.
+After the turn the decision model reads what the turn ran. When it worked
+something out, one sentence is added to the same rules and the window shows
+it. It never replaces a rule. The workspace setting `decision_consolidate`
+set to `off` turns this off.
+
 ## Next
 
 - **[The TUI](/docs/tui)** — `/agents`, `/skill:`, and the question picker, in screens.
