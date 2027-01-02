@@ -3,6 +3,7 @@ package notes
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 )
@@ -52,7 +53,7 @@ func (b *markdownRuleBook) Add(path, rule string) error {
 	if strings.Contains(text, rule) {
 		return nil
 	}
-	return os.WriteFile(path, []byte(withRule(text, rule)), 0o644)
+	return writeRules(path, withRule(text, rule))
 }
 
 func (b *markdownRuleBook) Rules(path string) ([]string, error) {
@@ -87,7 +88,16 @@ func (b *markdownRuleBook) Replace(path string, old []string, rule string) error
 	if next == text {
 		return nil
 	}
-	return os.WriteFile(path, []byte(next), 0o644)
+	return writeRules(path, next)
+}
+
+// writeRules writes the file and makes its folder: .memdoor/ does not exist
+// yet in a folder below the project's root.
+func writeRules(path, text string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(text), 0o644)
 }
 
 // RulesIn are the rules under RulesHeading in an instructions file's text.

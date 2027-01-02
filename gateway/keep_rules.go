@@ -255,12 +255,16 @@ func (w *watchedMessage) startedFrom() string {
 // wrote tells the other turns watched in w's project that the gateway changed
 // the instructions file, which read `was` before: an interrupted turn's rule is
 // written while the next turn runs, and is not that turn's coder's work.
-func (k *ruleKeeper) wrote(w *watchedMessage, was string) {
-	now := readRulesFile(w.dir)
+func (k *ruleKeeper) wrote(w *watchedMessage, was string) { k.wroteIn(w.dir, was, w) }
+
+// wroteIn is wrote for a write no watched turn made (consolidate.go); except
+// is the turn that made it, or nil.
+func (k *ruleKeeper) wroteIn(dir, was string, except *watchedMessage) {
+	now := readRulesFile(dir)
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	for other := range k.open {
-		if other != w && other.dir == w.dir && other.before == was {
+		if other != except && other.dir == dir && other.before == was {
 			other.before = now
 		}
 	}

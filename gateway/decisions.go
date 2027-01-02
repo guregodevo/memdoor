@@ -260,9 +260,10 @@ func (s *Server) installDecisions(db *sql.DB, messageService *message.Service) {
 	tools.SetDecisionService(svc)
 	s.agent.SetToolRouter(&toolRouter{svc: svc, read: read})
 	s.agent.SetTurnVerdict(&turnVerdict{svc: svc, read: read})
-	s.agent.SetRuleKeeper(&ruleKeeper{svc: svc, read: read, reword: s.agent.rewordRule, book: tools.ProjectRules()})
+	keeper := &ruleKeeper{svc: svc, read: read, reword: s.agent.rewordRule, book: tools.ProjectRules()}
+	s.agent.SetRuleKeeper(keeper)
 	s.agent.SetNextMessage(&nextMessage{svc: svc, read: read, write: s.agent.writeNextMessage})
-	s.agent.SetConsolidation(&consolidation{svc: svc, read: read})
+	s.agent.SetConsolidation(&consolidation{svc: svc, read: read, write: s.agent.writeLearned, rules: keeper})
 	s.taskDecider = newTaskDecider(svc, read)
 	s.agent.SetEffortJudge(&effortJudge{svc: svc})
 	// The result review's neighbours, each behind the methods it needs; a nil
