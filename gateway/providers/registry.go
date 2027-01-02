@@ -113,6 +113,9 @@ type Provider struct {
 	Models    []Model           `json:"models,omitempty"` // declared by hand (a gateway that returns none)
 	Context   int               `json:"context,omitempty"`
 	BuiltIn   bool              `json:"built_in,omitempty"`
+	// Fallback is the second provider and its model, "provider:model", that
+	// answers while this one says it is unavailable (fallback.go). "" for none.
+	Fallback string `json:"fallback,omitempty"`
 }
 
 // KeySourceNone is the key source of a keyless provider: a runtime on this
@@ -154,7 +157,7 @@ func (p Provider) Engine(model string) RemoteEngine {
 // Client is the provider's client for one of its models, caching the prompt
 // the way the provider does.
 func (p Provider) Client(ctx context.Context, model string) LLMClient {
-	return withPromptCache(p.wireClient(ctx, model), readerFor(p).PromptCache(ctx, p, model))
+	return withFallback(p, withPromptCache(p.wireClient(ctx, model), readerFor(p).PromptCache(ctx, p, model)))
 }
 
 func (p Provider) wireClient(ctx context.Context, model string) LLMClient {
@@ -188,6 +191,9 @@ type ProviderSpec struct {
 	Headers map[string]string `json:"headers,omitempty"`
 	Models  []Model           `json:"models,omitempty"`
 	Context int               `json:"context,omitempty"`
+	// Fallback is "provider:model": who answers while this provider says it
+	// is unavailable. The prompt leaves this provider for that one.
+	Fallback string `json:"fallback,omitempty"`
 }
 
 func providersPath() (string, error) {
@@ -301,7 +307,7 @@ func Providers() []Provider {
 					if name == "" {
 						name = s.ID
 					}
-					fromFile = append(fromFile, Provider{ID: s.ID, Name: name, API: s.API, Base: strings.TrimRight(s.Base, "/"), Key: key, KeySource: source, Keyless: s.Keyless, Headers: s.Headers, Models: s.Models, Context: s.Context})
+					fromFile = append(fromFile, Provider{ID: s.ID, Name: name, API: s.API, Base: strings.TrimRight(s.Base, "/"), Key: key, KeySource: source, Keyless: s.Keyless, Headers: s.Headers, Models: s.Models, Context: s.Context, Fallback: s.Fallback})
 				}
 			}
 		}
@@ -327,8 +333,13 @@ func Providers() []Provider {
 					if len(f.Headers) > 0 {
 						p.Headers = f.Headers
 					}
+					p.Fallback = f.Fallback
 				}
 			}
+		}
+		// The environment names the second provider of the one it gives.
+		if p.Fallback == "" && p.Connected() {
+			p.Fallback = strings.TrimSpace(os.Getenv(FallbackEnv))
 		}
 		add(p)
 	}
@@ -784,6 +795,8 @@ func SaveProvider(s ProviderSpec) error {
 	for _, p := range f.Providers {
 		if p.ID != s.ID {
 			kept = append(kept, p)
+		} else if s.Fallback == "" {
+			s.Fallback = p.Fallback // a key pasted again keeps the second provider named before
 		}
 	}
 	f.Providers = append(kept, s)

@@ -252,6 +252,9 @@ func (m *oaiMessages) New(ctx context.Context, params llm.MessageNewParams) (*ll
 		if resp.StatusCode != http.StatusOK {
 			body, _ := io.ReadAll(resp.Body)
 			resp.Body.Close()
+			if u, ok := unavailableFor(ctx, m.client.baseURL, resp, body); ok {
+				return nil, u // not slept on: fallback.go
+			}
 			if attempt < len(oaiRetryAfter) && ctx.Err() == nil && (resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500) {
 				logs.New("Remote").Warn("provider refused the request; retrying", slog.Int("status", resp.StatusCode),
 					slog.Int("attempt", attempt+1), slog.String("model", modelLabel), slog.String("body", truncate(string(body), 200)))

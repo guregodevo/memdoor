@@ -895,6 +895,49 @@ end of a run posts `<base>/run/done`, as for a company gateway. With the flag
 off the box is not listed. A box connected while the flag was on stays in
 `~/.memdoor/providers.json` and answers as a custom endpoint.
 
+## A second provider while the first is unavailable (2027-01-02, off by default)
+
+A provider can say it cannot answer for a while: `503` with `Retry-After`.
+gpudoor does for a pool of interruptible GPU boxes, which their host pauses
+with no notice.
+
+| gpudoor's reason | `Retry-After` |
+|---|---|
+| no live box | 60 s |
+| its box is paused by a higher bid | the model's reload time, 600 s by default |
+| its box does not answer and there is no other | 60 s |
+
+A provider can name a second one for that time.
+
+| Where | How |
+|---|---|
+| `~/.memdoor/providers.json` | `"fallback": "openrouter:deepseek/deepseek-v4.1-flash"` on the provider's entry |
+| The environment | `MEMDOOR_FALLBACK=openrouter:deepseek/deepseek-v4.1-flash`, for every built-in provider but the one it names |
+
+The value is `provider:model`: a connected provider's id and its name for
+the model. A provider that is not connected, or the provider itself, is
+ignored. The prompt leaves the first provider for the second, so nothing is
+sent on unless a fallback is named.
+
+| When | What happens |
+|---|---|
+| The first provider answers `503` with `Retry-After`, before any reply | the same call goes to the second at once; a notice says why, for how long and who answers |
+| A call inside that `Retry-After` | goes straight to the second; the first is not asked |
+| A call after it | goes to the first again |
+| Any other refusal (400, 401, 402, 429, a 5xx with no `Retry-After`) | unchanged: it is the first provider's answer |
+| A reply that has begun | is not sent again |
+
+With no fallback, a `Retry-After` of more than 30 s fails the step at once
+with the provider's reason. It slept up to a minute twice before, then
+failed with the status alone. A shorter one is slept on and asked again, as
+before.
+
+The two providers can differ: a pool may serve a 2-bit build of a model
+where an API serves full precision. The notice names the one that answers.
+
+Code: `gateway/providers/fallback.go`. Not done: more than one fallback, and
+a choice by price or speed.
+
 ## Next
 
 - Attribution as a field (user, team from the sign-in identity) rather

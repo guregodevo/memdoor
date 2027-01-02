@@ -5,6 +5,7 @@
 ### Added
 
 - packet.ai (Token Factory) is a provider: `memdoor connect packet`, or `PACKET_AI_API_KEY`.
+- A provider can name a second one that answers while it is unavailable: `"fallback": "provider:model"` in `~/.memdoor/providers.json`, or `MEMDOOR_FALLBACK`. On a `503` with `Retry-After` the call goes to the second at once, and back to the first when that time has passed. Off unless named.
 
 ### Changed
 
@@ -24,6 +25,7 @@
 
 ### Fixed
 
+- A provider that answers `503` with a `Retry-After` of more than 30 s fails the step at once with its reason. The step slept up to a minute twice first.
 - Windows, `memdoor run`, editor sessions and peer turns started in the same second each get their own conversation. All but one fell back to the shared `general` conversation, with the history of the launches that had before them.
 - `/workflow` opens on the newest run, so an Enter there opens its graph and starts nothing. The list scrolls to fit the window, and a refresh keeps the selected row.
 - A scheduled check runs as the agent that scheduled it, with its tools, and its answer wakes the conversation, on a workspace whose id is not its slug. It ran as the default agent there, with no shell.

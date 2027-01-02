@@ -223,6 +223,10 @@ func (m *anthropicMessages) New(ctx context.Context, params llm.MessageNewParams
 		}
 		// 429 and 529 (overloaded) are asked again after a pause, as the
 		// OpenAI-shaped client does; anything else is the vendor's answer.
+		if u, ok := unavailableFor(ctx, m.client.baseURL, resp, nil); ok {
+			resp.Body.Close()
+			return nil, u // not slept on: fallback.go
+		}
 		if (resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500) && attempt < len(oaiRetryAfter) && ctx.Err() == nil {
 			resp.Body.Close()
 			logs.New("Remote").Warn("the vendor refused the request; retrying", slog.Int("status", resp.StatusCode), slog.Int("attempt", attempt+1), slog.String("model", model))
