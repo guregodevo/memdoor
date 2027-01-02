@@ -106,6 +106,36 @@ rule. The window shows the rule and the file. A kept rule that the new one
 contradicts is replaced. The workspace setting `decision_keep_rules` set to
 `off` turns this off.
 
+## Self-improvement
+
+The agent keeps what it learns about a project as rules in the project's
+`AGENTS.md`. The rules are read at every turn of every later conversation.
+Needs a decision model.
+
+| Source | Kept when | Setting |
+|---|---|---|
+| Your message states a rule or a correction | the decision model scores it 0.5 or more | `decision_keep_rules` |
+| The turn worked something out: the test command after a first one failed, a setup step found in the code, a cause that took several runs | the decision model scores the turn 0.7 or more | `decision_consolidate` |
+
+For the second row the decision model reads the request, what the turn ran
+and the final message, after the turn ends. The cheapest model of the agent's
+ladder writes one sentence. The window shows it:
+
+```
+Worked out in this turn, kept in .memdoor/AGENTS.md: Tests must be run with go test -tags fts5 ./...
+```
+
+| Case | Result |
+|---|---|
+| The agent kept a rule in the turn | nothing added |
+| A kept rule says the same | nothing added |
+| A kept rule or your text contradicts what the turn worked out | nothing added |
+| A kept rule contradicts your correction | replaced by the correction |
+
+Both settings: `on` (default), `shadow` (asks and logs, writes nothing), `off`.
+Edit or delete a rule in the file. Skills are not written this way: ask for
+one ("save this as a skill named db-migrate").
+
 ## Next
 
 - **[The TUI](/docs/tui)** — `/agents`, `/skill:`, and the question picker, in screens.

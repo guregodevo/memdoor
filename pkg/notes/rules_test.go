@@ -94,3 +94,19 @@ func TestRulesAreReadFromTheirSection(t *testing.T) {
 		t.Fatalf("got %q %v", got, err)
 	}
 }
+
+// The rules file of a project with no AGENTS.md is .memdoor/AGENTS.md, and the
+// folder may not exist yet.
+func TestRuleBookMakesTheFolderOfItsFile(t *testing.T) {
+	book := NewMarkdownRuleBook()
+	path := filepath.Join(t.TempDir(), ".memdoor", "AGENTS.md")
+	if err := book.Add(path, "Run the tests with -race."); err != nil {
+		t.Fatal(err)
+	}
+	if err := book.Replace(path, []string{"Run the tests with -race."}, "Run the tests with -race -count=1."); err != nil {
+		t.Fatal(err)
+	}
+	if rules, _ := book.Rules(path); len(rules) != 1 || rules[0] != "Run the tests with -race -count=1." {
+		t.Fatalf("rules = %q", rules)
+	}
+}

@@ -1231,7 +1231,7 @@ func (ar *AgentRuntime) processMessage(ctx context.Context, userMessage string, 
 	ar.events.ClearRun(runID)
 
 	ar.suggestNext(ctx, session.ID, agentName, trimmedMessage, response)
-	ar.consolidate(ctx, agentName, trimmedMessage, response)
+	ar.consolidate(ctx, session.ID, agentName, trimmedMessage, response)
 
 	// LEARNING: Post-execution reflection for learning agents
 	if isLearning, ok := ctx.Value(sharedctx.BuddyLearningKey).(bool); ok && isLearning && agentName != "" {

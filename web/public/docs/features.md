@@ -24,6 +24,14 @@ edit or on small fixes, 22 of 22 passed both ways.
 
 → **[What is Memdoor](/docs/what-is-memdoor)**, **[Why Memdoor](/docs/why)**
 
+## Self-improvement
+
+A correction you type and what a turn works out (the test command after a
+first one failed) are kept as rules in the project's `AGENTS.md`. The decision
+model picks the messages and the turns. Later conversations read the rules.
+
+→ **[Agents and skills](/docs/agents-and-skills#self-improvement)**
+
 ## Your key and the models
 
 Export a provider key (`OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`,

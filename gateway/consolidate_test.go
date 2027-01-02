@@ -2,12 +2,176 @@ package gateway
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"memdoor/gateway/prompts"
+	"memdoor/pkg/decision"
+	"memdoor/pkg/notes"
 	sharedctx "memdoor/pkg/shared/context"
 )
+
+// keepJudge answers the consolidation question with p and leaves the
+// comparison with the kept rules to ruleJudge.
+type keepJudge struct {
+	p float64
+	ruleJudge
+}
+
+func (j *keepJudge) Evaluate(ctx context.Context, req decision.Request, opts decision.Options) decision.Result {
+	res := j.ruleJudge.Evaluate(ctx, req, opts)
+	if a, ok := res.Answers["keep"]; ok {
+		a.ProbabilityTrue = j.p
+		res.Answers["keep"] = a
+	}
+	return res
+}
+
+const learnedRule = "Run the tests with `go test -tags fts5 ./...`: store_fts.go is behind the fts5 build tag."
+
+// learnedTurn is one finished turn handed to keep.
+type learnedTurn struct {
+	p       float64
+	set     map[string]string
+	written string
+	err     error
+	byCoder bool
+	noDir   bool
+	file    string // the project's AGENTS.md before the turn
+	stands  map[string]string
+	against string
+}
+
+func (l learnedTurn) run(t *testing.T) (file, line string) {
+	t.Helper()
+	dir := t.TempDir()
+	if l.file != "" {
+		if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte(l.file), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	judge := &keepJudge{p: l.p, ruleJudge: ruleJudge{stands: l.stands, against: l.against}}
+	c := &consolidation{svc: judge, read: settings(l.set),
+		write: func(context.Context, string, string) (string, error) { return l.written, l.err },
+		rules: &ruleKeeper{svc: judge, read: settings(nil), book: notes.NewMarkdownRuleBook()}}
+	in := dir
+	if l.noDir {
+		in = ""
+	}
+	line = c.keep(context.Background(), "coder", in, "Request: run the tests", l.byCoder)
+	return readRulesFile(dir), line
+}
+
+func TestWhatATurnWorkedOutIsKept(t *testing.T) {
+	file, line := learnedTurn{p: 0.9, written: " \"" + learnedRule + "\"\n"}.run(t)
+	if rules := notes.RulesIn(file); len(rules) != 1 || rules[0] != learnedRule {
+		t.Fatalf("rules = %q", rules)
+	}
+	if want := "Worked out in this turn, kept in " + filepath.FromSlash(prompts.KeptRulesFile) + ": " + learnedRule; line != want {
+		t.Errorf("line = %q, want %q", line, want)
+	}
+}
+
+// A window opened in a folder below the project's root: .memdoor/ is made at
+// the root, and the rule still lands beside the folder the turn ran in.
+func TestWhatATurnWorkedOutIsKeptBelowTheProjectsRoot(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "cmd", "ledger")
+	for _, d := range []string{filepath.Join(root, ".git"), dir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	judge := &keepJudge{p: 0.9}
+	c := &consolidation{svc: judge, read: settings(nil),
+		write: func(context.Context, string, string) (string, error) { return learnedRule, nil },
+		rules: &ruleKeeper{svc: judge, read: settings(nil), book: notes.NewMarkdownRuleBook()}}
+	if line := c.keep(context.Background(), "coder", dir, "Request: run the tests", false); line == "" {
+		t.Fatal("nothing was kept")
+	}
+	if rules := notes.RulesIn(readRulesFile(dir)); len(rules) != 1 || rules[0] != learnedRule {
+		t.Fatalf("rules = %q", rules)
+	}
+}
+
+// A rule that starts with a command keeps its backtick.
+func TestARuleThatStartsWithACommandIsKeptWhole(t *testing.T) {
+	const rule = "`go test ./...` fails without `-tags fts5`."
+	file, _ := learnedTurn{p: 0.9, written: rule}.run(t)
+	if rules := notes.RulesIn(file); len(rules) != 1 || rules[0] != rule {
+		t.Fatalf("rules = %q", rules)
+	}
+}
+
+// It goes under the heading of the project's own AGENTS.md, beside the rules
+// already kept, and the person's text is unchanged.
+func TestWhatATurnWorkedOutJoinsTheKeptRules(t *testing.T) {
+	const mine = "# Ledger\n\nWrite Go.\n\n" + notes.RulesHeading + "\n\n- Never add a dependency.\n"
+	file, line := learnedTurn{p: 0.9, written: learnedRule, file: mine}.run(t)
+	if rules := notes.RulesIn(file); len(rules) != 2 || rules[1] != learnedRule {
+		t.Fatalf("rules = %q", rules)
+	}
+	if !strings.HasPrefix(file, "# Ledger\n\nWrite Go.\n") || !strings.Contains(line, "kept in AGENTS.md: ") {
+		t.Errorf("file = %q, line = %q", file, line)
+	}
+}
+
+func TestNothingATurnWorkedOutIsKept(t *testing.T) {
+	const kept = "Run the tests with the fts5 tag."
+	const mine = "# Ledger\n\n## Testing\n\nTests run with plain go test.\n\n" + notes.RulesHeading + "\n\n- " + kept + "\n"
+	for _, c := range []struct {
+		name string
+		turn learnedTurn
+	}{
+		{"below the threshold", learnedTurn{p: 0.69, written: learnedRule}},
+		{"shadow", learnedTurn{p: 0.9, written: learnedRule, set: map[string]string{settingConsolidate: "shadow"}}},
+		{"the coder kept a rule", learnedTurn{p: 0.9, written: learnedRule, byCoder: true}},
+		{"no project directory", learnedTurn{p: 0.9, written: learnedRule, noDir: true}},
+		{"the model wrote none", learnedTurn{p: 0.9, written: "NONE."}},
+		{"several lines", learnedTurn{p: 0.9, written: "Sure:\n" + learnedRule}},
+		{"the call fails", learnedTurn{p: 0.9, err: errors.New("down")}},
+		{"a secret", learnedTurn{p: 0.9, written: "Deploy with API_KEY=sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789 make deploy."}},
+		{"a kept rule says the same", learnedTurn{p: 0.9, written: learnedRule, file: mine, stands: map[string]string{kept: ruleSame}}},
+		{"a kept rule says otherwise", learnedTurn{p: 0.9, written: learnedRule, file: mine, stands: map[string]string{kept: ruleContradicts}}},
+		{"the person's text says otherwise", learnedTurn{p: 0.9, written: learnedRule, file: mine, against: "Tests run with plain go test."}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			file, line := c.turn.run(t)
+			if file != c.turn.file || line != "" {
+				t.Errorf("file = %q, line = %q", file, line)
+			}
+		})
+	}
+}
+
+func TestTheCoderKeptARuleItself(t *testing.T) {
+	note := func(input, errText string) []ToolExecutionInfo {
+		return []ToolExecutionInfo{{Name: "notes", Input: input, Error: errText}}
+	}
+	for _, c := range []struct {
+		name     string
+		executed []ToolExecutionInfo
+		changed  []string
+		want     bool
+	}{
+		{name: "a rule", executed: note(`{"rule":"run make test"}`, ""), want: true},
+		{name: "a rule that failed", executed: note(`{"rule":"run make test"}`, "no project")},
+		{name: "a note", executed: note(`{"append":"tried go test"}`, "")},
+		{name: "AGENTS.md changed", changed: []string{"AGENTS.md"}, want: true},
+		{name: "the kept rules file changed", changed: []string{"/work/.memdoor/AGENTS.md"}, want: true},
+		{name: "another file", changed: []string{"docs/MY_AGENTS.md", "ledger.go"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := keptByCoder(c.executed, c.changed); got != c.want {
+				t.Errorf("got %v, want %v", got, c.want)
+			}
+		})
+	}
+}
 
 func TestATurnIsWorthKeepingAtTheThreshold(t *testing.T) {
 	for _, c := range []struct {
@@ -18,9 +182,9 @@ func TestATurnIsWorthKeepingAtTheThreshold(t *testing.T) {
 		want bool
 	}{
 		{name: "above", p: 0.9, want: true},
-		{name: "at it", p: 0.4, want: true},
-		{name: "below", p: 0.39},
-		{name: "a higher threshold", p: 0.5, set: map[string]string{settingConsolidateThreshold: "0.6"}},
+		{name: "at it", p: 0.7, want: true},
+		{name: "below", p: 0.69},
+		{name: "a lower threshold", p: 0.5, set: map[string]string{settingConsolidateThreshold: "0.4"}, want: true},
 		{name: "no judge", p: 0.9, down: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {

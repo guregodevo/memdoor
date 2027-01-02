@@ -169,8 +169,8 @@ the hint names that provider and its reason instead.
 | `decision_keep_rules` | `on` (default) / `shadow` / `off` | ask whether the person's message to a coding agent states a rule for later work, and write it to the project's instructions file when the agent did not; `shadow` asks and logs `p_rule`, writes nothing |
 | `decision_suggestion` | `on` (default) / `shadow` / `off` | after a turn a window asked for, suggest the person's next message in the empty input; `shadow` asks and logs the text and `p_send`, shows nothing |
 | `decision_suggestion_threshold` | `0.7` | P(the person sends it) a suggestion needs to be shown |
-| `decision_consolidate` | `on` (default) / `shadow` / `off` | after a turn a person asked a coding agent for, ask whether the turn worked out knowledge a later task would need, and log `p_keep`; nothing is written yet, so `on` and `shadow` do the same |
-| `decision_consolidate_threshold` | `0.4` | P(worth keeping) logged as `would_keep` |
+| `decision_consolidate` | `on` (default) / `shadow` / `off` | after a turn a person asked a coding agent for, ask whether the turn worked out knowledge a later task would need, and keep it as a rule in the project's instructions file; `shadow` asks and logs `p_keep`, writes nothing |
+| `decision_consolidate_threshold` | `0.7` | P(worth keeping) a turn needs for its knowledge to be kept |
 | `decision_task` | `on` (default) / `off` | judge a workflow's `type: decision` tasks on the decision model; off, each answers by the task its `else` names (docs/features/WORKFLOWS.md) |
 | `decision_task_threshold` | `0.7` | the probability a decision task passes at when its file names none |
 
@@ -219,15 +219,28 @@ written. No decision model: nothing is asked or written.
 Measured 2026-12-26 on 27 project rules and 28 one-off instructions: Jev's
 hosts scored rules 0.58 to 1 and one-offs 0 to 0.40.
 
-**Knowledge worth keeping** (`gateway/consolidate.go`, issue #577) — on by default.
-It logs and writes nothing yet. Kept rules read the person's message. This reads the turn: the
+**Knowledge worth keeping** (`gateway/consolidate.go`, issue #577) — on by
+default. Kept rules read the person's message. This reads the turn: the
 request, the receipts and the final message. The question is whether the agent
 worked out knowledge about the project that a later task would need. Each
 answer is logged as `Consolidation check` with `p_keep` and `would_keep`.
-Nothing is written to the project. `off` stops the question.
+
+At 0.7 or more the first rung of the agent's ladder writes it as one sentence,
+or `NONE`. The sentence is added under `## Rules kept by Memdoor` in the
+project's instructions file, and the window shows it. It runs after the turn.
+
+| At the end of the turn | Result |
+|---|---|
+| The agent kept a rule or edited the instructions file | nothing written |
+| The model writes `NONE`, several lines or a secret | nothing written |
+| A kept rule asks for the same thing | nothing written |
+| A kept rule contradicts it | nothing written, the kept rule stays |
+| Text outside `## Rules kept by Memdoor` contradicts it | nothing written |
+
+It never replaces a rule. `shadow` asks and logs only. `off` stops the question.
 
 Not asked: a turn no person asked for, an agent with no coding tools, a turn
-that ran no tool. No decision model: nothing is asked.
+that ran no tool. No decision model: nothing is asked or written.
 
 Measured 2027-01-02 on 14 turns written for the measurement:
 
@@ -235,6 +248,8 @@ Measured 2027-01-02 on 14 turns written for the measurement:
 |---|---|---|
 | Worked something out (a build tag, a signing trap, a migration step) | 6 | 0.49 to 0.87 |
 | Routine (a rename, a typo, a read, a failure left unsolved) | 8 | 0.02 to 0.16 |
+
+The 0.49 was a CI fix no later task needs. The other five were 0.76 or more.
 
 **Suggested next message** (`gateway/next_message.go`, issue #512) — on by
 default. After a turn a person asked for in a window, the first rung of the
