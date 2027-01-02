@@ -81,7 +81,7 @@ func buildTurnGraph(msgs []Message, width int) *turnGraphState {
 			continue
 		}
 		n := len(g.nodes)
-		label := plainText(viewFor(msg.ToolName).Label(msg.ToolInput, 60))
+		label := strings.Join(strings.Fields(plainText(viewFor(msg.ToolName).Label(msg.ToolInput, 60))), " ")
 		name := fmt.Sprintf("%d %s", n+1, truncateEnd(label, 44))
 		t := WorkflowTask{Name: name, State: "done"}
 		switch {

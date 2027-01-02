@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // How a tool presents itself in the transcript.
@@ -245,8 +246,16 @@ func (v readView) Body(r ToolRender) string {
 
 // cronView shows a scheduled check as the schedule it is — "Cron(every 30s ×10:
 // check whether CI passed)" — so the reader sees the cadence and the bound at
-// a glance, and a stop as what it stopped.
+// a glance, and a stop as what it stopped. The task is shown whole.
 type cronView struct{}
+
+// A scheduled task is a sentence: it wraps inside the window, its next lines
+// under the call's name, past the marker.
+const (
+	cronLabelIndent  = "  "
+	cronLabelMargin  = 4
+	cronLabelMinRoom = 24
+)
 
 func (cronView) Colour() string { return colRun }
 
@@ -259,15 +268,8 @@ func (cronView) Label(input string, width int) string {
 		if times == "" {
 			times = "10"
 		}
-		head := fmt.Sprintf("Cron(every %s ×%s: ", every, times)
-		max := width - len(head) - 3
-		if max < 24 {
-			max = 24
-		}
-		if len(task) > max {
-			task = task[:max-1] + "…"
-		}
-		return head + task + ")"
+		call := fmt.Sprintf("Cron(every %s ×%s: %s)", every, times, strings.Join(strings.Fields(task), " "))
+		return strings.ReplaceAll(ansi.Wrap(call, max(width-cronLabelMargin, cronLabelMinRoom), ""), "\n", "\n"+cronLabelIndent)
 	case "stop", "cancel", "remove":
 		return "Cron(stop " + stringField(input, "id") + ")"
 	case "list":
