@@ -111,10 +111,21 @@ func (s *Server) handleDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	// Order: leaf-first by FK direction (transitively-scoped rows
-	// before their parents). SQLite doesn't enforce FKs by default
-	// so the order is for clarity, not correctness.
+	// Delete dependents explicitly: the main SQLite connection does not
+	// enable foreign-key cascades. Keep parent rows until their children
+	// have been removed.
 	cascadeStmts := []string{
+		`DELETE FROM file_data WHERE id IN (
+			SELECT id FROM files WHERE channel_id IN (
+				SELECT id FROM channels WHERE workspace_id = ?
+			)
+		)`,
+		`DELETE FROM files WHERE channel_id IN (
+			SELECT id FROM channels WHERE workspace_id = ?
+		)`,
+		`DELETE FROM agent_turns WHERE channel_id IN (
+			SELECT id FROM channels WHERE workspace_id = ?
+		)`,
 		`DELETE FROM messages WHERE channel_id IN (
 			SELECT id FROM channels WHERE workspace_id = ?
 		)`,
@@ -132,11 +143,20 @@ func (s *Server) handleDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		// that don't expose the workspace. Skip it — orphan rows are
 		// harmless and they age out via cleanup_completed_at.
 		`DELETE FROM sessions WHERE workspace_id = ?`,
+		// Agent memories have historically used agent names rather than
+		// buddy IDs. Only remove name-keyed memories if no other workspace
+		// uses that name: shared legacy rows cannot be attributed safely.
+		`DELETE FROM agent_memories WHERE agent_id IN (
+			SELECT id FROM buddies WHERE workspace_id = ?1
+			UNION
+			SELECT name FROM buddies AS target WHERE workspace_id = ?1
+			AND NOT EXISTS (SELECT 1 FROM buddies AS other
+				WHERE other.name = target.name AND other.workspace_id != target.workspace_id)
+		)`,
+		`DELETE FROM agent_secrets WHERE agent_id IN (
+			SELECT id FROM buddies WHERE workspace_id = ?
+		)`,
 		// Agent / buddy state with workspace_id.
-		// NOTE: agent_memories (per-agent, no workspace_id) and
-		// agent_secrets (FK CASCADE from buddies) and files (FK
-		// CASCADE from channels) are intentionally not in this list —
-		// they either cascade via FK or are workspace-decoupled.
 		`DELETE FROM agent_events WHERE workspace_id = ?`,
 		`DELETE FROM buddy_memory WHERE workspace_id = ?`,
 		`DELETE FROM buddies WHERE workspace_id = ?`,
