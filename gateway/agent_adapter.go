@@ -56,6 +56,7 @@ type AgentRuntime struct {
 	turnVerdict         *turnVerdict                     // does a turn-ending reply only announce work? (turn_verdict.go); nil = off
 	ruleKeeper          *ruleKeeper                      // keeps the person's lasting corrections (keep_rules.go); nil = off
 	nextMessage         *nextMessage                     // suggests the person's next message after a turn (next_message.go); nil = off
+	consolidation       *consolidation                   // judges whether a turn worked out knowledge to keep (consolidate.go); nil = off
 	effortJudge         *effortJudge                     // the decision model's reasoning-effort pick (turn_effort.go); nil = default
 	verbose             bool
 }
