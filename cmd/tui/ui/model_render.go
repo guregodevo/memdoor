@@ -147,7 +147,7 @@ func (m Model) renderMessage(msg Message) string {
 			// A description is a sentence, not Name(args): one colour.
 			styledCall = nameStyle.Render(toolCall)
 		} else if i := strings.Index(toolCall, "("); i > 0 {
-			styledCall = nameStyle.Render(toolCall[:i]) + toolStyle.Render(toolCall[i:])
+			styledCall = nameStyle.Render(toolCall[:i]) + renderLines(toolStyle, toolCall[i:])
 		}
 
 		// How long the call has run, or took: on its own line, after the
@@ -399,6 +399,16 @@ func toolErrorLines(err string, width int) string {
 	lines := strings.Split(ansi.Wrap(toolErrorLead+strings.TrimSpace(err), room, ""), "\n")
 	for i := 1; i < len(lines); i++ {
 		lines[i] = toolErrorIndent + strings.TrimLeft(lines[i], " ")
+	}
+	return strings.Join(lines, "\n")
+}
+
+// renderLines styles each line of s on its own: a block rendered whole is
+// padded with spaces to its widest line.
+func renderLines(style lipgloss.Style, s string) string {
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		lines[i] = style.Render(l)
 	}
 	return strings.Join(lines, "\n")
 }

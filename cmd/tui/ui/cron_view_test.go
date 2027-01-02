@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 // The header shows the schedule and the bound; the number travels as JSON
@@ -24,9 +25,47 @@ func TestCronViewShowsScheduleAndBound(t *testing.T) {
 	if got := v.Label(`{"action":"list"}`, 120); got != "Cron(list)" {
 		t.Fatalf("list = %q", got)
 	}
-	long := strings.Repeat("x", 200)
-	if got := v.Label(`{"action":"every","every":"1h","task":"`+long+`"}`, 80); len(got) > 90 || !strings.HasSuffix(got, "…)") {
-		t.Fatalf("a long task is cut to the width: %d chars, %q", len(got), got[len(got)-4:])
+}
+
+// A long task is a sentence the person reads to its end: it wraps inside the
+// window instead of being cut (2027-01-02, "long sentence is cut").
+func TestCronViewWrapsALongTaskInsideTheWindow(t *testing.T) {
+	task := "Check gh pr checks 575 --repo guregodevo/memdoor. If the Build, vet & test check passed, report that and stop the job. If it failed, report the failing step."
+	for _, width := range []int{40, 80, 120} {
+		got := viewFor("cron").Label(`{"action":"every","every":"1m","task":"`+task+`"}`, width)
+		lines := strings.Split(got, "\n")
+		if len(lines) < 2 {
+			t.Fatalf("width %d: want a wrapped label, got %q", width, got)
+		}
+		for i, l := range lines {
+			if w := lipgloss.Width(l); w > width-2 {
+				t.Errorf("width %d: line %d is %d wide: %q", width, i, w, l)
+			}
+			if i > 0 && !strings.HasPrefix(l, cronLabelIndent) {
+				t.Errorf("width %d: line %d is not indented: %q", width, i, l)
+			}
+		}
+		if whole := strings.Join(strings.Fields(got), " "); whole != "Cron(every 1m ×10: "+task+")" {
+			t.Errorf("width %d: the task is not whole: %q", width, whole)
+		}
+	}
+}
+
+// The window draws the whole task of a scheduled check, at any width.
+func TestTheWindowShowsACronTaskToItsEnd(t *testing.T) {
+	m := NewModel("http://x", "ws", "chan", "", nil)
+	nm, _ := m.Update(tea.WindowSizeMsg{Width: 60, Height: 40})
+	m = nm.(Model)
+	msg := Message{Role: "tool_call", ToolName: "cron", ToolOutput: "Scheduled pr-1",
+		ToolInput: `{"action":"every","every":"1m","task":"Check the pull request checks and, when the build check has passed, report the last line"}`}
+	screen := plainText(m.renderMessage(msg))
+	if !strings.Contains(strings.Join(strings.Fields(screen), " "), "report the last line)") {
+		t.Fatalf("the end of the task is not on screen:\n%s", screen)
+	}
+	for _, l := range strings.Split(screen, "\n") {
+		if lipgloss.Width(l) > 60 {
+			t.Errorf("a line is wider than the window: %q", l)
+		}
 	}
 }
 
